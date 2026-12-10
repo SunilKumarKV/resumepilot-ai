@@ -23,6 +23,7 @@ model User {
   sessions     Session[]
   resumes      Resume[]
   jobs         JobDescription[]
+  savedAnalyses SavedAnalysis[]
   profile      CareerProfile?
 
   @@map("users")
@@ -66,6 +67,7 @@ model Resume {
   fileSize      Int      @map("file_size")
   extractedText String   @map("extracted_text")
   analysis      ResumeAnalysis?
+  savedAnalyses SavedAnalysis[]
   createdAt     DateTime @default(now()) @map("created_at")
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -120,4 +122,33 @@ model CatalogJob {
   updatedAt              DateTime @updatedAt @map("updated_at")
 
   @@map("catalog_jobs")
+}
+
+enum SavedJobSource {
+  private
+  sample
+
+  @@map("saved_job_source")
+}
+
+model SavedAnalysis {
+  id              String         @id @default(uuid()) @db.Uuid
+  userId          String         @map("user_id") @db.Uuid
+  resumeId        String         @map("resume_id") @db.Uuid
+  requestId       String         @map("request_id") @db.Uuid
+  comparisonToken String         @map("comparison_token") @db.Char(64)
+  jobId           String         @map("job_id") @db.Uuid
+  jobSource       SavedJobSource @map("job_source")
+  jobTitle        String         @map("job_title") @db.VarChar(120)
+  resumeName      String         @map("resume_name") @db.VarChar(255)
+  score           Int?
+  snapshot        Json
+  createdAt       DateTime       @default(now()) @map("created_at")
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resume          Resume         @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, requestId])
+  @@index([userId, createdAt, id])
+  @@index([resumeId])
+  @@map("saved_analyses")
 }
