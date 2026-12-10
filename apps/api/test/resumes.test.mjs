@@ -1,0 +1,150 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import "reflect-metadata";
+import { NestFactory } from "@nestjs/core";
+import { AppModule } from "../dist/app.module.js";
+import { DatabaseService } from "../dist/database/database.module.js";
+
+const origin = process.env.WEB_ORIGIN ?? "http://localhost:3000";
+const fixture = (name) => readFile(new URL(`./fixtures/${name}.pdf`, import.meta.url));
+const textPdf = await fixture("resume-text");
+const maxFileSize = 5 * 1024 * 1024;
+
+async function startApp(t) {
+  const app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
+  const database = app.get(DatabaseService);
+  const emails = [];
+  t.after(async () => {
+    try {
+      await database.user.deleteMany({ where: { email: { in: emails } } });
+    } finally {
+      await app.close();
+    }
+  });
+
+  await app.listen(0, "127.0.0.1");
+  const baseUrl = await app.getUrl();
+
+  function request(path, { method = "GET", cookie, body, requestOrigin = origin } = {}) {
+    const headers = new Headers({ Origin: requestOrigin });
+    if (cookie) headers.set("Cookie", cookie);
+    if (typeof body === "string") headers.set("Content-Type", "application/json");
+    return fetch(new URL(path, baseUrl), { method, headers, body, signal: AbortSignal.timeout(15_000) });
+  }
+
+  async function signIn() {
+    const email = `resume-test-${randomUUID()}@example.test`;
+    emails.push(email);
+    const credentials = { email, password: "Synthetic-Passphrase-2026" };
+    const registered = await request("/auth/register", {
+      method: "POST", body: JSON.stringify({ ...credentials, displayName: "Candidate" }),
+    });
+    assert.equal(registered.status, 201);
+    const login = await request("/auth/login", { method: "POST", body: JSON.stringify(credentials) });
+    assert.equal(login.status, 200);
+    return { cookie: login.headers.get("set-cookie").split(";")[0], id: (await registered.json()).id };
+  }
+
+  function upload(cookie, bytes = textPdf, { name = "Résumé.pdf", field = "file", requestOrigin } = {}) {
+    const body = new FormData();
+    body.set(field, new Blob([bytes], { type: "application/pdf" }), name);
+    return request("/resumes", { method: "POST", cookie, body, requestOrigin });
+  }
+
+  return { database, request, signIn, upload };
+}
+
+test("valid uploads have distinct IDs and support private list, preview and delete", async (t) => {
+  const { database, request, signIn, upload } = await startApp(t);
+  const owner = await signIn();
+  const other = await signIn();
+
+  const uploaded = await upload(owner.cookie);
+  assert.equal(uploaded.status, 201);
+  assert.equal(uploaded.headers.get("cache-control"), "private, no-store");
+  const resume = await uploaded.json();
+  assert.equal(resume.fileName, "Résumé.pdf");
+  assert.equal(resume.fileSize, textPdf.length);
+  assert.ok(Number.isFinite(Date.parse(resume.createdAt)));
+  assert.deepEqual(Object.keys(resume).sort(), ["createdAt", "fileName", "fileSize", "id"]);
+
+  const repeated = await upload(owner.cookie);
+  assert.equal(repeated.status, 201);
+  const { id: repeatedId } = await repeated.json();
+  assert.notEqual(repeatedId, resume.id);
+
+  const ownerList = await request("/resumes", { cookie: owner.cookie });
+  assert.equal(ownerList.status, 200);
+  assert.equal(ownerList.headers.get("cache-control"), "private, no-store");
+  const listed = await ownerList.json();
+  assert.deepEqual(listed.map(({ id }) => id), [repeatedId, resume.id]);
+  assert.deepEqual(listed[1], resume);
+
+  const path = `/resumes/${resume.id}`;
+  const detail = await request(path, { cookie: owner.cookie });
+  assert.equal(detail.status, 200);
+  assert.equal(detail.headers.get("cache-control"), "private, no-store");
+  const { extractedText } = await detail.json();
+  assert.equal(extractedText, "Synthetic Candidate\nTarget role: Junior Developer\nProject: Campus timetable app");
+  assert.equal((await database.resume.findUniqueOrThrow({ where: { id: resume.id } })).userId, owner.id);
+
+  assert.deepEqual(await (await request(`/resumes?userId=${owner.id}`, { cookie: other.cookie })).json(), []);
+  assert.equal((await request(path, { cookie: other.cookie })).status, 404);
+  assert.equal((await request(path, { method: "DELETE", cookie: other.cookie })).status, 404);
+  assert.equal((await request("/resumes/invalid", { cookie: owner.cookie })).status, 404);
+  assert.equal((await request(path, {
+    method: "DELETE", cookie: owner.cookie, requestOrigin: "https://unexpected.example.test",
+  })).status, 403);
+  assert.equal((await request(path, { method: "DELETE", cookie: owner.cookie })).status, 204);
+  assert.equal((await request(path, { cookie: owner.cookie })).status, 404);
+  assert.equal((await request(path, { method: "DELETE", cookie: owner.cookie })).status, 404);
+  assert.deepEqual((await (await request("/resumes", { cookie: owner.cookie })).json()).map(({ id }) => id), [repeatedId]);
+});
+
+test("unauthenticated requests and invalid uploads leave no resume records", async (t) => {
+  const { database, request, signIn, upload } = await startApp(t);
+  const owner = await signIn();
+  const path = `/resumes/${randomUUID()}`;
+  assert.equal((await request("/resumes")).status, 401);
+  assert.equal((await request(path)).status, 401);
+  assert.equal((await request(path, { method: "DELETE" })).status, 401);
+  assert.equal((await upload(undefined)).status, 401);
+  assert.equal((await upload(owner.cookie, textPdf, { requestOrigin: "https://unexpected.example.test" })).status, 403);
+  assert.equal((await upload(owner.cookie, textPdf, { field: "other" })).status, 400);
+
+  const extra = new FormData();
+  extra.append("file", new Blob([textPdf]), "one.pdf");
+  extra.append("file", new Blob([textPdf]), "two.pdf");
+  assert.equal((await request("/resumes", { method: "POST", cookie: owner.cookie, body: extra })).status, 400);
+
+  for (const [bytes, status, code] of [
+    [Buffer.from("not a PDF"), 422, "invalid_pdf"],
+    [Buffer.from("%PDF-1.7\ncorrupt content\n%%EOF"), 422, "invalid_pdf"],
+    [await fixture("resume-encrypted"), 422, "encrypted_pdf"],
+    [await fixture("resume-permissions"), 422, "encrypted_pdf"],
+    [await fixture("resume-image"), 422, "no_resume_text"],
+    [Buffer.alloc(maxFileSize + 1), 413, "resume_too_large"],
+  ]) {
+    const response = await upload(owner.cookie, bytes);
+    assert.equal(response.status, status, code);
+    const error = await response.json();
+    assert.equal(error.code, code);
+    assert.ok(error.message);
+  }
+
+  assert.equal(await database.resume.count({ where: { userId: owner.id } }), 0);
+  assert.deepEqual(await (await request("/resumes", { cookie: owner.cookie })).json(), []);
+});
+
+test("the upload boundary accepts a text PDF exactly 5 MiB", async (t) => {
+  const { signIn, upload } = await startApp(t);
+  const owner = await signIn();
+  const offset = textPdf.lastIndexOf("startxref");
+  const padding = Buffer.alloc(maxFileSize - textPdf.length, 0x20);
+  const bytes = Buffer.concat([textPdf.subarray(0, offset), padding, textPdf.subarray(offset)]);
+  const response = await upload(owner.cookie, bytes);
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).fileSize, maxFileSize);
+});

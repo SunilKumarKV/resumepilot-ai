@@ -13,6 +13,7 @@ export default function Home() {
           <Link href="/register" className="rounded-lg bg-teal-800 px-4 py-2 font-semibold text-white hover:bg-teal-900">Create an account</Link>
           <Link href="/login" className="font-semibold text-teal-800 underline underline-offset-4">Sign in</Link>
           <Link href="/profile" className="font-semibold text-teal-800 underline underline-offset-4">Career profile</Link>
+          <Link href="/resumes" className="font-semibold text-teal-800 underline underline-offset-4">Resumes</Link>
         </nav>
       </div>
     </main>
