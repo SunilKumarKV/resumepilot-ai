@@ -13,3 +13,46 @@ model DatabaseProbe {
 
   @@map("database_probe")
 }
+
+model User {
+  id           String         @id @default(uuid()) @db.Uuid
+  email        String         @unique @db.VarChar(254)
+  passwordHash String         @map("password_hash")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+  sessions     Session[]
+  profile      CareerProfile?
+
+  @@map("users")
+}
+
+model Session {
+  tokenDigest String   @id @map("token_digest") @db.Char(64)
+  userId      String   @map("user_id") @db.Uuid
+  expiresAt   DateTime @map("expires_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("sessions")
+}
+
+enum ExperienceLevel {
+  student
+  fresher
+  early_career
+
+  @@map("experience_level")
+}
+
+model CareerProfile {
+  userId        String           @id @map("user_id") @db.Uuid
+  displayName   String           @map("display_name") @db.VarChar(80)
+  targetRoles   String[]         @default([]) @map("target_roles")
+  experience    ExperienceLevel?
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("career_profiles")
+}
