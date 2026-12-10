@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
   experimental: { agentUpgrade: false },
   async rewrites() {
     const origin = apiOrigin();
-    return ["/auth/register", "/auth/login", "/auth/logout", "/auth/me", "/profile", "/resumes", "/resumes/:id", "/resumes/:id/analysis", "/jobs", "/jobs/:id", "/job-catalog", "/job-catalog/:id", "/job-catalog/:id/copy"].map((path) => ({
+    return ["/auth/register", "/auth/login", "/auth/logout", "/auth/me", "/profile", "/resumes", "/resumes/:id", "/resumes/:id/analysis", "/jobs", "/jobs/:id", "/job-catalog", "/job-catalog/:id", "/job-catalog/:id/copy", "/compare"].map((path) => ({
       source: `/api${path}`,
       destination: `${origin}${path}`,
     }));
