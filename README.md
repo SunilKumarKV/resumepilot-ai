@@ -15,7 +15,7 @@ AI resume analysis and explainable job matching for students and freshers. Resum
 
 ## Prerequisites
 
-- Node.js 24 LTS. With nvm installed, run `nvm install && nvm use` in the checkout.
+- Node.js 24 LTS (24.7 or later for native Argon2id). With nvm installed, run `nvm install && nvm use` in the checkout.
 - pnpm 11.0.3. Install it with `npm install --global pnpm@11.0.3`.
 - Docker with the Compose plugin and a running Docker daemon.
 
@@ -42,11 +42,21 @@ Use `docker compose stop` to stop PostgreSQL while keeping local data. To use a 
 | Consumer | Source |
 | --- | --- |
 | Docker Compose | Root `.env` supplies `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, and optional `POSTGRES_PORT` (default 5432). |
-| API runtime and smoke tests | Root `.env` or exported variables. The runtime validates `DATABASE_URL` and optional `API_PORT` (default 4000) at startup. |
+| API runtime and smoke tests | Root `.env` or exported variables. The runtime validates `DATABASE_URL`, `API_PORT` (default 4000), and `WEB_ORIGIN` (default `http://localhost:3000`) at startup. |
 | Prisma CLI | Root `.env` or exported `DATABASE_URL` through the API's Prisma config. |
-| Web | No environment variables are required. Next.js reads any future app-specific dotenv files from `apps/web`. |
+| Web | Set optional server-only `API_INTERNAL_ORIGIN` in `apps/web/.env.local` or the web process environment. It defaults to `http://127.0.0.1:4000`. Set it before building and running Next.js when using a different API origin. |
 
 Exported environment variables take precedence over dotenv defaults. The database URL and credentials belong in the API and Compose configuration.
+
+### Candidate signup
+
+1. Open [Create your account](http://localhost:3000/register). Enter a display name, email, and password of at least 12 characters.
+2. Sign in from [the login page](http://localhost:3000/login).
+3. Set your target job roles and experience level on [Career profile](http://localhost:3000/profile), then save. Sign out and sign back in to see your saved preferences.
+
+Browsers call the Next.js origin at `/api/auth/*` and `/api/profile`. Next.js forwards those routes to the NestJS API. Set `WEB_ORIGIN` to the exact browser-facing scheme, hostname, and port, without a trailing slash. Use `localhost` for the defaults. For production, set `NODE_ENV=production`, use an HTTPS `WEB_ORIGIN`, and keep NestJS behind Next.js on the private network. The session cookie is HttpOnly and SameSite=Lax. Production adds Secure, and sessions expire after seven days.
+
+Registration and login allow five requests per normalized email and action per minute, with a shared limit of 60 requests per minute per API process. The limits apply to a single API instance. An installation with multiple API instances needs a shared limiter.
 
 ### Health checks
 
@@ -68,16 +78,16 @@ pnpm test
 pnpm build
 ```
 
-The API smoke tests assert liveness, readiness against a migrated database, and HTTP 503 when the database connection fails.
+The API tests cover liveness, readiness, account creation and authentication, session expiry and revocation, profile ownership, input validation, and Origin checks.
 
 ## Roadmap
 
-PR 01 provides the monorepo foundation. The 17 product features below are planned.
+PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PDF resume upload is scheduled for PR 03 and placement coordinator access is scheduled for PR 15.
 
 | Feature | Status |
 | --- | --- |
-| 01. Student registration and sign-in | Planned |
-| 02. Student profiles and target roles | Planned |
+| 01. Student registration and sign-in | Implemented in PR 02 |
+| 02. Student profiles and target roles | Implemented in PR 02 |
 | 03. PDF resume upload and storage | Planned |
 | 04. Resume text extraction | Planned |
 | 05. Structured resume analysis | Planned |

@@ -3,7 +3,7 @@
   "description": "AI resume analysis and explainable job matching for students and freshers.",
   "private": true,
   "packageManager": "pnpm@11.0.3",
-  "engines": { "node": "24.x" },
+  "engines": { "node": ">=24.7.0 <25" },
   "scripts": {
     "dev": "pnpm -r --parallel run dev",
     "lint": "pnpm -r run lint",
