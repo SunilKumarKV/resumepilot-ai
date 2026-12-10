@@ -37,6 +37,7 @@ jobs:
         run: npm install --global "$(node -p 'require("./package.json").packageManager')"
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @resumepilot/api db:deploy
+      - run: pnpm --filter @resumepilot/api db:seed
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test

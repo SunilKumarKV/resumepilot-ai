@@ -28,6 +28,7 @@ cp .env.example .env
 pnpm install --frozen-lockfile
 docker compose up -d --wait
 pnpm --filter @resumepilot/api db:deploy
+pnpm --filter @resumepilot/api db:seed
 pnpm dev
 ```
 
@@ -54,7 +55,7 @@ Exported environment variables take precedence over dotenv defaults. The databas
 2. Sign in from [the login page](http://localhost:3000/login).
 3. Set your target job roles and experience level on [Career profile](http://localhost:3000/profile), then save. Sign out and sign back in to see your saved preferences.
 
-Browsers call the Next.js origin at `/api/auth/*`, `/api/profile`, and `/api/resumes` (including its private analysis routes). Next.js forwards those routes to the NestJS API. Set `WEB_ORIGIN` to the exact browser-facing scheme, hostname, and port, without a trailing slash. Use `localhost` for the defaults. For production, set `NODE_ENV=production`, use an HTTPS `WEB_ORIGIN`, and keep NestJS behind Next.js on the private network. The session cookie is HttpOnly and SameSite=Lax. Production adds Secure, and sessions expire after seven days.
+Browsers call the Next.js origin at `/api/auth/*`, `/api/profile`, `/api/resumes` (including analysis), `/api/jobs`, and `/api/job-catalog`. Next.js forwards those routes to the NestJS API. Set `WEB_ORIGIN` to the exact browser-facing scheme, hostname, and port, without a trailing slash. Use `localhost` for the defaults. For production, set `NODE_ENV=production`, use an HTTPS `WEB_ORIGIN`, and keep NestJS behind Next.js on the private network. The session cookie is HttpOnly and SameSite=Lax. Production adds Secure, and sessions expire after seven days.
 
 Registration and login allow five requests per normalized email and action per minute, with a shared limit of 60 requests per minute per API process. The limits apply to a single API instance. An installation with multiple API instances needs a shared limiter.
 
@@ -83,6 +84,17 @@ Schema version 1 covers skills, education, projects, internships, work experienc
 
 Generation allows up to three attempts per candidate and 30 total attempts per minute per API process. A PostgreSQL lease allows one active generation per resume and fences off expired attempts. Edits use version checks to prevent stale tabs from overwriting newer corrections.
 
+### Jobs workspace and sample catalog
+
+From the repository root, run `pnpm --filter @resumepilot/api db:deploy` and then `pnpm --filter @resumepilot/api db:seed`. The seed creates four synthetic fresher roles and refreshes changed seed data by stable ID. Rerunning an unchanged seed leaves the catalog and private jobs intact.
+
+Sign in and open [Jobs](http://localhost:3000/jobs).
+
+- Select **Paste a job description**. Paste the original text, enter a title, and add required and preferred skills one per line. Enter a minimum number of years only if the posting states one. Zero means an explicit entry-level requirement. A blank value means the minimum is unspecified. Save and reopen the job from **Saved job descriptions**.
+- Select **Browse sample roles** and open any listing labeled **Sample listing**. Select **Make a private copy** to open an editable copy. Changes to that copy are private, and the shared sample stays available for other candidates.
+
+Skills are trimmed and deduplicated case-insensitively. Required skills take precedence when a skill appears in both lists. Empty skill lists are supported. Requirements are entered manually and the original description is stored as plain text. Both paths work with `AI_PROVIDER=disabled`.
+
 ### Health checks
 
 | Local endpoint | Expected response |
@@ -107,7 +119,7 @@ The API tests cover liveness, readiness, account creation and authentication, se
 
 ## Roadmap
 
-PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. PR 04 implements structured extraction and candidate review. Job descriptions and the job catalog are planned for PR 05, explainable matching for PR 06, and placement coordinator access for PR 15.
+PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. PR 04 implements structured extraction and candidate review. PR 05 adds job descriptions and the sample catalog. Explainable matching is planned for PR 06, recommendations and skill-gap analysis for PR 07, and placement coordinator access for PR 15.
 
 | Feature | Status |
 | --- | --- |
@@ -116,7 +128,7 @@ PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and 
 | 03. PDF resume upload and private library | Implemented in PR 03 |
 | 04. Resume text extraction | Implemented in PR 03 |
 | 05. Structured resume analysis | Implemented in PR 04 |
-| 06. Job description entry and management | Planned |
+| 06. Job description entry and sample catalog | Implemented in PR 05 |
 | 07. Job requirement extraction | Planned |
 | 08. Resume and job skill normalization | Planned |
 | 09. Resume-to-job match scoring | Planned |

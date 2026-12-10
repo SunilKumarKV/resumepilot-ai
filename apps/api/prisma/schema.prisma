@@ -22,6 +22,7 @@ model User {
   updatedAt    DateTime       @updatedAt @map("updated_at")
   sessions     Session[]
   resumes      Resume[]
+  jobs         JobDescription[]
   profile      CareerProfile?
 
   @@map("users")
@@ -84,4 +85,39 @@ model ResumeAnalysis {
   resume          Resume    @relation(fields: [resumeId], references: [id], onDelete: Cascade)
 
   @@map("resume_analyses")
+}
+
+model JobDescription {
+  id                     String   @id @default(uuid()) @db.Uuid
+  userId                 String   @map("user_id") @db.Uuid
+  title                  String   @db.VarChar(120)
+  description            String
+  company                String?  @db.VarChar(120)
+  location               String?  @db.VarChar(120)
+  requiredSkills         String[] @default([]) @map("required_skills")
+  preferredSkills        String[] @default([]) @map("preferred_skills")
+  minimumExperienceYears Float?   @map("minimum_experience_years")
+  experienceNote         String?  @map("experience_note") @db.VarChar(240)
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt, id])
+  @@map("job_descriptions")
+}
+
+model CatalogJob {
+  id                     String   @id @default(uuid()) @db.Uuid
+  title                  String   @db.VarChar(120)
+  description            String
+  company                String?  @db.VarChar(120)
+  location               String?  @db.VarChar(120)
+  requiredSkills         String[] @default([]) @map("required_skills")
+  preferredSkills        String[] @default([]) @map("preferred_skills")
+  minimumExperienceYears Float?   @map("minimum_experience_years")
+  experienceNote         String?  @map("experience_note") @db.VarChar(240)
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  @@map("catalog_jobs")
 }
