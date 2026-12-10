@@ -54,9 +54,15 @@ Exported environment variables take precedence over dotenv defaults. The databas
 2. Sign in from [the login page](http://localhost:3000/login).
 3. Set your target job roles and experience level on [Career profile](http://localhost:3000/profile), then save. Sign out and sign back in to see your saved preferences.
 
-Browsers call the Next.js origin at `/api/auth/*` and `/api/profile`. Next.js forwards those routes to the NestJS API. Set `WEB_ORIGIN` to the exact browser-facing scheme, hostname, and port, without a trailing slash. Use `localhost` for the defaults. For production, set `NODE_ENV=production`, use an HTTPS `WEB_ORIGIN`, and keep NestJS behind Next.js on the private network. The session cookie is HttpOnly and SameSite=Lax. Production adds Secure, and sessions expire after seven days.
+Browsers call the Next.js origin at `/api/auth/*`, `/api/profile`, and `/api/resumes`. Next.js forwards those routes to the NestJS API. Set `WEB_ORIGIN` to the exact browser-facing scheme, hostname, and port, without a trailing slash. Use `localhost` for the defaults. For production, set `NODE_ENV=production`, use an HTTPS `WEB_ORIGIN`, and keep NestJS behind Next.js on the private network. The session cookie is HttpOnly and SameSite=Lax. Production adds Secure, and sessions expire after seven days.
 
 Registration and login allow five requests per normalized email and action per minute, with a shared limit of 60 requests per minute per API process. The limits apply to a single API instance. An installation with multiple API instances needs a shared limiter.
+
+### Resume uploads
+
+Sign in and open [Resumes](http://localhost:3000/resumes) to upload one unencrypted, text-based PDF per request. Files must be **5 MiB or smaller**. Image-only scans need a text layer. Upload a text-based PDF or export the original document as PDF. Extraction is limited to 30 pages, 250,000 characters, and eight seconds per file.
+
+Each upload gets its own ID. PostgreSQL retains the candidate association, display filename, file size, creation time, and extracted plain text. The API parses the original in memory and releases it after extraction. The library is private to the signed-in candidate, and deleting a resume removes its saved text and metadata.
 
 ### Health checks
 
@@ -78,18 +84,18 @@ pnpm test
 pnpm build
 ```
 
-The API tests cover liveness, readiness, account creation and authentication, session expiry and revocation, profile ownership, input validation, and Origin checks.
+The API tests cover liveness, readiness, account creation and authentication, session expiry and revocation, profile ownership, input validation, and Origin checks. Resume tests use synthetic PDFs and cover extraction, upload limits, ownership, and deletion.
 
 ## Roadmap
 
-PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PDF resume upload is scheduled for PR 03 and placement coordinator access is scheduled for PR 15.
+PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. Structured AI analysis is planned for PR 04, and placement coordinator access is scheduled for PR 15.
 
 | Feature | Status |
 | --- | --- |
 | 01. Student registration and sign-in | Implemented in PR 02 |
 | 02. Student profiles and target roles | Implemented in PR 02 |
-| 03. PDF resume upload and storage | Planned |
-| 04. Resume text extraction | Planned |
+| 03. PDF resume upload and private library | Implemented in PR 03 |
+| 04. Resume text extraction | Implemented in PR 03 |
 | 05. Structured resume analysis | Planned |
 | 06. Job description entry and management | Planned |
 | 07. Job requirement extraction | Planned |

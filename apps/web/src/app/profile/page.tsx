@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { apiOrigin } from "../../../api-origin";
@@ -26,6 +27,7 @@ export default async function ProfilePage() {
   const profile: CareerProfile = await response.json();
   return (
     <AccountLayout title="Career profile">
+      <Link href="/resumes" className="mb-6 inline-block font-semibold text-teal-800 underline underline-offset-4">Resumes</Link>
       <ProfileForm profile={profile} />
     </AccountLayout>
   );
