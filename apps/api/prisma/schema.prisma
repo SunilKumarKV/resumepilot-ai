@@ -1,0 +1,15 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model DatabaseProbe {
+  id Int @id
+
+  @@map("database_probe")
+}
