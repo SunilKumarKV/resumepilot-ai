@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
+import { GapList } from "../../components/gap-list";
+import type { GapGroup } from "../../components/gap-list";
 
 export type ResumeOption = { id: string; fileName: string; createdAt: string };
 export type JobOption = { id: string; title: string; company: string | null };
@@ -36,6 +38,7 @@ type Result = {
   message: string | null;
   applicableBaseWeight: number;
   rawPoints: number;
+  gaps: GapGroup[];
   components: { required: SkillComponent; preferred: SkillComponent; experience: ExperienceComponent };
 };
 
@@ -136,6 +139,12 @@ function ResultView({ result }: { result: Result }) {
         )}
         <p className="mt-1 text-sm text-slate-600">Scoring policy {result.scoringVersion}</p>
       </div>
+      {result.score !== null && (
+        <section aria-label="Prioritized skill gaps" className="space-y-3 rounded-lg border border-stone-200 p-4">
+          <h3 className="font-semibold">Prioritized skill gaps</h3>
+          <GapList groups={result.gaps} />
+        </section>
+      )}
       <SkillBreakdown title="Required skills" component={required} />
       <SkillBreakdown title="Preferred skills" component={preferred} />
       <ExperienceBreakdown component={experience} />
@@ -143,36 +152,61 @@ function ResultView({ result }: { result: Result }) {
   );
 }
 
-export function ComparisonForm({ resumes, jobs, samples }: {
+function fetchComparison(resumeId: string, jobChoice: string, signal?: AbortSignal) {
+  const [jobSource, jobId] = jobChoice.split(":");
+  return fetch("/api/compare", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ resumeId, jobId, jobSource }),
+    signal,
+  }).catch(() => null);
+}
+
+export function ComparisonForm({ resumes, jobs, samples, initialResumeId, initialJobChoice }: {
   resumes: ResumeOption[]; jobs: JobOption[]; samples: JobOption[];
+  initialResumeId: string; initialJobChoice: string;
 }) {
   const router = useRouter();
-  const [resumeId, setResumeId] = useState("");
-  const [jobChoice, setJobChoice] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [resumeId, setResumeId] = useState(initialResumeId);
+  const [jobChoice, setJobChoice] = useState(initialJobChoice);
+  const [loading, setLoading] = useState(Boolean(initialResumeId && initialJobChoice));
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
+
+  const finishComparison = useCallback(async (response: Response | null, signal?: AbortSignal) => {
+    try {
+      if (signal?.aborted) return;
+      if (!response) throw new Error("Comparison request failed");
+      if (response.status === 401) {
+        if (!signal?.aborted) router.replace("/login");
+      } else if (!response.ok) {
+        const errorMessage = (await readError(response)).message;
+        if (!signal?.aborted) setError(errorMessage);
+      } else {
+        const comparison = await response.json();
+        if (!signal?.aborted) setResult(comparison);
+      }
+    } catch {
+      if (!signal?.aborted) setError("The comparison could not be completed. Try again.");
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, [router]);
+
+  useEffect(() => {
+    if (!initialResumeId || !initialJobChoice) return;
+    const controller = new AbortController();
+    void fetchComparison(initialResumeId, initialJobChoice, controller.signal)
+      .then((response) => finishComparison(response, controller.signal));
+    return () => controller.abort();
+  }, [initialResumeId, initialJobChoice, finishComparison]);
 
   async function compare(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setResult(null);
     setError("");
     setLoading(true);
-    const [jobSource, jobId] = jobChoice.split(":");
-    try {
-      const response = await fetch("/api/compare", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resumeId, jobId, jobSource }),
-      });
-      if (response.status === 401) router.replace("/login");
-      else if (!response.ok) setError((await readError(response)).message);
-      else setResult(await response.json());
-    } catch {
-      setError("The comparison could not be completed. Try again.");
-    } finally {
-      setLoading(false);
-    }
+    await finishComparison(await fetchComparison(resumeId, jobChoice));
   }
 
   function changed(set: (value: string) => void, value: string) {

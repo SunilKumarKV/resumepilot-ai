@@ -4,17 +4,20 @@ import { redirect } from "next/navigation";
 import { apiOrigin } from "../../../api-origin";
 import { AccountLayout } from "../../components/account-layout";
 import { ResumeLibrary } from "./resume-library";
-import type { ResumeMetadata } from "./resume-library";
+import type { ResumeDetail, ResumeMetadata } from "./resume-library";
 
-export default async function ResumesPage() {
+export default async function ResumesPage({ searchParams }: { searchParams: Promise<{ resumeId?: string }> }) {
+  const { resumeId } = await searchParams;
   const cookieStore = await cookies();
   const session = cookieStore.get("__Host-resumepilot_session") ?? cookieStore.get("resumepilot_session");
   if (!session) redirect("/login");
 
-  const response = await fetch(`${apiOrigin()}/resumes`, {
+  const origin = apiOrigin();
+  const options = {
     headers: { Cookie: `${session.name}=${session.value}` },
-    cache: "no-store",
-  }).catch(() => null);
+    cache: "no-store" as const,
+  };
+  const response = await fetch(`${origin}/resumes`, options).catch(() => null);
   if (response?.status === 401) redirect("/login");
   if (!response?.ok) {
     return (
@@ -25,10 +28,15 @@ export default async function ResumesPage() {
   }
 
   const resumes: ResumeMetadata[] = await response.json();
+  const selected = resumes.find(({ id }) => id === resumeId);
+  const detail = selected ? await fetch(`${origin}/resumes/${selected.id}`, options).catch(() => null) : null;
+  if (detail?.status === 401) redirect("/login");
+  const preview: ResumeDetail | null = detail?.ok ? await detail.json() : null;
   return (
     <AccountLayout title="Resumes">
       <Link href="/compare" className="mb-5 inline-block font-semibold text-teal-800 underline underline-offset-4">Compare a resume and job</Link>
-      <ResumeLibrary initialResumes={resumes} />
+      <Link href="/recommendations" className="mb-5 ml-4 inline-block font-semibold text-teal-800 underline underline-offset-4">Recommendations</Link>
+      <ResumeLibrary key={preview?.id} initialResumes={resumes} initialPreview={preview} />
     </AccountLayout>
   );
 }
