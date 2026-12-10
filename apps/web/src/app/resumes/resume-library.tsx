@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
+import { AnalysisPanel } from "./analysis-panel";
 
 export type ResumeMetadata = { id: string; fileName: string; fileSize: number; createdAt: string };
 type ResumeDetail = ResumeMetadata & { extractedText: string };
@@ -156,6 +157,7 @@ export function ResumeLibrary({ initialResumes }: { initialResumes: ResumeMetada
           <pre className="mt-3 max-h-96 overflow-auto rounded-lg bg-stone-100 p-4 text-sm whitespace-pre-wrap wrap-anywhere">
             {preview.extractedText}
           </pre>
+          <AnalysisPanel key={preview.id} resumeId={preview.id} />
         </section>
       )}
     </>

@@ -1,0 +1,227 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
+
+const labels = {
+  skills: "Skills",
+  education: "Education",
+  projects: "Projects",
+  internships: "Internships",
+  workExperience: "Work experience",
+  certifications: "Certifications",
+} as const;
+type Section = keyof typeof labels;
+const sections = Object.keys(labels) as Section[];
+type CandidateEntry = { id: string; name: string; details: string | null };
+type ProfileEntry = CandidateEntry & (
+  { origin: "candidate" } | { origin: "ai"; sourceExcerpt: string }
+);
+type Analysis = {
+  provider: "fake" | "gemini" | "disabled";
+  extractedAt: string | null;
+  editVersion: number;
+  profile: Record<Section, ProfileEntry[]>;
+  edits: Record<Section, { entries: CandidateEntry[]; hidden: string[] }>;
+};
+type Editor = { section: Section; original?: ProfileEntry; name: string; details: string };
+
+export function AnalysisPanel({ resumeId }: { resumeId: string }) {
+  const router = useRouter();
+  const path = `/api/resumes/${resumeId}/analysis`;
+  const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [reload, setReload] = useState(0);
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [pending, setPending] = useState<"analysis" | "edit" | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [retryAnalysis, setRetryAnalysis] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch(path, { cache: "no-store", signal: controller.signal });
+        if (response.status === 401) router.replace("/login");
+        else if (!response.ok) setError((await readError(response)).message);
+        else setAnalysis(await response.json());
+      } catch {
+        if (!controller.signal.aborted) setError("The profile could not be loaded. Try again.");
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [path, reload, router]);
+
+  async function save(method: "POST" | "PATCH", data: unknown): Promise<boolean> {
+    setPending(method === "POST" ? "analysis" : "edit");
+    if (method === "POST") setRetryAnalysis(false);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(path, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (response.status === 401) {
+        router.replace("/login");
+        return false;
+      }
+      if (!response.ok) {
+        if (method === "POST") setRetryAnalysis(true);
+        const { message } = response.status === 503 || response.status === 504
+          ? await response.json().catch(() => ({ message: "Analysis is unavailable. Try again." }))
+          : await readError(response);
+        setError(message);
+        return false;
+      }
+      setAnalysis(await response.json());
+      setNotice(method === "POST" ? "Analysis ready for review." : "Correction saved.");
+      return true;
+    } catch {
+      if (method === "POST") setRetryAnalysis(true);
+      setError("The request could not be completed. Try again.");
+      return false;
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function change(section: Section, original?: ProfileEntry, replacement?: CandidateEntry) {
+    if (!analysis) return false;
+    const { entries, hidden } = analysis.edits[section];
+    const changes = {
+      entries: entries.filter(({ id }) => id !== original?.id),
+      hidden: original?.origin === "ai" ? [...hidden, original.id] : hidden,
+    };
+    if (replacement) changes.entries.push(replacement);
+    return save("PATCH", {
+      editVersion: analysis.editVersion,
+      edits: { ...analysis.edits, [section]: changes },
+    });
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editor || !editor.name.trim()) return;
+    const saved = await change(editor.section, editor.original, {
+      id: editor.original?.origin === "candidate" ? editor.original.id : crypto.randomUUID(),
+      name: editor.name.trim(),
+      details: editor.details.trim() || null,
+    });
+    if (saved) setEditor(null);
+  }
+
+  function refreshProfile() {
+    setError("");
+    setReload((current) => current + 1);
+  }
+
+  if (!analysis) {
+    return (
+      <section className="mt-8" aria-label="Resume analysis">
+        {error ? (
+          <>
+            <p role="alert">{error}</p>
+            <button type="button" className={linkClass} onClick={refreshProfile}>Retry loading profile</button>
+          </>
+        ) : <p role="status">Loading analysis…</p>}
+      </section>
+    );
+  }
+
+  return (
+    <section className="mt-8 border-t border-stone-200 pt-6" aria-labelledby="analysis-title">
+      <h2 id="analysis-title" className="text-xl font-semibold">Resume analysis</h2>
+      {analysis.provider === "disabled" ? (
+        <p id="analysis-transfer" className="mt-2 text-sm text-slate-700">
+          Analysis is unavailable. You can still review and edit your saved profile.
+        </p>
+      ) : (
+        <>
+          <p id="analysis-transfer" className="mt-2 text-sm text-slate-700">
+            {analysis.provider === "gemini"
+              ? "Analyze Resume sends up to 20,000 characters of your resume text to Google Gemini. Common contact fields, emails, phone numbers, and links are filtered, but other personal details may remain."
+              : "Analyze Resume uses a local demo provider. No resume text is sent to an external provider."}
+          </p>
+          <button type="button" aria-describedby="analysis-transfer" className={`${buttonClass} mt-3`}
+            disabled={pending !== null || Boolean(editor)} onClick={() => void save("POST", {
+              consent: true, provider: analysis.provider,
+            })}>
+            {pending === "analysis" ? "Analyzing…" : retryAnalysis ? "Retry analysis" : "Analyze Resume"}
+          </button>
+        </>
+      )}
+      {notice && <p role="status" className="mt-3 text-sm font-medium text-teal-800">{notice}</p>}
+      {error && (
+        <div className="mt-3">
+          <p role="alert" className="text-sm font-medium text-red-800">{error}</p>
+          <button type="button" className={linkClass} disabled={pending !== null} onClick={refreshProfile}>
+            Reload saved profile
+          </button>
+        </div>
+      )}
+      <div className="mt-5 space-y-5">
+        {sections.map((section) => (
+          <section key={section} aria-label={labels[section]}>
+            <h3 className="font-semibold">{labels[section]}</h3>
+            {analysis.profile[section].length === 0 && <p className="mt-1 text-sm text-slate-600">No entries.</p>}
+            <ul className="mt-2 space-y-3">
+              {analysis.profile[section].map((entry) => (
+                <li key={entry.id} className="rounded-lg border border-stone-200 p-3 wrap-anywhere">
+                  <p className="font-medium">{entry.name}</p>
+                  {entry.details && <p className="text-sm text-slate-700">{entry.details}</p>}
+                  <p className="mt-1 text-sm text-slate-600">
+                    {entry.origin === "ai" ? "AI-extracted" : "Candidate-supplied"}
+                  </p>
+                  {entry.origin === "ai" && (
+                    <blockquote aria-label="Source excerpt" className="mt-2 border-l-2 border-teal-700 pl-3 text-sm whitespace-pre-wrap">
+                      {entry.sourceExcerpt}
+                    </blockquote>
+                  )}
+                  <div className="mt-2 flex gap-4 text-sm">
+                    <button type="button" className={linkClass} aria-label={`Edit ${entry.name}`}
+                      disabled={pending !== null || Boolean(editor)} onClick={() => setEditor({
+                        section, original: entry, name: entry.name, details: entry.details ?? "",
+                      })}>Edit</button>
+                    <button type="button" className="text-red-800 hover:underline" aria-label={`Remove ${entry.name}`}
+                      disabled={pending !== null || Boolean(editor)} onClick={() => void change(section, entry)}>
+                      Remove
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {editor?.section === section ? (
+              <form onSubmit={submit} className="mt-3 space-y-3 rounded-lg border border-stone-200 p-3">
+                <div>
+                  <label className="text-sm font-medium" htmlFor="entry-name">Entry name</label>
+                  <input id="entry-name" className={inputClass} maxLength={120} required value={editor.name}
+                    disabled={pending !== null} onChange={(event) => setEditor({ ...editor, name: event.target.value })} />
+                </div>
+                <div>
+                  <label className="text-sm font-medium" htmlFor="entry-details">Details (optional)</label>
+                  <textarea id="entry-details" className={inputClass} maxLength={180} value={editor.details}
+                    disabled={pending !== null} onChange={(event) => setEditor({ ...editor, details: event.target.value })} />
+                </div>
+                <div className="flex gap-4">
+                  <button className={buttonClass} disabled={pending !== null || !editor.name.trim()} type="submit">
+                    {pending === "edit" ? "Saving…" : "Save correction"}
+                  </button>
+                  <button className={linkClass} disabled={pending !== null} type="button" onClick={() => setEditor(null)}>Cancel</button>
+                </div>
+              </form>
+            ) : (
+              <button type="button" className={`${linkClass} mt-2 text-sm`}
+                disabled={pending !== null || Boolean(editor)}
+                onClick={() => setEditor({ section, name: "", details: "" })}>Add entry to {labels[section]}</button>
+            )}
+          </section>
+        ))}
+      </div>
+    </section>
+  );
+}

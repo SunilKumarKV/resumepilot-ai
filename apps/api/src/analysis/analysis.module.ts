@@ -1,0 +1,69 @@
+import {
+  Body, Controller, Get, Header, HttpCode, Inject, Module,
+  NotFoundException, Param, Patch, Post, Req, UseGuards,
+} from "@nestjs/common";
+import { z } from "zod";
+import { AccountsModule } from "../accounts/accounts.module.js";
+import { OriginGuard } from "../accounts/origin.guard.js";
+import { SessionGuard } from "../accounts/session.service.js";
+import type { SessionRequest } from "../accounts/session.service.js";
+import { API_ENVIRONMENT } from "../config/environment.js";
+import type { Environment } from "../config/environment.js";
+import { DatabaseModule } from "../database/database.module.js";
+import { AnalysisService } from "./analysis.service.js";
+import { AI_PROVIDER, FakeResumeProvider, GeminiResumeProvider } from "./providers.js";
+import type { ResumeAiProvider } from "./providers.js";
+
+const resumeId = z.uuid();
+
+function checkedId(value: string): string {
+  if (!resumeId.safeParse(value).success) throw new NotFoundException("Resume not found.");
+  return value;
+}
+
+@Controller("resumes/:id/analysis")
+@UseGuards(SessionGuard)
+class AnalysisController {
+  constructor(@Inject(AnalysisService) private readonly analysis: AnalysisService) {}
+
+  @Get()
+  @Header("Cache-Control", "private, no-store")
+  get(@Req() request: SessionRequest, @Param("id") id: string) {
+    return this.analysis.get(checkedId(id), request.candidate.id);
+  }
+
+  @Post()
+  @HttpCode(200)
+  @UseGuards(OriginGuard)
+  @Header("Cache-Control", "private, no-store")
+  generate(@Req() request: SessionRequest, @Param("id") id: string, @Body() body: unknown) {
+    return this.analysis.generate(checkedId(id), request.candidate.id, body);
+  }
+
+  @Patch()
+  @UseGuards(OriginGuard)
+  @Header("Cache-Control", "private, no-store")
+  update(@Req() request: SessionRequest, @Param("id") id: string, @Body() body: unknown) {
+    return this.analysis.update(checkedId(id), request.candidate.id, body);
+  }
+}
+
+@Module({
+  imports: [AccountsModule, DatabaseModule],
+  controllers: [AnalysisController],
+  providers: [
+    AnalysisService,
+    {
+      provide: AI_PROVIDER,
+      inject: [API_ENVIRONMENT],
+      useFactory: (env: Environment): ResumeAiProvider | null => {
+        if (env.AI_PROVIDER === "fake") return new FakeResumeProvider();
+        if (env.AI_PROVIDER === "gemini" && env.GEMINI_API_KEY) {
+          return new GeminiResumeProvider(env.GEMINI_API_KEY, env.GEMINI_MODEL);
+        }
+        return null;
+      },
+    },
+  ],
+})
+export class AnalysisModule {}
