@@ -55,7 +55,7 @@ Exported environment variables take precedence over dotenv defaults. The databas
 2. Sign in from [the login page](http://localhost:3000/login).
 3. Set your target job roles and experience level on [Career profile](http://localhost:3000/profile), then save. Sign out and sign back in to see your saved preferences.
 
-Browsers call the Next.js origin at `/api/auth/*`, `/api/profile`, `/api/resumes` (including analysis), `/api/jobs`, and `/api/job-catalog`. Next.js forwards those routes to the NestJS API. Set `WEB_ORIGIN` to the exact browser-facing scheme, hostname, and port, without a trailing slash. Use `localhost` for the defaults. For production, set `NODE_ENV=production`, use an HTTPS `WEB_ORIGIN`, and keep NestJS behind Next.js on the private network. The session cookie is HttpOnly and SameSite=Lax. Production adds Secure, and sessions expire after seven days.
+Browsers call the Next.js origin at `/api/auth/*`, `/api/profile`, `/api/resumes` (including analysis), `/api/jobs`, `/api/job-catalog`, and `/api/compare`. Next.js forwards those routes to the NestJS API. Set `WEB_ORIGIN` to the exact browser-facing scheme, hostname, and port, without a trailing slash. Use `localhost` for the defaults. For production, set `NODE_ENV=production`, use an HTTPS `WEB_ORIGIN`, and keep NestJS behind Next.js on the private network. The session cookie is HttpOnly and SameSite=Lax. Production adds Secure, and sessions expire after seven days.
 
 Registration and login allow five requests per normalized email and action per minute, with a shared limit of 60 requests per minute per API process. The limits apply to a single API instance. An installation with multiple API instances needs a shared limiter.
 
@@ -95,6 +95,26 @@ Sign in and open [Jobs](http://localhost:3000/jobs).
 
 Skills are trimmed and deduplicated case-insensitively. Required skills take precedence when a skill appears in both lists. Empty skill lists are supported. Requirements are entered manually and the original description is stored as plain text. Both paths work with `AI_PROVIDER=disabled`.
 
+### Explainable resume-to-job match
+
+Open [Compare](http://localhost:3000/compare), select a resume with a reviewed profile and a saved or sample job, and select **Compare**. The score uses the current saved profile, including candidate edits. AI generation can be disabled. The result shows matches, unevidenced requirements, and the source or candidate origin of each matched entry.
+
+**Scoring policy 1.0.0**
+
+| Component | Base points |
+| --- | --- |
+| Required skills | 70 × matched required / total required |
+| Preferred skills | 20 × matched preferred / total preferred |
+| Experience | 10 × min((documented relevant months / 12) / minimum years, 1) |
+
+Normalize skill names by collapsing whitespace, trimming, and lowercasing. The v1 aliases are `JS → JavaScript`, `TS → TypeScript`, `NodeJS` or `Node JS → Node.js`, and `Postgres → PostgreSQL`. Compare normalized names directly. Java remains distinct from JavaScript. Each skill counts once, and required skills take precedence over preferred duplicates.
+
+For experience, use a work or internship entry that names the job title or a listed skill (including its aliases) as a complete phrase in its name or details. The same entry must show a single unambiguous, closed month range such as `2023-01 to 2023-06` or `Jan 2023 – Jun 2023`. The matcher counts both endpoint months and combines overlaps across entries. Open-ended, year-only, and undated duration claims do not contribute. With no qualifying dates, the result shows **Experience not evidenced**. Candidate-entered evidence is self-reported and labeled in the result.
+
+Exclude empty skill lists and experience with a zero or unspecified minimum. Divide earned base points by the sum of applicable base weights, then multiply by 100. Round the final displayed score to the nearest whole percent. When no components apply, the result shows **Insufficient job requirements**.
+
+For a hand check, use a resume with JavaScript, Git, SQL, and React. Compare it to a job requiring JavaScript, Git, SQL, and Testing, preferring React and Docker, with the experience minimum left blank. The calculation is **(52.5 + 10) / 90 × 100**, displayed as **69%**.
+
 ### Health checks
 
 | Local endpoint | Expected response |
@@ -119,7 +139,7 @@ The API tests cover liveness, readiness, account creation and authentication, se
 
 ## Roadmap
 
-PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. PR 04 implements structured extraction and candidate review. PR 05 adds job descriptions and the sample catalog. Explainable matching is planned for PR 06, recommendations and skill-gap analysis for PR 07, and placement coordinator access for PR 15.
+PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. PR 04 implements structured extraction and candidate review. PR 05 adds job descriptions and the sample catalog. PR 06 adds explainable matching. Recommendations and skill-gap analysis are planned for PR 07, comparison history for PR 08, and placement coordinator access for PR 15.
 
 | Feature | Status |
 | --- | --- |
@@ -131,8 +151,8 @@ PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and 
 | 06. Job description entry and sample catalog | Implemented in PR 05 |
 | 07. Job requirement extraction | Planned |
 | 08. Resume and job skill normalization | Planned |
-| 09. Resume-to-job match scoring | Planned |
-| 10. Match score explanations | Planned |
+| 09. Resume-to-job match scoring | Implemented in PR 06 |
+| 10. Match score explanations | Implemented in PR 06 |
 | 11. Missing skill and keyword analysis | Planned |
 | 12. AI-assisted resume improvement recommendations | Planned |
 | 13. Bullet point rewrite suggestions | Planned |

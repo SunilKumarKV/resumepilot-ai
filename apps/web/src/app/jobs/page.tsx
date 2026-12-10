@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { apiOrigin } from "../../../api-origin";
@@ -33,6 +34,7 @@ export default async function JobsPage() {
   const samples: JobListing[] = await catalog.json();
   return (
     <AccountLayout title="Jobs" wide>
+      <Link href="/compare" className="mb-5 inline-block font-semibold text-teal-800 underline underline-offset-4">Compare a resume and job</Link>
       <JobsWorkspace initialJobs={saved} samples={samples} />
     </AccountLayout>
   );

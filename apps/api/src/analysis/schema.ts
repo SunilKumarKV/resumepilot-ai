@@ -4,8 +4,8 @@ import { z } from "zod";
 export const sections = ["skills", "education", "projects", "internships", "workExperience", "certifications"] as const;
 type Section = typeof sections[number];
 
-function bySection<T>(value: () => T): Record<Section, T> {
-  return Object.fromEntries(sections.map((section) => [section, value()])) as Record<Section, T>;
+function bySection<T>(value: (section: Section) => T): Record<Section, T> {
+  return Object.fromEntries(sections.map((section) => [section, value(section)])) as Record<Section, T>;
 }
 
 const facts = {
@@ -94,11 +94,14 @@ export function verifyExtraction(output: unknown, submittedText: string, origina
 export function review(extraction: unknown, edits: unknown) {
   const ai = extractionSchema.parse(extraction ?? emptyExtraction());
   const changes: Edits = editsSchema.parse(edits ?? bySection(() => ({ entries: [], hidden: [] })));
-  const profile = Object.fromEntries(sections.map((section) => {
+  const profile = bySection((section) => {
     const { entries, hidden } = changes[section];
-    const extracted = ai[section].map((entry) => ({ ...entry, id: entryId(section, entry), origin: "ai" }))
+    const extracted = ai[section].map((entry) => ({ ...entry, id: entryId(section, entry), origin: "ai" as const }))
       .filter(({ id }) => !hidden.includes(id));
-    return [section, [...extracted, ...entries.map((entry) => ({ ...entry, origin: "candidate" }))]];
-  }));
+    return [...extracted, ...entries.map((entry) => ({ ...entry, origin: "candidate" as const }))];
+  });
   return { schemaVersion: ai.schemaVersion, profile, edits: changes };
 }
+
+export type EffectiveProfile = ReturnType<typeof review>["profile"];
+export type ProfileEntry = EffectiveProfile["skills"][number];
