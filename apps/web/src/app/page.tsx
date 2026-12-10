@@ -14,6 +14,7 @@ export default function Home() {
           <Link href="/login" className="font-semibold text-teal-800 underline underline-offset-4">Sign in</Link>
           <Link href="/profile" className="font-semibold text-teal-800 underline underline-offset-4">Career profile</Link>
           <Link href="/resumes" className="font-semibold text-teal-800 underline underline-offset-4">Resumes</Link>
+          <Link href="/jobs" className="font-semibold text-teal-800 underline underline-offset-4">Jobs</Link>
         </nav>
       </div>
     </main>

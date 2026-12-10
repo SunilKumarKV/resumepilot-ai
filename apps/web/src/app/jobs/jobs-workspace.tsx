@@ -1,0 +1,168 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { buttonClass, linkClass, readError } from "../../components/form-feedback";
+import type { FormError } from "../../components/form-feedback";
+import { experienceLabel, JobForm } from "./job-form";
+import type { Job, JobFields, JobListing } from "./job-form";
+
+type View = { type: "new" } | { type: "edit"; job: Job } | { type: "samples" } | { type: "sample"; job: Job };
+
+export function JobsWorkspace({ initialJobs, samples }: { initialJobs: JobListing[]; samples: JobListing[] }) {
+  const router = useRouter();
+  const [jobs, setJobs] = useState(initialJobs);
+  const [view, setView] = useState<View | null>(null);
+  const [pending, setPending] = useState<"load" | "save" | "copy" | "delete" | null>(null);
+  const [error, setError] = useState<FormError | null>(null);
+  const [notice, setNotice] = useState("");
+
+  function show(next: View | null) {
+    setView(next);
+    setError(null);
+    setNotice("");
+  }
+
+  async function run(operation: NonNullable<typeof pending>, action: () => Promise<void>) {
+    setPending(operation);
+    setError(null);
+    setNotice("");
+    try {
+      await action();
+    } catch {
+      setError({ message: "The request could not be completed. Try again." });
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function checked(response: Response): Promise<boolean> {
+    if (response.status === 401) router.replace("/login");
+    else if (!response.ok) setError(await readError(response));
+    return response.ok;
+  }
+
+  async function load(id: string, sample = false) {
+    await run("load", async () => {
+      const response = await fetch(`/api/${sample ? "job-catalog" : "jobs"}/${id}`, { cache: "no-store" });
+      if (!await checked(response)) return;
+      const job: Job = await response.json();
+      setView({ type: sample ? "sample" : "edit", job });
+    });
+  }
+
+  function saved(job: Job, message: string) {
+    setJobs((current) => [job, ...current.filter(({ id }) => id !== job.id)]);
+    setView({ type: "edit", job });
+    setNotice(message);
+  }
+
+  async function save(fields: JobFields) {
+    const id = view?.type === "edit" ? view.job.id : null;
+    await run("save", async () => {
+      const response = await fetch(id ? `/api/jobs/${id}` : "/api/jobs", {
+        method: id ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(fields),
+      });
+      if (await checked(response)) saved(await response.json(), "Job description saved.");
+    });
+  }
+
+  async function copy(id: string) {
+    await run("copy", async () => {
+      const response = await fetch(`/api/job-catalog/${id}/copy`, { method: "POST" });
+      if (await checked(response)) saved(await response.json(), "Private copy created. You can edit it below.");
+    });
+  }
+
+  async function remove(id: string) {
+    if (!window.confirm("Delete this saved job description?")) return;
+    await run("delete", async () => {
+      const response = await fetch(`/api/jobs/${id}`, { method: "DELETE" });
+      if (!await checked(response)) return;
+      setJobs((current) => current.filter((job) => job.id !== id));
+      if (view?.type === "edit" && view.job.id === id) setView(null);
+      setNotice("Job description deleted.");
+    });
+  }
+
+  const busy = pending !== null;
+  const editing = view?.type === "new" || view?.type === "edit";
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-4">
+        <button type="button" disabled={busy} className={buttonClass} onClick={() => show({ type: "new" })}>
+          Paste a job description
+        </button>
+        <button type="button" disabled={busy} className={linkClass} onClick={() => show({ type: "samples" })}>
+          Browse sample roles
+        </button>
+      </div>
+
+      {notice && <p role="status" className="mt-4 text-sm font-medium text-teal-800">{notice}</p>}
+      {pending === "load" && <p role="status" className="mt-4 text-sm">Loading job description…</p>}
+      {error && !editing && <p role="alert" className="mt-4 text-sm font-medium text-red-800">{error.message}</p>}
+      {editing && (
+        <JobForm key={view.type === "edit" ? `${view.job.id}:${view.job.updatedAt}` : "new"}
+          job={view.type === "edit" ? view.job : undefined}
+          saving={busy} error={error} onSave={save} onClose={() => show(null)} />
+      )}
+
+      {(view?.type === "samples" || view?.type === "sample") && (
+        <section aria-labelledby="catalog-title" className="mt-6">
+          <h2 id="catalog-title" className="text-xl font-semibold">Sample job catalog</h2>
+          {samples.length === 0 && <p className="mt-2 text-sm text-slate-600">No sample roles are available yet.</p>}
+          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+            {samples.map((sample) => (
+              <li key={sample.id} className="rounded-lg border border-stone-200 p-3">
+                <p className="text-xs font-semibold uppercase text-teal-800">Sample listing</p>
+                <button type="button" disabled={busy} className={`${linkClass} mt-1 text-left`}
+                  onClick={() => void load(sample.id, true)}>{sample.title}</button>
+                <p className="text-sm text-slate-700">{sample.location}</p>
+              </li>
+            ))}
+          </ul>
+          {view.type === "sample" && (
+            <section aria-labelledby="sample-title" className="mt-5 rounded-lg border border-teal-200 p-4">
+              <p className="text-xs font-semibold uppercase text-teal-800">Sample listing</p>
+              <h3 id="sample-title" className="mt-1 text-lg font-semibold">{view.job.title}</h3>
+              <p className="mt-1 text-sm text-slate-700">
+                {[view.job.company, view.job.location].filter(Boolean).join(" · ")}
+              </p>
+              <div className="mt-3 grid gap-4 md:grid-cols-2">
+                <p className="whitespace-pre-wrap wrap-anywhere text-sm">{view.job.description}</p>
+                <dl className="space-y-2 text-sm">
+                  <div><dt className="font-semibold">Required skills</dt><dd>{view.job.requiredSkills.join(", ") || "Unspecified"}</dd></div>
+                  <div><dt className="font-semibold">Preferred skills</dt><dd>{view.job.preferredSkills.join(", ") || "Unspecified"}</dd></div>
+                  <div><dt className="font-semibold">Experience</dt><dd>{experienceLabel(view.job.minimumExperienceYears)}</dd></div>
+                  {view.job.experienceNote && <div><dt className="font-semibold">Experience notes</dt><dd>{view.job.experienceNote}</dd></div>}
+                </dl>
+              </div>
+              <button type="button" className={`${buttonClass} mt-4`} disabled={busy}
+                onClick={() => void copy(view.job.id)}>{pending === "copy" ? "Copying…" : "Make a private copy"}</button>
+            </section>
+          )}
+        </section>
+      )}
+
+      <section aria-labelledby="saved-title" className="mt-8 border-t border-stone-200 pt-5">
+        <h2 id="saved-title" className="text-xl font-semibold">Saved job descriptions</h2>
+        {jobs.length === 0 && <p className="mt-2 text-sm text-slate-600">No saved job descriptions yet.</p>}
+        <ul className="mt-3 divide-y divide-stone-200">
+          {jobs.map((job) => (
+            <li key={job.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <button type="button" disabled={busy} className={`${linkClass} text-left wrap-anywhere`}
+                  onClick={() => void load(job.id)}>{job.title}</button>
+                <p className="text-sm text-slate-700">{[job.company, experienceLabel(job.minimumExperienceYears)].filter(Boolean).join(" · ")}</p>
+              </div>
+              <button type="button" disabled={busy} className="text-sm font-semibold text-red-800 hover:underline"
+                aria-label={`Delete ${job.title}`} onClick={() => void remove(job.id)}>Delete</button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}
