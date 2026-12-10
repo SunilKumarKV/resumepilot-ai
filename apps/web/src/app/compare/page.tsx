@@ -5,7 +5,10 @@ import { AccountLayout } from "../../components/account-layout";
 import { ComparisonForm } from "./comparison-form";
 import type { JobOption, ResumeOption } from "./comparison-form";
 
-export default async function ComparePage() {
+export default async function ComparePage({ searchParams }: {
+  searchParams: Promise<{ resumeId?: string; jobId?: string; jobSource?: string }>;
+}) {
+  const selection = await searchParams;
   const cookieStore = await cookies();
   const session = cookieStore.get("__Host-resumepilot_session") ?? cookieStore.get("resumepilot_session");
   if (!session) redirect("/login");
@@ -27,9 +30,14 @@ export default async function ComparePage() {
   const resumeOptions: ResumeOption[] = await resumes.json();
   const privateJobs: JobOption[] = await jobs.json();
   const sampleJobs: JobOption[] = await samples.json();
+  const selectedResume = resumeOptions.find(({ id }) => id === selection.resumeId)?.id ?? "";
+  const selectedJob = selection.jobSource === "sample" ? sampleJobs.find(({ id }) => id === selection.jobId)
+    : selection.jobSource === "private" ? privateJobs.find(({ id }) => id === selection.jobId) : undefined;
+  const jobChoice = selectedJob ? `${selection.jobSource}:${selectedJob.id}` : "";
   return (
     <AccountLayout title="Compare" wide>
-      <ComparisonForm resumes={resumeOptions} jobs={privateJobs} samples={sampleJobs} />
+      <ComparisonForm key={`${selectedResume}/${jobChoice}`} resumes={resumeOptions} jobs={privateJobs}
+        samples={sampleJobs} initialResumeId={selectedResume} initialJobChoice={jobChoice} />
     </AccountLayout>
   );
 }

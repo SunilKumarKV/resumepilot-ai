@@ -7,18 +7,20 @@ import { buttonClass, inputClass, linkClass, readError } from "../../components/
 import { AnalysisPanel } from "./analysis-panel";
 
 export type ResumeMetadata = { id: string; fileName: string; fileSize: number; createdAt: string };
-type ResumeDetail = ResumeMetadata & { extractedText: string };
+export type ResumeDetail = ResumeMetadata & { extractedText: string };
 type Operation = "upload" | "preview" | "delete";
 
 const maxFileSize = 5 * 1024 * 1024;
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 const size = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 
-export function ResumeLibrary({ initialResumes }: { initialResumes: ResumeMetadata[] }) {
+export function ResumeLibrary({ initialResumes, initialPreview = null }: {
+  initialResumes: ResumeMetadata[]; initialPreview?: ResumeDetail | null;
+}) {
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
   const [resumes, setResumes] = useState(initialResumes);
-  const [preview, setPreview] = useState<ResumeDetail | null>(null);
+  const [preview, setPreview] = useState<ResumeDetail | null>(initialPreview);
   const [confirmation, setConfirmation] = useState<ResumeMetadata | null>(null);
   const [operation, setOperation] = useState<Operation | null>(null);
   const [error, setError] = useState("");
@@ -157,7 +159,7 @@ export function ResumeLibrary({ initialResumes }: { initialResumes: ResumeMetada
           <pre className="mt-3 max-h-96 overflow-auto rounded-lg bg-stone-100 p-4 text-sm whitespace-pre-wrap wrap-anywhere">
             {preview.extractedText}
           </pre>
-          <AnalysisPanel key={preview.id} resumeId={preview.id} />
+          <div id="resume-analysis"><AnalysisPanel key={preview.id} resumeId={preview.id} /></div>
         </section>
       )}
     </>

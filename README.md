@@ -55,7 +55,7 @@ Exported environment variables take precedence over dotenv defaults. The databas
 2. Sign in from [the login page](http://localhost:3000/login).
 3. Set your target job roles and experience level on [Career profile](http://localhost:3000/profile), then save. Sign out and sign back in to see your saved preferences.
 
-Browsers call the Next.js origin at `/api/auth/*`, `/api/profile`, `/api/resumes` (including analysis), `/api/jobs`, `/api/job-catalog`, and `/api/compare`. Next.js forwards those routes to the NestJS API. Set `WEB_ORIGIN` to the exact browser-facing scheme, hostname, and port, without a trailing slash. Use `localhost` for the defaults. For production, set `NODE_ENV=production`, use an HTTPS `WEB_ORIGIN`, and keep NestJS behind Next.js on the private network. The session cookie is HttpOnly and SameSite=Lax. Production adds Secure, and sessions expire after seven days.
+Browsers call the Next.js origin at `/api/auth/*`, `/api/profile`, `/api/resumes` (including analysis), `/api/jobs`, `/api/job-catalog`, `/api/compare`, and `/api/recommendations`. Next.js forwards those routes to the NestJS API. Set `WEB_ORIGIN` to the exact browser-facing scheme, hostname, and port, without a trailing slash. Use `localhost` for the defaults. For production, set `NODE_ENV=production`, use an HTTPS `WEB_ORIGIN`, and keep NestJS behind Next.js on the private network. The session cookie is HttpOnly and SameSite=Lax. Production adds Secure, and sessions expire after seven days.
 
 Registration and login allow five requests per normalized email and action per minute, with a shared limit of 60 requests per minute per API process. The limits apply to a single API instance. An installation with multiple API instances needs a shared limiter.
 
@@ -115,6 +115,14 @@ Exclude empty skill lists and experience with a zero or unspecified minimum. Div
 
 For a hand check, use a resume with JavaScript, Git, SQL, and React. Compare it to a job requiring JavaScript, Git, SQL, and Testing, preferring React and Docker, with the experience minimum left blank. The calculation is **(52.5 + 10) / 90 × 100**, displayed as **69%**.
 
+### Job recommendations and skill gaps
+
+Run the catalog seed, then open [Recommendations](http://localhost:3000/recommendations) and select a resume with a saved analysis or candidate-entered profile. For the demo, use a synthetic resume with **JS and React** as its only skills. **Junior Developer** ranks first at **50%**. The highest-priority gap is Git. Open that recommendation to see the same resume and sample job preselected in Compare, with the same score and the full gap explanation.
+
+Rankings use scoring policy 1.0.0 and the candidate’s current saved profile. They sort by unrounded score descending, with ascending catalog ID for exact ties. A job with any scoring component remains eligible at zero points. Jobs with no applicable components are omitted.
+
+The recommendation cards show up to three matches and three gaps. Gaps are ordered by required skills, minimum experience, then preferred skills. Compare shows the full list for sample and private jobs. A gap describes missing or insufficient resume evidence. Suggestions focus on documenting completed work or building new practice. This workflow works with `AI_PROVIDER=disabled`.
+
 ### Health checks
 
 | Local endpoint | Expected response |
@@ -139,7 +147,7 @@ The API tests cover liveness, readiness, account creation and authentication, se
 
 ## Roadmap
 
-PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. PR 04 implements structured extraction and candidate review. PR 05 adds job descriptions and the sample catalog. PR 06 adds explainable matching. Recommendations and skill-gap analysis are planned for PR 07, comparison history for PR 08, and placement coordinator access for PR 15.
+PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. PR 04 implements structured extraction and candidate review. PR 05 adds job descriptions and the sample catalog. PR 06 adds explainable matching. PR 07 adds recommendations and skill-gap analysis. Comparison history is planned for PR 08 and placement coordinator access for PR 15.
 
 | Feature | Status |
 | --- | --- |
@@ -153,7 +161,7 @@ PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and 
 | 08. Resume and job skill normalization | Planned |
 | 09. Resume-to-job match scoring | Implemented in PR 06 |
 | 10. Match score explanations | Implemented in PR 06 |
-| 11. Missing skill and keyword analysis | Planned |
+| 11. Missing skill and keyword analysis | Implemented in PR 07 |
 | 12. AI-assisted resume improvement recommendations | Planned |
 | 13. Bullet point rewrite suggestions | Planned |
 | 14. Analysis history and resume version comparison | Planned |
