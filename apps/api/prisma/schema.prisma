@@ -64,9 +64,24 @@ model Resume {
   fileName      String   @map("file_name") @db.VarChar(255)
   fileSize      Int      @map("file_size")
   extractedText String   @map("extracted_text")
+  analysis      ResumeAnalysis?
   createdAt     DateTime @default(now()) @map("created_at")
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt, id])
   @@map("resumes")
+}
+
+model ResumeAnalysis {
+  resumeId        String    @id @map("resume_id") @db.Uuid
+  extraction      Json?
+  extractedAt     DateTime? @map("extracted_at")
+  editedAt        DateTime? @map("edited_at")
+  edits           Json?
+  editVersion     Int       @default(0) @map("edit_version")
+  generationToken String?  @map("generation_token") @db.Uuid
+  generationUntil DateTime? @map("generation_until")
+  resume          Resume    @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  @@map("resume_analyses")
 }

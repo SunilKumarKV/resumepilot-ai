@@ -54,7 +54,7 @@ Exported environment variables take precedence over dotenv defaults. The databas
 2. Sign in from [the login page](http://localhost:3000/login).
 3. Set your target job roles and experience level on [Career profile](http://localhost:3000/profile), then save. Sign out and sign back in to see your saved preferences.
 
-Browsers call the Next.js origin at `/api/auth/*`, `/api/profile`, and `/api/resumes`. Next.js forwards those routes to the NestJS API. Set `WEB_ORIGIN` to the exact browser-facing scheme, hostname, and port, without a trailing slash. Use `localhost` for the defaults. For production, set `NODE_ENV=production`, use an HTTPS `WEB_ORIGIN`, and keep NestJS behind Next.js on the private network. The session cookie is HttpOnly and SameSite=Lax. Production adds Secure, and sessions expire after seven days.
+Browsers call the Next.js origin at `/api/auth/*`, `/api/profile`, and `/api/resumes` (including its private analysis routes). Next.js forwards those routes to the NestJS API. Set `WEB_ORIGIN` to the exact browser-facing scheme, hostname, and port, without a trailing slash. Use `localhost` for the defaults. For production, set `NODE_ENV=production`, use an HTTPS `WEB_ORIGIN`, and keep NestJS behind Next.js on the private network. The session cookie is HttpOnly and SameSite=Lax. Production adds Secure, and sessions expire after seven days.
 
 Registration and login allow five requests per normalized email and action per minute, with a shared limit of 60 requests per minute per API process. The limits apply to a single API instance. An installation with multiple API instances needs a shared limiter.
 
@@ -63,6 +63,25 @@ Registration and login allow five requests per normalized email and action per m
 Sign in and open [Resumes](http://localhost:3000/resumes) to upload one unencrypted, text-based PDF per request. Files must be **5 MiB or smaller**. Image-only scans need a text layer. Upload a text-based PDF or export the original document as PDF. Extraction is limited to 30 pages, 250,000 characters, and eight seconds per file.
 
 Each upload gets its own ID. PostgreSQL retains the candidate association, display filename, file size, creation time, and extracted plain text. The API parses the original in memory and releases it after extraction. The library is private to the signed-in candidate, and deleting a resume removes its saved text and metadata.
+
+### Resume analysis
+
+Open a saved resume preview and select **Analyze Resume**. Review the source excerpts and add, edit, or remove entries in each section. Corrections are stored separately from the extraction. An edited AI entry is replaced by a candidate-supplied entry, and a removed AI entry stays hidden on reruns when its section and normalized name match. Saved profiles and manual corrections remain available with generation disabled.
+
+Configure these API-only values in the root `.env` or in the API process environment.
+
+| Variable | Value |
+| --- | --- |
+| `AI_PROVIDER` | `disabled` by default. Use `fake` for demos and CI or `gemini` for Google Gemini. The fake provider reads labeled lines such as `Skills: TypeScript, SQL` and `Project: Campus timetable app`. |
+| `GEMINI_API_KEY` | Server-only Gemini API key. Leave it blank for fake or disabled mode. Gemini without a key leaves generation unavailable. |
+| `GEMINI_MODEL` | Gemini model ID. Defaults to `gemini-3.8-flash`. |
+| `AI_TIMEOUT_MS` | Per-request provider deadline in milliseconds. Defaults to 20000 and accepts 50–30000. |
+
+Only the explicit analysis action sends text to the selected provider. Gemini receives up to 20,000 characters of extracted text after common contact fields, email addresses, phone numbers, links, and obvious instruction lines are filtered. Other personal details may remain. The fake provider runs locally. The key, resume text, and raw provider responses are kept out of application logs.
+
+Schema version 1 covers skills, education, projects, internships, work experience, and certifications. Missing sections are empty arrays and missing entry details are null. On the server, each excerpt must match text in both the saved resume and the redacted text submitted to the provider. Matching collapses consecutive Unicode whitespace to one space, trims the ends, and keeps case and punctuation. Names and details must also appear verbatim in the evidence after the same normalization. Unsupported entries are omitted. Candidate corrections are labeled separately and do not require an AI excerpt.
+
+Generation allows up to three attempts per candidate and 30 total attempts per minute per API process. A PostgreSQL lease allows one active generation per resume and fences off expired attempts. Edits use version checks to prevent stale tabs from overwriting newer corrections.
 
 ### Health checks
 
@@ -88,7 +107,7 @@ The API tests cover liveness, readiness, account creation and authentication, se
 
 ## Roadmap
 
-PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. Structured AI analysis is planned for PR 04, and placement coordinator access is scheduled for PR 15.
+PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. PR 04 implements structured extraction and candidate review. Job descriptions and the job catalog are planned for PR 05, explainable matching for PR 06, and placement coordinator access for PR 15.
 
 | Feature | Status |
 | --- | --- |
@@ -96,7 +115,7 @@ PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and 
 | 02. Student profiles and target roles | Implemented in PR 02 |
 | 03. PDF resume upload and private library | Implemented in PR 03 |
 | 04. Resume text extraction | Implemented in PR 03 |
-| 05. Structured resume analysis | Planned |
+| 05. Structured resume analysis | Implemented in PR 04 |
 | 06. Job description entry and management | Planned |
 | 07. Job requirement extraction | Planned |
 | 08. Resume and job skill normalization | Planned |

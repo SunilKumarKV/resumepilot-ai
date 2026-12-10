@@ -6,6 +6,10 @@ const environmentSchema = z.object({
   WEB_ORIGIN: z.url({ protocol: /^https?$/ })
     .refine((value) => URL.canParse(value) && new URL(value).origin === value, "Expected an HTTP origin")
     .default("http://localhost:3000"),
+  AI_PROVIDER: z.enum(["disabled", "fake", "gemini"]).default("disabled"),
+  AI_TIMEOUT_MS: z.coerce.number().int().min(50).max(30_000).default(20_000),
+  GEMINI_API_KEY: z.string().trim().optional(),
+  GEMINI_MODEL: z.string().regex(/^gemini-[a-z0-9.-]+$/).default("gemini-3.8-flash"),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/, hostname: /.+/ }),
 }).refine(
