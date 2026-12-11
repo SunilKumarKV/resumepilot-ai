@@ -1,0 +1,93 @@
+import { randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { expect, test } from "@playwright/test";
+
+test.skip(Boolean(process.env.E2E_BASE_URL), "Provisions a synthetic placement coordinator in the local test database.");
+
+test("publishes, invites, compares, shares a scoped summary, then revokes coordinator access", async ({ browser, baseURL }) => {
+  const run = randomUUID();
+  const coordinator = await browser.newPage();
+  const student = await browser.newPage();
+  const password = "Synthetic-Placement-2026";
+  const headers = { Origin: new URL(baseURL).origin };
+  const coordinatorEmail = `coordinator-${run}@example.test`;
+  const studentEmail = `student-${run}@example.test`;
+  const cell = `Synthetic Campus ${run.slice(0, 8)}`;
+  async function signIn(page, email) {
+    const registered = await page.request.post(new URL("/api/auth/register", baseURL).href, {
+      headers, data: { email, password, displayName: "Synthetic Pilot" },
+    });
+    expect(registered.status()).toBe(201);
+    await page.goto(new URL("/login", baseURL).href);
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page).toHaveURL(/\/profile$/);
+  }
+
+  try {
+    await signIn(coordinator, coordinatorEmail);
+    const root = fileURLToPath(new URL("../", import.meta.url));
+    execFileSync("pnpm", ["--filter", "@resumepilot/api", "placement:provision", `pilot-${run}`, cell, coordinatorEmail], {
+      cwd: root, timeout: 20_000, stdio: "pipe",
+    });
+    await coordinator.getByRole("link", { name: "Placement Cell", exact: true }).click();
+    await coordinator.getByRole("link", { name: `Manage ${cell}` }).click();
+    await coordinator.getByRole("button", { name: "Create campus listing" }).click();
+    await coordinator.getByLabel("Job title").fill("Campus Junior Developer");
+    await coordinator.getByLabel("Original job description").fill("Practice listing for an MCA pilot.");
+    await coordinator.getByLabel("Required skills").fill("JavaScript\nGit");
+    await coordinator.getByRole("button", { name: "Save job description" }).click();
+    await coordinator.getByRole("button", { name: "Publish", exact: true }).click();
+    await expect(coordinator.getByRole("status")).toHaveText("Campus listing published.");
+
+    await coordinator.getByLabel("Student email").fill(studentEmail);
+    await coordinator.getByRole("button", { name: "Create invitation" }).click();
+    const link = coordinator.getByRole("textbox", { name: "Invitation link" });
+    await expect(link).toHaveValue(/\/placement\/join#token=/);
+    await signIn(student, studentEmail);
+    await student.goto(await link.inputValue());
+    await student.getByRole("button", { name: "Join placement cell", exact: true }).click();
+    await expect(student.getByText(`${cell} · Student member`)).toBeVisible();
+
+    const buffer = await readFile(new URL("../apps/api/test/fixtures/resume-text.pdf", import.meta.url));
+    const apiUrl = (path) => new URL(path, baseURL).href;
+    const uploaded = await student.request.post(apiUrl("/api/resumes"), {
+      headers, multipart: { file: { name: "Private Pilot Resume.pdf", mimeType: "application/pdf", buffer } },
+    });
+    expect(uploaded.status()).toBe(201);
+    const { id: resumeId } = await uploaded.json();
+    const endpoint = apiUrl(`/api/resumes/${resumeId}/analysis`);
+    const profile = await student.request.get(endpoint).then((reply) => reply.json());
+    await expect(await student.request.patch(endpoint, { headers, data: {
+      editVersion: profile.editVersion, edits: { ...profile.edits, skills: {
+        hidden: [], entries: [{ id: randomUUID(), name: "JS", details: "Private supporting detail" }],
+      } },
+    } })).toBeOK();
+    await student.getByRole("link", { name: "Compare with Campus Junior Developer" }).click();
+    await expect(student.getByRole("combobox", { name: "Job", exact: true })).toHaveValue(/^campus:/);
+    await student.getByRole("combobox", { name: "Resume", exact: true }).selectOption(resumeId);
+    await student.getByRole("button", { name: "Compare", exact: true }).click();
+    await student.getByRole("button", { name: "Save Analysis" }).click();
+    await student.getByRole("link", { name: "Open saved report" }).click();
+    await student.getByRole("button", { name: "Share with Placement Cell", exact: true }).click();
+    await student.getByRole("button", { name: `Share with ${cell}`, exact: true }).click();
+    await expect(student.getByRole("status").filter({ hasText: `Shared with ${cell}.` })).toBeVisible();
+
+    await coordinator.reload();
+    await coordinator.getByRole("link", { name: "Open shared report for Campus Junior Developer" }).click();
+    await expect(coordinator.getByRole("heading", { name: "Shared report", exact: true })).toBeVisible();
+    await expect(coordinator.getByText("Resume-to-job match · 50%", { exact: true })).toBeVisible();
+    await expect(coordinator.getByText("Private supporting detail")).toHaveCount(0);
+    await expect(coordinator.getByText("Private Pilot Resume.pdf")).toHaveCount(0);
+    await student.getByRole("button", { name: `Revoke access for ${cell}` }).click();
+    await expect(student.getByText(`Access revoked for ${cell}.`)).toBeVisible();
+    const denied = await coordinator.reload();
+    expect(denied.status()).toBe(404);
+    await expect(coordinator.getByRole("heading", { name: "Shared report", exact: true })).toHaveCount(0);
+  } finally {
+    await Promise.all([coordinator.close(), student.close()]);
+  }
+});

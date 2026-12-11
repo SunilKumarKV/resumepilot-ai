@@ -21,7 +21,7 @@ type ExperienceComponent = Weight & {
 };
 export type MatchResult = {
   resume: { id: string; fileName: string };
-  job: { id: string; title: string; source: "private" | "sample" };
+  job: { id: string; title: string; source: "private" | "sample" | "campus" };
   scoringVersion: string;
   score: number | null;
   unroundedScore: number | null;

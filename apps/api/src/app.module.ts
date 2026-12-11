@@ -7,11 +7,12 @@ import { EnvironmentModule } from "./config/environment.js";
 import { HistoryModule } from "./history/history.module.js";
 import { HealthModule } from "./health/health.module.js";
 import { JobsModule } from "./jobs/jobs.module.js";
+import { PlacementModule } from "./placement/placement.module.js";
 import { MatchingModule } from "./matching/matching.module.js";
 
 import { ResumesModule } from "./resumes/resumes.module.js";
 
 @Module({
-  imports: [EnvironmentModule, HealthModule, AccountsModule, ProfilesModule, ResumesModule, AnalysisModule, JobsModule, MatchingModule, HistoryModule, ApplicationsModule],
+  imports: [EnvironmentModule, HealthModule, AccountsModule, ProfilesModule, ResumesModule, AnalysisModule, JobsModule, MatchingModule, HistoryModule, ApplicationsModule, PlacementModule],
 })
 export class AppModule {}

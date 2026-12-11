@@ -17,16 +17,17 @@ export default async function ComparePage({ searchParams }: {
     );
   }
 
-  const { resumes: resumeOptions, jobs: privateJobs, samples: sampleJobs } = options;
+  const { resumes: resumeOptions, jobs: privateJobs, samples: sampleJobs, campusJobs } = options;
   const selectedResume = resumeOptions.find(({ id }) => id === selection.resumeId)?.id ?? "";
   const selectedJob = selection.jobSource === "sample" ? sampleJobs.find(({ id }) => id === selection.jobId)
-    : selection.jobSource === "private" ? privateJobs.find(({ id }) => id === selection.jobId) : undefined;
+    : selection.jobSource === "private" ? privateJobs.find(({ id }) => id === selection.jobId)
+      : selection.jobSource === "campus" ? campusJobs.find(({ id }) => id === selection.jobId) : undefined;
   const jobChoice = selectedJob ? `${selection.jobSource}:${selectedJob.id}` : "";
   return (
     <AccountLayout title="Compare" wide>
       <Link href="/compare/versions" className={`${linkClass} mb-5 inline-block`}>Compare Versions</Link>
       <ComparisonForm key={`${selectedResume}/${jobChoice}`} resumes={resumeOptions} jobs={privateJobs}
-        samples={sampleJobs} initialResumeId={selectedResume} initialJobChoice={jobChoice} />
+        samples={sampleJobs} campusJobs={campusJobs} initialResumeId={selectedResume} initialJobChoice={jobChoice} />
     </AccountLayout>
   );
 }

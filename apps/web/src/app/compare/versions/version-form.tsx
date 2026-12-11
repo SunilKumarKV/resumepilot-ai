@@ -7,7 +7,7 @@ import type { FormEvent } from "react";
 import { buttonClass, inputClass, linkClass, readError } from "../../../components/form-feedback";
 import { MatchResultView } from "../../../components/match-result";
 import type { MatchResult } from "../../../components/match-result";
-import type { JobOption, ResumeOption } from "../comparison-form";
+import type { CampusJobOption, JobOption, ResumeOption } from "../comparison-form";
 
 type Change = {
   id: string;
@@ -85,8 +85,8 @@ function Changes({ comparison }: { comparison: Comparison }) {
   );
 }
 
-export function VersionForm({ resumes, jobs, samples }: {
-  resumes: ResumeOption[]; jobs: JobOption[]; samples: JobOption[];
+export function VersionForm({ resumes, jobs, samples, campusJobs }: {
+  resumes: ResumeOption[]; jobs: JobOption[]; samples: JobOption[]; campusJobs: CampusJobOption[];
 }) {
   const router = useRouter();
   const [beforeId, setBeforeId] = useState("");
@@ -159,6 +159,9 @@ export function VersionForm({ resumes, jobs, samples }: {
               </optgroup>}
               {samples.length > 0 && <optgroup label="Sample jobs">
                 {samples.map(({ id, title }) => <option key={id} value={`sample:${id}`}>{title}</option>)}
+              </optgroup>}
+              {campusJobs.length > 0 && <optgroup label="Campus jobs">
+                {campusJobs.map(({ id, title, cell }) => <option key={id} value={`campus:${id}`}>{title} · {cell.name}</option>)}
               </optgroup>}
             </select>
           </div>

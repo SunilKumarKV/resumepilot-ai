@@ -12,6 +12,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
+    "placement:provision": "pnpm db:generate && tsx --env-file-if-exists=../../.env src/placement/provision.ts",
     "db:seed": "pnpm db:generate && prisma db seed"
   },
   "dependencies": {

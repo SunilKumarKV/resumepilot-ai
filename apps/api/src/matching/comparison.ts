@@ -4,13 +4,14 @@ import { z } from "zod";
 import type { EffectiveProfile } from "../analysis/schema.js";
 import { review } from "../analysis/schema.js";
 import type { Prisma } from "../generated/prisma/client.js";
+import { campusJobWhere } from "../placement/access.js";
 import { explainGaps } from "./gaps.js";
 import { scoreMatch } from "./score.js";
 
 export const comparisonInput = z.strictObject({
   resumeId: z.uuid(),
   jobId: z.uuid(),
-  jobSource: z.enum(["private", "sample"]),
+  jobSource: z.enum(["private", "sample", "campus"]),
 });
 
 export const jobFields = {
@@ -44,6 +45,7 @@ type JobSelection = Pick<z.infer<typeof comparisonInput>, "jobId" | "jobSource">
 
 export function comparisonJob(db: Prisma.TransactionClient, userId: string, { jobId, jobSource }: JobSelection) {
   const select = { ...jobFields, experienceNote: true, updatedAt: true } as const;
+  if (jobSource === "campus") return db.campusJob.findUnique({ where: { id: jobId, ...campusJobWhere(userId) }, select });
   return jobSource === "sample"
     ? db.catalogJob.findUnique({ where: { id: jobId }, select })
     : db.jobDescription.findUnique({ where: { id: jobId, userId }, select });

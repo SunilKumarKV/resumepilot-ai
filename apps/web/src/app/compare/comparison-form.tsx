@@ -13,6 +13,8 @@ import { SaveAnalysis } from "./save-analysis";
 export type ResumeOption = { id: string; fileName: string; createdAt: string };
 export type JobOption = { id: string; title: string; company: string | null };
 
+export type CampusJobOption = JobOption & { cell: { id: string; name: string } };
+
 type Result = MatchResult & { comparisonToken: string };
 
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
@@ -27,8 +29,8 @@ function fetchComparison(resumeId: string, jobChoice: string, signal?: AbortSign
   }).catch(() => null);
 }
 
-export function ComparisonForm({ resumes, jobs, samples, initialResumeId, initialJobChoice }: {
-  resumes: ResumeOption[]; jobs: JobOption[]; samples: JobOption[];
+export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResumeId, initialJobChoice }: {
+  resumes: ResumeOption[]; jobs: JobOption[]; samples: JobOption[]; campusJobs: CampusJobOption[];
   initialResumeId: string; initialJobChoice: string;
 }) {
   const router = useRouter();
@@ -108,8 +110,11 @@ export function ComparisonForm({ resumes, jobs, samples, initialResumeId, initia
               {samples.length > 0 && <optgroup label="Sample jobs">
                 {samples.map((job) => <option value={`sample:${job.id}`} key={job.id}>{job.title}</option>)}
               </optgroup>}
+              {campusJobs.length > 0 && <optgroup label="Campus jobs">
+                {campusJobs.map(({ id, title, cell }) => <option value={`campus:${id}`} key={id}>{title} · {cell.name}</option>)}
+              </optgroup>}
             </select>
-            {jobs.length === 0 && samples.length === 0 && <Link className={linkClass} href="/jobs">Add a job description</Link>}
+            {jobs.length === 0 && samples.length === 0 && campusJobs.length === 0 && <Link className={linkClass} href="/jobs">Add a job description</Link>}
           </div>
         </fieldset>
         <button className={`${buttonClass} mt-4`} disabled={loading || !jobChoice || !resumeId} type="submit">

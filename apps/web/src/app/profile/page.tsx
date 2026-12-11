@@ -29,6 +29,7 @@ export default async function ProfilePage() {
     <AccountLayout title="Career profile">
       <Link href="/resumes" className="mb-6 inline-block font-semibold text-teal-800 underline underline-offset-4">Resumes</Link>
       <Link href="/applications" className="mb-6 ml-4 inline-block font-semibold text-teal-800 underline underline-offset-4">Applications</Link>
+      <Link href="/placement" className="mb-6 ml-4 inline-block font-semibold text-teal-800 underline underline-offset-4">Placement Cell</Link>
       <Link href="/jobs" className="mb-6 ml-4 inline-block font-semibold text-teal-800 underline underline-offset-4">Jobs</Link>
       <Link href="/interview-practice" className="mb-6 ml-4 inline-block font-semibold text-teal-800 underline underline-offset-4">Interview Practice</Link>
       <Link href="/compare" className="mb-6 ml-4 inline-block font-semibold text-teal-800 underline underline-offset-4">Compare</Link>

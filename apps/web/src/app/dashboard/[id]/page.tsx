@@ -6,13 +6,14 @@ import { MatchResultView } from "../../../components/match-result";
 import type { MatchResult } from "../../../components/match-result";
 import { historyRequest, reportDate } from "../history-api";
 import type { ReportSummary } from "../history-api";
+import { ShareReport } from "./share-report";
 import { DownloadReport } from "./download-report";
 import { DeleteReport } from "./delete-report";
 
 type SavedReport = ReportSummary & {
   resumeId: string;
   jobId: string;
-  jobSource: "sample" | "private";
+  jobSource: "sample" | "private" | "campus";
   canRunAgain: boolean;
   snapshot: {
     result: MatchResult;
@@ -53,6 +54,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         ) : <span className="text-sm text-slate-600">The original job is unavailable. The saved requirements are below.</span>}
       </div>
       <DownloadReport id={report.id} />
+      <ShareReport id={report.id} />
       <MatchResultView result={report.snapshot.result} />
       <section className="mt-5 rounded-lg border border-stone-200 p-4">
         <h2 className="font-semibold">Saved job requirements</h2>

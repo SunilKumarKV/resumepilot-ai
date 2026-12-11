@@ -1,0 +1,38 @@
+import { NotFoundException } from "@nestjs/common";
+import { z } from "zod";
+import type { DatabaseService } from "../database/database.module.js";
+import { Prisma } from "../generated/prisma/client.js";
+
+export const noCell = () => new NotFoundException("Placement cell not found or access is unavailable.");
+
+export function placementId(value: string) {
+  if (!z.uuid().safeParse(value).success) throw noCell();
+  return value;
+}
+
+export function campusJobWhere(userId: string) {
+  return {
+    status: "published" as const,
+    cell: { memberships: { some: { userId, role: "student" as const } } },
+  };
+}
+
+export async function asCoordinator<T>(
+  db: DatabaseService, cellId: string, userId: string, run: (transaction: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await db.$transaction(async (transaction) => {
+        const member = await transaction.placementMembership.findUnique({
+          where: { cellId_userId: { cellId: placementId(cellId), userId }, role: "coordinator" },
+          select: { userId: true },
+        });
+        if (!member) throw noCell();
+        return run(transaction);
+      }, { isolationLevel: "Serializable" });
+    } catch (error) {
+      if (attempt < 2 && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") continue;
+      throw error;
+    }
+  }
+}

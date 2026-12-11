@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
-import type { JobOption, ResumeOption } from "../compare/comparison-form";
+import type { CampusJobOption, JobOption, ResumeOption } from "../compare/comparison-form";
 
 type ProfileOptions = {
   provider: "fake" | "gemini" | "disabled";
@@ -18,8 +18,8 @@ const sourceLabels = {
   project: "Project", role: "Role", required: "Required skill", preferred: "Preferred skill", experience: "Experience requirement",
 };
 
-export function PracticeForm({ resumes, jobs, samples, initialResumeId, initialJobChoice }: {
-  resumes: ResumeOption[]; jobs: JobOption[]; samples: JobOption[];
+export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResumeId, initialJobChoice }: {
+  resumes: ResumeOption[]; jobs: JobOption[]; samples: JobOption[]; campusJobs: CampusJobOption[];
   initialResumeId: string; initialJobChoice: string;
 }) {
   const router = useRouter();
@@ -128,8 +128,11 @@ export function PracticeForm({ resumes, jobs, samples, initialResumeId, initialJ
                 <option value="">Select a job</option>
                 <optgroup label="Saved jobs">{jobs.map(({ id, title }) => <option key={id} value={`private:${id}`}>{title}</option>)}</optgroup>
                 <optgroup label="Sample jobs">{samples.map(({ id, title }) => <option key={id} value={`sample:${id}`}>{title}</option>)}</optgroup>
+                {campusJobs.length > 0 && <optgroup label="Campus jobs">
+                  {campusJobs.map(({ id, title, cell }) => <option key={id} value={`campus:${id}`}>{title} · {cell.name}</option>)}
+                </optgroup>}
               </select>
-              {!jobs.length && !samples.length && <Link className={linkClass} href="/jobs">Add a job description</Link>}
+              {!jobs.length && !samples.length && !campusJobs.length && <Link className={linkClass} href="/jobs">Add a job description</Link>}
             </div>
           </div>
           {loadingProfile && <p role="status">Loading resume profile…</p>}

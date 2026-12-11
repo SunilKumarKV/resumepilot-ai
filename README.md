@@ -172,6 +172,24 @@ To demo a report, compare a reviewed synthetic resume with **Junior Developer**,
 
 Apply the tracker migration to an existing database with `pnpm --filter @resumepilot/api db:deploy`. Use `pnpm --filter @resumepilot/api db:seed` if the sample catalog is missing.
 
+### Placement-cell pilot
+
+Apply the migration and register an ordinary account for the coordinator before provisioning the cell. Run the admin command from the repository root using the intended environment's database connection.
+
+```bash
+pnpm --filter @resumepilot/api db:deploy
+pnpm --filter @resumepilot/api placement:provision mca-pilot "MCA Placement Cell" coordinator@example.test
+```
+
+The command is safe to rerun for the same cell and coordinator. Memberships are scoped to the cell. The command requires an existing account and leaves existing student memberships in place.
+
+1. Sign in as the coordinator, open **Placement Cell**, and choose **Manage MCA Placement Cell**. Create a listing with requirements, save the draft, and publish it.
+2. Create an invitation for a synthetic student's email. Copy the link immediately and send it privately yourself. Links expire after 48 hours and can be revoked while unused. The link token is kept in the URL fragment and submitted only when the candidate chooses **Join placement cell**. The database stores its digest.
+3. In a separate browser profile, sign in as the invited student and open the link. Open a published campus listing, choose **Compare**, select a reviewed synthetic resume, and save the result. Archive a listing to remove it from the catalog and disable fresh comparisons. Saved owner reports remain available.
+4. Open the saved report, choose **Share with Placement Cell**, review the preview, and select the named destination. Return to the coordinator workspace and open the report from **Reports shared with this cell**. Revoke the grant from the saved report and reload the coordinator view to verify access ends.
+
+Coordinators see the job title, report date, saved score and scoring version, numeric component breakdown, and prioritized gaps. The preview shows the same fields. The coordinator view omits the student's identity, resume name and contents, supporting excerpts, and PDF. Candidate-controlled revocation, report deletion, and membership removal end server access. Coordinators can remove student memberships from their own cell. Run the local browser smoke with `pnpm test:e2e e2e/placement-pilot.spec.mjs` after building with the local test database available.
+
 ### Health checks
 
 | Local endpoint | Expected response |
@@ -243,7 +261,7 @@ The API tests cover liveness, readiness, account creation and authentication, se
 
 ## Roadmap
 
-PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. PR 04 implements structured extraction and candidate review. PR 05 adds job descriptions and the sample catalog. PR 06 adds explainable matching. PR 07 adds recommendations and skill-gap analysis. PR 08 adds the dashboard and comparison history. PR 09 adds staging configuration and browser verification. PR 10 adds the Fresher Project Coach. PR 11 adds before-and-after comparison. PR 12 adds parser-based resume readability checks. PR 13 adds personalized interview practice. PR 14 adds private application tracking and PDF export. Placement coordinator access is planned for PR 15.
+PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. PR 04 implements structured extraction and candidate review. PR 05 adds job descriptions and the sample catalog. PR 06 adds explainable matching. PR 07 adds recommendations and skill-gap analysis. PR 08 adds the dashboard and comparison history. PR 09 adds staging configuration and browser verification. PR 10 adds the Fresher Project Coach. PR 11 adds before-and-after comparison. PR 12 adds parser-based resume readability checks. PR 13 adds personalized interview practice. PR 14 adds private application tracking and PDF export. PR 15 adds the placement-cell pilot with campus jobs and student-controlled sharing.
 
 | Feature | Status |
 | --- | --- |
@@ -261,6 +279,6 @@ PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and 
 | 12. AI-assisted resume improvement recommendations | Planned |
 | 13. Bullet point rewrite suggestions | Planned |
 | 14. Saved analysis history and resume version comparison | Implemented in PR 08 and PR 11. |
-| 15. Placement opportunity tracking | Planned |
+| 15. Placement opportunity tracking | Implemented in PR 15 |
 | 16. Application status tracking | Implemented in PR 14 |
 | 17. Placement progress dashboard | Planned |

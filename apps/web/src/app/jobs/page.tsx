@@ -34,6 +34,7 @@ export default async function JobsPage() {
   const samples: JobListing[] = await catalog.json();
   return (
     <AccountLayout title="Jobs" wide>
+      <Link href="/placement" className="mb-5 mr-4 inline-block font-semibold text-teal-800 underline underline-offset-4">Campus jobs</Link>
       <Link href="/compare" className="mb-5 inline-block font-semibold text-teal-800 underline underline-offset-4">Compare a resume and job</Link>
       <JobsWorkspace initialJobs={saved} samples={samples} />
     </AccountLayout>
