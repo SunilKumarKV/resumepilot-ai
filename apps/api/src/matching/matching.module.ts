@@ -8,6 +8,7 @@ import { SessionGuard } from "../accounts/session.service.js";
 import type { SessionRequest } from "../accounts/session.service.js";
 import { DatabaseModule, DatabaseService } from "../database/database.module.js";
 import { buildComparison, comparisonInput, effectiveProfile, jobFields, ownedResume } from "./comparison.js";
+import { compareVersions, versionInput } from "./versions.js";
 import { rankCatalog } from "./recommendations.js";
 
 const recommendationSchema = comparisonInput.pick({ resumeId: true });
@@ -29,6 +30,18 @@ class MatchingController {
       { isolationLevel: "RepeatableRead" },
     );
     return comparison;
+  }
+
+  @Post("compare-versions")
+  @HttpCode(200)
+  @Header("Cache-Control", "private, no-store")
+  async versions(@Req() request: SessionRequest, @Body() body: unknown) {
+    const parsed = versionInput.safeParse(body);
+    if (!parsed.success) throw new BadRequestException("Select two different resumes and one job.");
+    return this.db.$transaction(
+      (transaction) => compareVersions(transaction, request.candidate.id, parsed.data),
+      { isolationLevel: "RepeatableRead" },
+    );
   }
 
   @Post("recommendations")
