@@ -8,7 +8,8 @@ export default async function InterviewPracticePage({ searchParams }: {
   const [selection, options] = await Promise.all([searchParams, comparisonOptions()]);
   const resumeId = options?.resumes.find(({ id }) => id === selection.resumeId)?.id ?? "";
   const jobs = selection.jobSource === "private" ? options?.jobs :
-    selection.jobSource === "sample" ? options?.samples : undefined;
+    selection.jobSource === "sample" ? options?.samples :
+      selection.jobSource === "campus" ? options?.campusJobs : undefined;
   const jobId = jobs?.find(({ id }) => id === selection.jobId)?.id;
   const jobChoice = jobId ? `${selection.jobSource}:${jobId}` : "";
 

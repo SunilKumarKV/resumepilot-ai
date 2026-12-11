@@ -27,6 +27,8 @@ model User {
   applications  Application[]
   profile      CareerProfile?
 
+  placementMemberships PlacementMembership[]
+
   @@map("users")
 }
 
@@ -129,6 +131,7 @@ model CatalogJob {
 enum SavedJobSource {
   private
   sample
+  campus
 
   @@map("saved_job_source")
 }
@@ -148,6 +151,8 @@ model SavedAnalysis {
   createdAt       DateTime       @default(now()) @map("created_at")
   user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   resume          Resume         @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  placementGrants ReportSharingGrant[]
 
   @@unique([userId, requestId])
   @@index([userId, createdAt, id])
@@ -184,4 +189,93 @@ model Application {
   @@index([userId, updatedAt, id])
   @@index([resumeId])
   @@map("applications")
+}
+
+enum PlacementRole {
+  coordinator
+  student
+
+  @@map("placement_role")
+}
+
+enum CampusJobStatus {
+  draft
+  published
+  archived
+
+  @@map("campus_job_status")
+}
+
+model PlacementCell {
+  id          String                @id @default(uuid()) @db.Uuid
+  slug        String                @unique @db.VarChar(60)
+  name        String                @db.VarChar(120)
+  createdAt   DateTime              @default(now()) @map("created_at")
+  memberships PlacementMembership[]
+  invitations PlacementInvitation[]
+  jobs        CampusJob[]
+
+  @@map("placement_cells")
+}
+
+model PlacementMembership {
+  cellId    String               @map("cell_id") @db.Uuid
+  userId    String               @map("user_id") @db.Uuid
+  role      PlacementRole
+  createdAt DateTime             @default(now()) @map("created_at")
+  cell      PlacementCell        @relation(fields: [cellId], references: [id], onDelete: Cascade)
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  grants    ReportSharingGrant[]
+
+  @@id([cellId, userId])
+  @@index([userId, role])
+  @@map("placement_memberships")
+}
+
+model PlacementInvitation {
+  id          String        @id @default(uuid()) @db.Uuid
+  cellId      String        @map("cell_id") @db.Uuid
+  email       String        @db.VarChar(254)
+  tokenDigest String        @unique @map("token_digest") @db.Char(64)
+  expiresAt   DateTime      @map("expires_at")
+  redeemedAt  DateTime?     @map("redeemed_at")
+  revokedAt   DateTime?     @map("revoked_at")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  cell        PlacementCell @relation(fields: [cellId], references: [id], onDelete: Cascade)
+
+  @@index([cellId, createdAt])
+  @@map("placement_invitations")
+}
+
+model CampusJob {
+  id                     String          @id @default(uuid()) @db.Uuid
+  cellId                 String          @map("cell_id") @db.Uuid
+  title                  String          @db.VarChar(120)
+  description            String
+  company                String?         @db.VarChar(120)
+  location               String?         @db.VarChar(120)
+  requiredSkills         String[]        @default([]) @map("required_skills")
+  preferredSkills        String[]        @default([]) @map("preferred_skills")
+  minimumExperienceYears Float?          @map("minimum_experience_years")
+  experienceNote         String?         @map("experience_note") @db.VarChar(240)
+  status                 CampusJobStatus @default(draft)
+  createdAt              DateTime        @default(now()) @map("created_at")
+  updatedAt              DateTime        @updatedAt @map("updated_at")
+  cell                   PlacementCell   @relation(fields: [cellId], references: [id], onDelete: Cascade)
+
+  @@index([cellId, status, updatedAt])
+  @@map("campus_jobs")
+}
+
+model ReportSharingGrant {
+  reportId  String              @map("report_id") @db.Uuid
+  cellId    String              @map("cell_id") @db.Uuid
+  studentId String              @map("student_id") @db.Uuid
+  createdAt DateTime            @default(now()) @map("created_at")
+  report    SavedAnalysis       @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  student   PlacementMembership @relation(fields: [cellId, studentId], references: [cellId, userId], onDelete: Cascade)
+
+  @@id([reportId, cellId])
+  @@index([cellId, studentId])
+  @@map("report_sharing_grants")
 }

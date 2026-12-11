@@ -23,7 +23,7 @@ const contentFields = {
   minimumExperienceYears: true,
   experienceNote: true,
 } as const;
-const detailFields = { id: true, ...contentFields, createdAt: true, updatedAt: true } as const;
+export const detailFields = { id: true, ...contentFields, createdAt: true, updatedAt: true } as const;
 
 function parseId(value: string): string {
   if (!uuid.safeParse(value).success) throw new NotFoundException("Job description not found.");

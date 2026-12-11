@@ -9,7 +9,7 @@ import { SessionGuard } from "../accounts/session.service.js";
 import type { SessionRequest } from "../accounts/session.service.js";
 import { DatabaseModule, DatabaseService } from "../database/database.module.js";
 import { Prisma } from "../generated/prisma/client.js";
-import { buildComparison, comparisonInput } from "../matching/comparison.js";
+import { buildComparison, comparisonInput, comparisonJob } from "../matching/comparison.js";
 
 import { renderReportPdf } from "./report-pdf.js";
 
@@ -154,9 +154,7 @@ class HistoryController {
   async detail(@Req() request: SessionRequest, @Param("id") id: string) {
     const userId = request.candidate.id;
     const report = await this.ownedReport(id, userId);
-    const job = report.jobSource === "sample"
-      ? await this.db.catalogJob.findUnique({ where: { id: report.jobId }, select: { id: true } })
-      : await this.db.jobDescription.findUnique({ where: { id: report.jobId, userId }, select: { id: true } });
+    const job = await comparisonJob(this.db, userId, report);
     return { ...report, canRunAgain: Boolean(job) };
   }
 

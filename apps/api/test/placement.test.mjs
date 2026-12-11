@@ -1,0 +1,197 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import "reflect-metadata";
+import { NestFactory } from "@nestjs/core";
+import { AppModule } from "../dist/app.module.js";
+import { emptyExtraction } from "../dist/analysis/schema.js";
+import { DatabaseService } from "../dist/database/database.module.js";
+
+async function start(t) {
+  const app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
+  const db = app.get(DatabaseService);
+  const emails = [];
+  const cellIds = [];
+  t.after(async () => {
+    try {
+      await db.placementCell.deleteMany({ where: { id: { in: cellIds } } });
+      await db.user.deleteMany({ where: { email: { in: emails } } });
+    } finally {
+      await app.close();
+    }
+  });
+  await app.listen(0, "127.0.0.1");
+  const base = await app.getUrl();
+  const origin = process.env.WEB_ORIGIN ?? "http://localhost:3000";
+  function request(path, { method = "GET", cookie, body, requestOrigin = origin } = {}) {
+    const headers = new Headers({ Origin: requestOrigin });
+    if (cookie) headers.set("Cookie", cookie);
+    if (body !== undefined) headers.set("Content-Type", "application/json");
+    return fetch(new URL(path, base), { method, headers, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000) });
+  }
+
+  async function candidate() {
+    const email = `placement-${randomUUID()}@example.test`;
+    emails.push(email);
+    const credentials = { email, password: "Synthetic-History-2026" };
+    const registered = await request("/auth/register", {
+      method: "POST", body: { ...credentials, displayName: "Synthetic Candidate" },
+    });
+    assert.equal(registered.status, 201);
+    const signedIn = await request("/auth/login", { method: "POST", body: credentials });
+    assert.equal(signedIn.status, 200);
+    return { id: (await registered.json()).id, email, cookie: signedIn.headers.get("set-cookie").split(";")[0] };
+  }
+
+  async function cell(coordinator) {
+    const created = await db.placementCell.create({ data: { slug: randomUUID(), name: "Synthetic College",
+      memberships: { create: { userId: coordinator.id, role: "coordinator" } },
+    } });
+    cellIds.push(created.id);
+    return created.id;
+  }
+
+  function send(user, method, path, body, requestOrigin) {
+    return request(path, { cookie: user?.cookie, method, body, requestOrigin });
+  }
+
+  async function invite(coordinator, cellId, email) {
+    const reply = await send(coordinator, "POST", `/placement/cells/${cellId}/invitations`, { email });
+    assert.equal(reply.status, 201);
+    return reply.json();
+  }
+
+  return { db, candidate, cell, send, invite };
+}
+
+test("email-bound invitations store digests, expire, revoke, and redeem only once under concurrency", async (t) => {
+  const { db, candidate, cell, send, invite } = await start(t);
+  const coordinator = await candidate();
+  const student = await candidate();
+  const stranger = await candidate();
+  const cellId = await cell(coordinator);
+  const base = `/placement/cells/${cellId}/invitations`;
+  const active = await invite(coordinator, cellId, ` ${student.email.toUpperCase()} `);
+  const stored = await db.placementInvitation.findUniqueOrThrow({ where: { id: active.id } });
+  assert.equal(stored.email, student.email);
+  assert.match(stored.tokenDigest, /^[a-f0-9]{64}$/);
+  assert.notEqual(stored.tokenDigest, active.token);
+  const listed = await (await send(coordinator, "GET", base)).json();
+  assert.ok(!JSON.stringify(listed).includes(active.token));
+  assert.ok(!JSON.stringify(listed).includes(stored.tokenDigest));
+  assert.equal((await send(stranger, "GET", base)).status, 404);
+  assert.equal((await send(stranger, "POST", "/placement/join", { token: active.token })).status, 404);
+  assert.equal((await send(student, "POST", "/placement/join", { token: active.token }, "https://other.example.test")).status, 403);
+
+  const expired = await invite(coordinator, cellId, student.email);
+  await db.placementInvitation.update({ where: { id: expired.id }, data: { expiresAt: new Date(0) } });
+  assert.equal((await send(student, "POST", "/placement/join", { token: expired.token })).status, 404);
+  const revoked = await invite(coordinator, cellId, student.email);
+  assert.equal((await send(coordinator, "DELETE", `${base}/${revoked.id}`)).status, 204);
+  assert.equal((await send(student, "POST", "/placement/join", { token: revoked.token })).status, 404);
+
+  const results = await Promise.all([1, 2].map(() => send(student, "POST", "/placement/join", { token: active.token })));
+  assert.deepEqual(results.map(({ status }) => status).sort(), [200, 404]);
+  assert.equal(await db.placementMembership.count({ where: { cellId, userId: student.id, role: "student" } }), 1);
+  assert.equal((await send(coordinator, "DELETE", `${base}/${active.id}`)).status, 404);
+});
+
+test("campus jobs and shared summaries stay scoped, and revocation, deletion and membership loss end access", async (t) => {
+  const { db, candidate, cell, send, invite } = await start(t);
+  const coordinator = await candidate();
+  const student = await candidate();
+  const outsider = await candidate();
+  const cellId = await cell(coordinator);
+  const otherCellId = await cell(outsider);
+  const invitation = await invite(coordinator, cellId, student.email);
+  assert.equal((await send(student, "POST", "/placement/join", { token: invitation.token })).status, 200);
+  const base = `/placement/cells/${cellId}`;
+  const otherBase = `/placement/cells/${otherCellId}`;
+  const jobInput = { title: "Campus Developer placement@example.test", description: "Private listing context", requiredSkills: ["JS", "Git"] };
+  assert.equal((await send(student, "POST", `${base}/jobs`, jobInput)).status, 404);
+  const created = await send(coordinator, "POST", `${base}/jobs`, jobInput);
+  assert.equal(created.status, 201);
+  const { id: jobId } = await created.json();
+  assert.equal((await send(coordinator, "PUT", `${base}/jobs/${jobId}`, { ...jobInput, company: "Campus employer" })).status, 200);
+  const statusPath = `${base}/jobs/${jobId}/status`;
+  assert.equal((await send(student, "PATCH", statusPath, { status: "published" })).status, 404);
+  assert.equal((await send(outsider, "PATCH", `${otherBase}/jobs/${jobId}/status`, { status: "published" })).status, 404);
+  assert.deepEqual(await (await send(student, "GET", "/campus-jobs")).json(), []);
+  assert.equal((await send(coordinator, "PATCH", statusPath, { status: "published" })).status, 200);
+  const listings = await send(student, "GET", "/campus-jobs");
+  assert.equal(listings.headers.get("cache-control"), "private, no-store");
+  assert.equal((await listings.json())[0].cell.name, "Synthetic College");
+  assert.deepEqual(await (await send(outsider, "GET", "/campus-jobs")).json(), []);
+
+  const resume = await db.resume.create({ data: {
+    userId: student.id, fileName: "Private campus resume.pdf", fileSize: 100,
+    extractedText: "Raw resume sentinel; student-contact@example.test",
+    analysis: { create: { extraction: {
+      ...emptyExtraction(),
+      skills: [{ name: "JS", details: null, sourceExcerpt: "Candidate evidence excerpt" }],
+    } } },
+  } });
+  const outsideResume = await db.resume.create({ data: {
+    userId: outsider.id, fileName: "Other campus resume.pdf", fileSize: 100, extractedText: "Synthetic",
+  } });
+  const selection = { resumeId: resume.id, jobId, jobSource: "campus" };
+  assert.equal((await send(outsider, "POST", "/compare", { ...selection, resumeId: outsideResume.id })).status, 404);
+  assert.equal((await send(student, "POST", "/compare", { ...selection, resumeId: outsideResume.id })).status, 404);
+  const comparisonResponse = await send(student, "POST", "/compare", selection);
+  assert.equal(comparisonResponse.status, 200);
+  const comparison = await comparisonResponse.json();
+  assert.equal(comparison.score, 50);
+  const save = await send(student, "POST", "/saved-analyses", {
+    ...selection, comparisonToken: comparison.comparisonToken, requestId: randomUUID(),
+  });
+  assert.equal(save.status, 200);
+  const { id } = await save.json();
+  const ownerPath = `/saved-analyses/${id}`;
+  const sharedPath = `${base}/reports/${id}`;
+  const previewPath = `/placement/reports/${id}/sharing`;
+  const grantPath = `${previewPath}/${cellId}`;
+  assert.equal((await send(coordinator, "GET", sharedPath)).status, 404);
+  assert.equal((await send(coordinator, "GET", previewPath)).status, 404);
+  assert.equal((await send(student, "PUT", `${previewPath}/${otherCellId}`)).status, 404);
+
+  const preview = await (await send(student, "GET", previewPath)).json();
+  assert.deepEqual(preview.cells, [{ id: cellId, name: "Synthetic College", shared: false }]);
+  assert.equal((await send(student, "PUT", grantPath)).status, 204);
+  const shared = await send(coordinator, "GET", sharedPath);
+  assert.equal(shared.status, 200);
+  assert.equal(shared.headers.get("cache-control"), "private, no-store");
+  const summary = await shared.json();
+  assert.deepEqual(summary, preview.preview);
+  assert.deepEqual(Object.keys(summary).sort(), ["components", "gaps", "jobTitle", "reportDate", "score", "scoringVersion"]);
+  assert.deepEqual(Object.keys(summary.components.required).sort(), ["applicableWeight", "baseWeight", "matched", "rawPoints", "total"]);
+  assert.doesNotMatch(JSON.stringify(summary), /Candidate evidence excerpt|Raw resume sentinel|Private campus resume|@example\.test|sourceExcerpt|studentId|Private listing context/);
+  assert.equal((await send(outsider, "GET", sharedPath)).status, 404);
+  assert.equal((await send(outsider, "GET", `${otherBase}/reports/${id}`)).status, 404);
+  assert.equal((await send(coordinator, "GET", ownerPath)).status, 404);
+  assert.equal((await send(coordinator, "GET", `${ownerPath}/pdf`)).status, 404);
+  assert.equal((await send(coordinator, "GET", `/resumes/${resume.id}`)).status, 404);
+
+  assert.equal((await send(coordinator, "PATCH", statusPath, { status: "archived" })).status, 200);
+  assert.deepEqual(await (await send(student, "GET", "/campus-jobs")).json(), []);
+  assert.equal((await send(student, "POST", "/compare", selection)).status, 404);
+  const retained = await (await send(student, "GET", ownerPath)).json();
+  assert.equal(retained.score, 50);
+  assert.equal(retained.canRunAgain, false);
+  assert.equal((await send(student, "GET", `${ownerPath}/pdf`)).status, 200);
+
+  assert.equal((await send(student, "DELETE", grantPath)).status, 204);
+  assert.equal((await send(coordinator, "GET", sharedPath)).status, 404);
+  assert.equal((await send(student, "PUT", grantPath)).status, 204);
+  await db.placementMembership.delete({ where: { cellId_userId: { cellId, userId: coordinator.id } } });
+  assert.equal((await send(coordinator, "GET", sharedPath)).status, 404);
+  await db.placementMembership.create({ data: { cellId, userId: coordinator.id, role: "coordinator" } });
+  assert.equal((await send(coordinator, "DELETE", `${base}/students/${student.id}`)).status, 204);
+  assert.equal((await send(coordinator, "GET", sharedPath)).status, 404);
+  assert.equal((await send(student, "PUT", grantPath)).status, 404);
+  const rejoin = await invite(coordinator, cellId, student.email);
+  assert.equal((await send(student, "POST", "/placement/join", { token: rejoin.token })).status, 200);
+  assert.equal((await send(coordinator, "GET", sharedPath)).status, 404);
+  assert.equal((await send(student, "PUT", grantPath)).status, 204);
+  assert.equal((await send(student, "DELETE", ownerPath)).status, 204);
+  assert.equal((await send(coordinator, "GET", sharedPath)).status, 404);
+});
