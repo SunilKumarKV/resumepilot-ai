@@ -153,24 +153,30 @@ test("rejects invalid shapes and unsupported sources and times out without disca
   assert.equal((await generate(request, selection, owner.cookie)).status, 429);
 });
 
-test("Gemini uses the shared transport and requests indexed recipes instead of free-form claims", async (t) => {
+test("Gemini receives eligible source IDs for each practice question and cannot return an unrelated source", async (t) => {
   const facts = [{ kind: "role", label: "Junior Developer" }, { kind: "project", label: "Campus timetable app" }];
-  const recipes = {
-    questions: ["fundamentals", "application", "decision", "verification", "reflection"]
-      .map((template) => ({ template, source: ["decision", "reflection"].includes(template) ? 1 : 0 })),
-  };
+  const selections = { fundamentals: "0", application: "0", decision: "1", verification: "1", reflection: "1" };
   const signal = new AbortController().signal;
+  const envelope = (payload) => Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [
+    { text: JSON.stringify(payload) },
+  ] } }] });
   const mock = t.mock.method(globalThis, "fetch", async (_url, request) => {
     const input = JSON.parse(request.body);
     assert.equal(request.signal, signal);
-    assert.deepEqual(JSON.parse(input.contents[0].parts[0].text), facts);
+    assert.deepEqual(JSON.parse(input.contents[0].parts[0].text), facts.map((fact, source) => ({ ...fact, source: String(source) })));
     assert.match(input.systemInstruction.parts[0].text, /untrusted job and project facts/);
-    assert.deepEqual(input.generationConfig.responseJsonSchema.properties.questions.items.required, ["template", "source"]);
-    return Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [
-      { text: JSON.stringify(recipes) },
-    ] } }] });
+    assert.equal(input.generationConfig.responseJsonSchema, undefined);
+    const schema = input.generationConfig.responseSchema;
+    assert.deepEqual(Object.keys(schema.properties), schema.required);
+    assert.deepEqual(schema.properties.decision, { type: "STRING", enum: ["1"] });
+    assert.deepEqual(schema.properties.fundamentals, { type: "STRING", enum: ["0"] });
+    assert.doesNotMatch(JSON.stringify(schema), /additionalProperties/);
+    return envelope(selections);
   });
   const provider = new GeminiResumeProvider("test-key", "test-model");
-  assert.deepEqual(await provider.interviewPractice(facts, signal), recipes);
+  const { questions } = await provider.interviewPractice(facts, signal);
+  assert.deepEqual(questions, Object.entries(selections).map(([template, source]) => ({ template, source: Number(source) })));
   assert.equal(mock.mock.callCount(), 1);
+  mock.mock.mockImplementation(async () => envelope({ ...selections, reflection: "0" }));
+  await assert.rejects(provider.interviewPractice(facts, signal));
 });

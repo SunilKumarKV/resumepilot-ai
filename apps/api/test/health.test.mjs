@@ -70,3 +70,36 @@ test("host PORT is the default unless API_PORT is explicitly configured", async 
     else process.env.API_PORT = originalApiPort;
   }
 });
+
+test("Gemini configuration defaults to Flash-Lite and accepts an explicit model and a 120 second deadline", async (t) => {
+  const { API_ENVIRONMENT, EnvironmentModule } = await import("../dist/config/environment.js");
+  const keys = ["AI_PROVIDER", "AI_TIMEOUT_MS", "GEMINI_API_KEY", "GEMINI_MODEL"];
+  const saved = keys.map((key) => [key, process.env[key]]);
+  t.after(() => {
+    for (const [key, value] of saved) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  async function config() {
+    const app = await NestFactory.createApplicationContext(EnvironmentModule, { logger: false, abortOnError: false });
+    try { return app.get(API_ENVIRONMENT); }
+    finally { await app.close(); }
+  }
+
+  for (const key of keys) delete process.env[key];
+  const defaults = await config();
+  assert.equal(defaults.AI_PROVIDER, "disabled");
+  assert.equal(defaults.GEMINI_MODEL, "gemini-3.5-flash-lite");
+  assert.equal(defaults.AI_TIMEOUT_MS, 90_000);
+  Object.assign(process.env, {
+    AI_PROVIDER: "gemini", AI_TIMEOUT_MS: "120000", GEMINI_MODEL: " gemini-custom-model ", GEMINI_API_KEY: " test-key ",
+  });
+  const configured = await config();
+  assert.equal(configured.AI_PROVIDER, "gemini");
+  assert.equal(configured.AI_TIMEOUT_MS, 120_000);
+  assert.equal(configured.GEMINI_MODEL, "gemini-custom-model");
+  assert.equal(configured.GEMINI_API_KEY, "test-key");
+  process.env.AI_TIMEOUT_MS = "120001";
+  await assert.rejects(config(), /Invalid API environment: AI_TIMEOUT_MS/);
+});

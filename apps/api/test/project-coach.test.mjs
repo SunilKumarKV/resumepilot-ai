@@ -158,6 +158,10 @@ test("Gemini Project Coach uses the shared transport and sends only the drafting
   const mock = t.mock.method(globalThis, "fetch", async (_url, request) => {
     const input = JSON.parse(request.body);
     assert.match(input.systemInstruction.parts[0].text, /untrusted candidate facts/);
+    const schema = input.generationConfig.responseSchema;
+    assert.equal(schema.properties.bullets.items.properties.template.type, "STRING");
+    assert.equal(input.generationConfig.responseJsonSchema, undefined);
+    assert.doesNotMatch(JSON.stringify(schema), /additionalProperties/);
     assert.deepEqual(JSON.parse(input.contents[0].parts[0].text), {
       title: facts.title, problem: facts.problem, tools: facts.tools,
       contribution: facts.contribution, result: facts.result,

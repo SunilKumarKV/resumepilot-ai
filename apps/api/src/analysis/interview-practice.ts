@@ -63,19 +63,6 @@ const recipe = z.strictObject({ template: z.enum(templates), source: z.number().
 const outputSchema = z.strictObject({ questions: z.array(recipe).length(5) });
 type Recipe = z.infer<typeof recipe>;
 
-export const practiceResponseSchema = {
-  type: "object",
-  properties: { questions: {
-    type: "array", minItems: 5, maxItems: 5,
-    items: {
-      type: "object",
-      properties: { template: { type: "string", enum: templates }, source: { type: "integer", minimum: 0 } },
-      required: ["template", "source"], additionalProperties: false,
-    },
-  } },
-  required: ["questions"], additionalProperties: false,
-};
-
 function eligible(template: Template, fact: PracticeFact) {
   const source = prompts[template].source;
   return source === "either" || (source === "project") === (fact.kind === "project");
@@ -85,6 +72,33 @@ export function practiceTemplates(facts: PracticeFact[]): Template[] {
   return facts.some(({ kind }) => kind === "project")
     ? ["fundamentals", "application", "decision", "verification", "reflection"]
     : ["fundamentals", "application", "verification", "troubleshooting", "behavioral"];
+}
+
+export function geminiPracticeRequest(facts: PracticeFact[]) {
+  const limits = { role: 1, required: 4, preferred: 2, experience: 1, project: 2 };
+  const indexedFacts = facts.flatMap((fact, source) =>
+    limits[fact.kind]-- > 0 ? [{ ...fact, source: String(source) }] : [],
+  );
+  const templates = practiceTemplates(facts);
+  const choices = templates.map((template) => [
+    template, indexedFacts.filter((fact) => eligible(template, fact)).map(({ source }) => source),
+  ] as const);
+  const responseSchema = {
+    type: "OBJECT",
+    properties: Object.fromEntries(choices.map(([template, sources]) => [template, { type: "STRING", enum: sources }])),
+    required: templates,
+  };
+  const responseValidator = z.strictObject(Object.fromEntries(
+    choices.map(([template, sources]) => [template, z.enum(sources)]),
+  ));
+  return {
+    indexedFacts,
+    responseSchema,
+    recipes(output: unknown) {
+      const selection = responseValidator.parse(output);
+      return { questions: templates.map((template) => ({ template, source: Number(selection[template]) })) };
+    },
+  };
 }
 
 export function fakePractice(facts: PracticeFact[]) {

@@ -1,6 +1,6 @@
 import {
   BadRequestException, ConflictException, GatewayTimeoutException, HttpException, HttpStatus, Inject,
-  Injectable, InternalServerErrorException, NotFoundException, ServiceUnavailableException,
+  Injectable, InternalServerErrorException, Logger, NotFoundException, ServiceUnavailableException,
   UnprocessableEntityException,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
@@ -14,13 +14,14 @@ import type { PracticeFact } from "./interview-practice.js";
 import { AI_PROVIDER } from "./providers.js";
 import type { ResumeAiProvider } from "./providers.js";
 import { needsContributionDetail, projectInput, reviewBullets } from "./project-coach.js";
-import { generationSchema, prepareResume, review, updateSchema, verifyExtraction } from "./schema.js";
+import { ExtractionSchemaError, generationSchema, prepareResume, review, updateSchema, verifyExtraction } from "./schema.js";
 
 const savedFields = { extraction: true, edits: true, extractedAt: true, editedAt: true, editVersion: true } as const;
 const missingResume = () => new NotFoundException("Resume not found.");
 
 @Injectable()
 export class AnalysisService {
+  private readonly logger = new Logger(AnalysisService.name);
   private windowEnds = 0;
   private attempts = new Map<string, number>();
   private totalAttempts = 0;
@@ -244,7 +245,17 @@ export class AnalysisService {
 
   private extract(provider: ResumeAiProvider, text: string, originalText: string) {
     return this.withProvider(
-      async (signal) => verifyExtraction(await provider.extract(text, signal), text, originalText),
+      async (signal) => {
+        const output = await provider.extract(text, signal);
+        try {
+          return verifyExtraction(output, text, originalText);
+        } catch (error) {
+          if (error instanceof ExtractionSchemaError) {
+            this.logger.warn(`Resume analysis from ${provider.name} did not match schema v1 in: ${error.invalidFields.join(", ")}. Check the response schema and prompt.`);
+          }
+          throw error;
+        }
+      },
       "Analysis took too long. Try again. Your saved profile is still available.",
       "Analysis could not be generated. Try again. Your saved profile is still available.",
     );

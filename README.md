@@ -62,7 +62,7 @@ Registration and login allow five requests per normalized email and action per m
 
 ### Resume uploads
 
-Sign in and open [Resumes](http://localhost:3000/resumes) to upload one unencrypted, text-based PDF per request. Files must be **5 MiB or smaller**. Image-only scans need a text layer. Upload a text-based PDF or export the original document as PDF. Extraction is limited to 30 pages, 250,000 characters, and eight seconds per file.
+Sign in and open [Resumes](http://localhost:3000/resumes) to upload one unencrypted, text-based PDF per request. Files must be **5 MiB or smaller**. Image-only scans need a text layer. Upload a text-based PDF or export the original document as PDF. Extraction is limited to 30 pages, 250,000 characters, and 20 seconds per file.
 
 Each upload gets its own ID. PostgreSQL retains the candidate association, display filename, file size, creation time, and extracted plain text. The API parses the original in memory and releases it after extraction. The library is private to the signed-in candidate, and deleting a resume removes its saved text and metadata.
 
@@ -86,12 +86,12 @@ Configure these API-only values in the root `.env` or in the API process environ
 | --- | --- |
 | `AI_PROVIDER` | `disabled` by default. Use `fake` for demos and CI or `gemini` for Google Gemini. The fake provider reads labeled lines such as `Skills: TypeScript, SQL` and `Project: Campus timetable app`. |
 | `GEMINI_API_KEY` | Server-only Gemini API key. Leave it blank for fake or disabled mode. Gemini without a key leaves generation unavailable. |
-| `GEMINI_MODEL` | Gemini model ID. Defaults to `gemini-3.8-flash`. |
-| `AI_TIMEOUT_MS` | Per-request provider deadline in milliseconds. Defaults to 20000 and accepts 50–30000. |
+| `GEMINI_MODEL` | Gemini model ID. Defaults to `gemini-3.5-flash-lite`. |
+| `AI_TIMEOUT_MS` | Per-request provider deadline in milliseconds. Defaults to `90000` and accepts `50`–`120000`. The Next.js rewrite allows 120 seconds. The default leaves time for the API to save and return the result. |
 
-Only the explicit analysis action sends text to the selected provider. Gemini receives up to 20,000 characters of extracted text after common contact fields, email addresses, phone numbers, links, and obvious instruction lines are filtered. Other personal details may remain. The fake provider runs locally. The key, resume text, and raw provider responses are kept out of application logs.
+Only the explicit analysis action sends text to the selected provider. Gemini receives up to 20,000 characters of extracted text after common contact fields, email addresses, phone numbers, links, and obvious instruction lines are filtered. Other personal details may remain. The fake provider runs locally. Provider diagnostics report status and field names. The key, resume text, and raw provider responses stay out of application logs. Transient upstream server errors get one retry within the same deadline.
 
-Schema version 1 covers skills, education, projects, internships, work experience, and certifications. Missing sections are empty arrays and missing entry details are null. On the server, each excerpt must match text in both the saved resume and the redacted text submitted to the provider. Matching collapses consecutive Unicode whitespace to one space, trims the ends, and keeps case and punctuation. Names and details must also appear verbatim in the evidence after the same normalization. Unsupported entries are omitted. Candidate corrections are labeled separately and do not require an AI excerpt.
+Schema version 1 covers skills, education, projects, internships, work experience, and certifications. Missing sections are empty arrays and missing entry details are null. On the server, each excerpt must match text in both the saved resume and the redacted text submitted to the provider. Matching applies Unicode NFC, removes discretionary soft hyphens, collapses whitespace, and preserves case and other punctuation. Names and details must also appear verbatim in the evidence after the same normalization. Unsupported entries are omitted. Candidate corrections are labeled separately and do not require an AI excerpt.
 
 Generation allows up to three attempts per candidate and 30 total attempts per minute per API process. A PostgreSQL lease allows one active generation per resume and fences off expired attempts. Edits use version checks to prevent stale tabs from overwriting newer corrections.
 

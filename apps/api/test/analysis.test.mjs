@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import "reflect-metadata";
+import { Logger } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "../dist/app.module.js";
 import { FakeResumeProvider, GeminiResumeProvider } from "../dist/analysis/providers.js";
-import { emptyExtraction } from "../dist/analysis/schema.js";
+import { emptyExtraction, verifyExtraction } from "../dist/analysis/schema.js";
 import { DatabaseService } from "../dist/database/database.module.js";
 
 const origin = process.env.WEB_ORIGIN ?? "http://localhost:3000";
@@ -239,16 +240,71 @@ test("generation leases preserve concurrent edits, allow retries, and cascade on
 test("Gemini adapter sends the model schema and separated input without a live request", async (t) => {
   const extract = emptyExtraction();
   const fetchMock = t.mock.method(globalThis, "fetch", async (url, request) => {
-    assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent");
+    assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-configured-test:generateContent");
     assert.equal(request.headers["x-goog-api-key"], "test-key");
     const body = JSON.parse(request.body);
     assert.match(body.systemInstruction.parts[0].text, /untrusted resume data/);
     assert.equal(body.contents[0].parts[0].text, "Skills: TypeScript");
     assert.equal(body.generationConfig.responseMimeType, "application/json");
-    assert.ok(body.generationConfig.responseJsonSchema.properties.certifications);
+    assert.equal(body.generationConfig.responseJsonSchema, undefined);
+    const { properties } = body.generationConfig.responseSchema;
+    assert.equal(properties.certifications.type, "ARRAY");
+    assert.equal(properties.certifications.maxItems, undefined);
+    assert.deepEqual(properties.skills.items.properties.details, { type: "STRING", nullable: true });
+    assert.deepEqual(properties.schemaVersion, { type: "INTEGER" });
+    assert.doesNotMatch(JSON.stringify(body.generationConfig.responseSchema), /additionalProperties/);
     return Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(extract) }] } }] });
   });
-  const provider = new GeminiResumeProvider("test-key", "gemini-3.8-flash");
+  const provider = new GeminiResumeProvider("test-key", "gemini-configured-test");
   assert.deepEqual(await provider.extract("Skills: TypeScript", new AbortController().signal), extract);
   assert.equal(fetchMock.mock.callCount(), 1);
+});
+
+test("Gemini retries one upstream server error without logging response text or retrying invalid requests", async (t) => {
+  const warn = t.mock.method(Logger.prototype, "warn", () => {});
+  const secret = "synthetic-secret-output";
+  const refusal = (status) => new Response(secret, { status });
+  const extraction = emptyExtraction();
+  let upstreamCalls = 0;
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => upstreamCalls++ === 0
+    ? refusal(503)
+    : Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(extraction) }] } }] }));
+  const provider = new GeminiResumeProvider("test-key", "gemini-configured-test");
+  const signal = new AbortController().signal;
+  assert.deepEqual(await provider.extract("Skills: TypeScript", signal), extraction);
+  assert.equal(fetchMock.mock.callCount(), 2);
+
+  fetchMock.mock.mockImplementation(async () => refusal(400));
+  await assert.rejects(provider.extract("Skills: TypeScript", signal), /usable response/);
+  assert.equal(fetchMock.mock.callCount(), 3);
+  const logs = warn.mock.calls.map(({ arguments: args }) => args[0]).join("\n");
+  assert.match(logs, /resume analysis returned HTTP 503/);
+  assert.match(logs, /HTTP 400.*request schema/);
+  assert.doesNotMatch(logs, /synthetic-secret-output|Skills: TypeScript|test-key/);
+});
+
+test("provider formatting differences preserve grounded LaTeX text and normalize omitted optional details", () => {
+  const original = "Skills: Cafe\u0301 and Type\u00adScript\nProject: Campus timetable";
+  const output = {
+    ...emptyExtraction(),
+    skills: [
+      { name: "Café", sourceExcerpt: "Skills: Café and TypeScript" },
+      { name: "TypeScript", details: "", sourceExcerpt: "Skills: Café and TypeScript" },
+      { name: "JavaScript", details: null, sourceExcerpt: "Skills: Café and TypeScript" },
+    ],
+  };
+  const extraction = verifyExtraction(output, original, original);
+  assert.deepEqual(extraction.skills.map(({ name, details }) => ({ name, details })), [
+    { name: "Café", details: null }, { name: "TypeScript", details: null },
+  ]);
+});
+
+test("structured extraction caps verified entries locally without rejecting a detailed resume", () => {
+  const skills = Array.from({ length: 28 }, (_, index) => {
+    const name = `Synthetic Skill ${index + 1}`;
+    return { name, details: null, sourceExcerpt: `Skills: ${name}` };
+  });
+  const text = skills.map(({ sourceExcerpt }) => sourceExcerpt).join("\n");
+  const extraction = verifyExtraction({ ...emptyExtraction(), skills }, text, text);
+  assert.deepEqual(extraction.skills, skills.slice(0, 24));
 });
