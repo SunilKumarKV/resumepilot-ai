@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import "reflect-metadata";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "../dist/app.module.js";
 import { emptyExtraction } from "../dist/analysis/schema.js";
@@ -199,4 +200,82 @@ test("history pages are private, order tied dates by ID, and support deletion", 
   const next = await (await request(`/saved-analyses?limit=2&cursor=${first.nextCursor}`, { cookie: owner.cookie })).json();
   assert.deepEqual(next.reports.map(({ id }) => id), [ids[2]]);
   assert.equal(next.nextCursor, null);
+});
+
+async function pdfText(bytes) {
+  const task = getDocument({ data: new Uint8Array(bytes), verbosity: 0, useSystemFonts: false });
+  try {
+    const pdf = await task.promise;
+    const pages = [];
+    for (let index = 1; index <= pdf.numPages; index++) {
+      const page = await pdf.getPage(index);
+      const { items } = await page.getTextContent();
+      pages.push(items.map(({ str }) => str ?? "").join(" "));
+    }
+    return { text: pages.join("\n").replace(/\s+/g, " "), pages: pages.length };
+  } finally {
+    await task.destroy();
+  }
+}
+
+test("private PDF export retains saved requirements, scoring version and long evidence after source changes", async (t) => {
+  const { db, request, candidate, setup, compare, payload, save } = await start(t);
+  const owner = await candidate();
+  const other = await candidate();
+  const selection = await setup(owner);
+  const skills = Array.from({ length: 18 }, (_, index) => ({
+    name: `Skill ${index + 1}`, details: null,
+    sourceExcerpt: `Skill ${index + 1} ${"Synthetic technical evidence from an MCA project. ".repeat(4)}` +
+      (index === 0 ? "Contact practice@example.test" : "Evidence retained."),
+  }));
+  await db.resumeAnalysis.update({ where: { resumeId: selection.resumeId }, data: {
+    extraction: { ...emptyExtraction(), skills },
+  } });
+  await db.jobDescription.update({ where: { id: selection.jobId }, data: {
+    title: "Développeur – अभ्यास", requiredSkills: [...skills.map(({ name }) => name), "Git"],
+  } });
+  const comparison = await compare(owner, selection);
+  assert.equal(comparison.score, 95);
+  const saved = await save(owner, payload(selection, comparison));
+  assert.equal(saved.status, 200);
+  const { id } = await saved.json();
+  await db.resumeAnalysis.update({ where: { resumeId: selection.resumeId }, data: { extraction: emptyExtraction() } });
+  await db.jobDescription.update({ where: { id: selection.jobId }, data: { title: "Rewritten role", requiredSkills: ["Python"] } });
+  await db.jobDescription.delete({ where: { id: selection.jobId } });
+
+  const path = `/saved-analyses/${id}/pdf`;
+  assert.equal((await request(path)).status, 401);
+  assert.equal((await request(path, { cookie: other.cookie })).status, 404);
+  const reply = await request(path, { cookie: owner.cookie });
+  assert.equal(reply.status, 200);
+  assert.equal(reply.headers.get("cache-control"), "private, no-store");
+  assert.equal(reply.headers.get("content-type"), "application/pdf");
+  assert.equal(reply.headers.get("content-disposition"), `attachment; filename="resumepilot-analysis-${id}.pdf"`);
+  const { text, pages } = await pdfText(await reply.arrayBuffer());
+  assert.ok(pages > 1);
+  assert.match(text, /Développeur/);
+  assert.match(text, /अभ्यास/u);
+  assert.match(text, /Scoring version: 1\.0\.0/);
+  assert.match(text, /Match score: 95%/);
+  assert.match(text, /Saved: \d{4}-\d{2}-\d{2}/);
+  assert.match(text, /Saved excerpt: Skill 18 Synthetic technical evidence/);
+  assert.match(text, /Prioritized gaps.*Requirement: Git/);
+  assert.doesNotMatch(text, /practice@example\.test|Rewritten role|Python|Synthetic full job description/);
+});
+
+test("an unscorable comparison exports with its saved insufficient-requirements status", async (t) => {
+  const { db, request, candidate, setup, compare, payload, save } = await start(t);
+  const owner = await candidate();
+  const selection = await setup(owner);
+  await db.jobDescription.update({ where: { id: selection.jobId }, data: { requiredSkills: [] } });
+  const comparison = await compare(owner, selection);
+  assert.equal(comparison.score, null);
+  const saved = await save(owner, payload(selection, comparison));
+  assert.equal(saved.status, 200);
+  const { id } = await saved.json();
+  const reply = await request(`/saved-analyses/${id}/pdf`, { cookie: owner.cookie });
+  assert.equal(reply.status, 200);
+  const { text } = await pdfText(await reply.arrayBuffer());
+  assert.match(text, /Insufficient job requirements/);
+  assert.doesNotMatch(text, /Match score:/);
 });

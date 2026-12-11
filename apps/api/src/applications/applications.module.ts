@@ -1,0 +1,139 @@
+import {
+  BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, HttpCode, Inject,
+  Module, NotFoundException, Param, Patch, Post, Req, UseGuards,
+} from "@nestjs/common";
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import { AccountsModule } from "../accounts/accounts.module.js";
+import { OriginGuard } from "../accounts/origin.guard.js";
+import { SessionGuard } from "../accounts/session.service.js";
+import type { SessionRequest } from "../accounts/session.service.js";
+import { DatabaseModule, DatabaseService } from "../database/database.module.js";
+import { Prisma } from "../generated/prisma/client.js";
+import { ApplicationStage } from "../generated/prisma/enums.js";
+
+const select = {
+  id: true, jobTitle: true, company: true, sample: true, stage: true,
+  resumeSelected: true, resume: { select: { id: true, fileName: true, createdAt: true } },
+  createdAt: true, updatedAt: true,
+} as const;
+const createInput = z.strictObject({
+  jobId: z.uuid(), jobSource: z.enum(["private", "sample"]), requestId: z.uuid(),
+  resumeId: z.uuid().optional(),
+});
+const updateInput = z.strictObject({
+  stage: z.enum(ApplicationStage).optional(),
+  resumeId: z.uuid().nullable().optional(),
+}).refine((value) => value.stage !== undefined || value.resumeId !== undefined);
+const applicationMissing = () => new NotFoundException("Application not found.");
+const resumeMissing = () => new NotFoundException("Resume unavailable. Choose another resume.");
+
+function applicationId(value: string) {
+  if (!z.uuid().safeParse(value).success) throw applicationMissing();
+  return value;
+}
+
+async function requireResume(db: Prisma.TransactionClient, id: string | null | undefined, userId: string) {
+  if (id && !await db.resume.findUnique({ where: { id, userId }, select: { id: true } })) throw resumeMissing();
+}
+
+@Controller("applications")
+@UseGuards(SessionGuard)
+class ApplicationsController {
+  constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
+
+  @Get()
+  @Header("Cache-Control", "private, no-store")
+  list(@Req() request: SessionRequest) {
+    return this.db.application.findMany({
+      where: { userId: request.candidate.id }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], select,
+    });
+  }
+
+  @Post()
+  @HttpCode(200)
+  @UseGuards(OriginGuard)
+  @Header("Cache-Control", "private, no-store")
+  async create(@Req() request: SessionRequest, @Body() body: unknown) {
+    const input = createInput.safeParse(body);
+    if (!input.success) throw new BadRequestException("Select a saved or sample job to track.");
+    const { jobId, jobSource, requestId, resumeId } = input.data;
+    const userId = request.candidate.id;
+    const sample = jobSource === "sample";
+    const requestFingerprint = createHash("sha256").update(JSON.stringify([jobId, jobSource, resumeId])).digest("hex");
+
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.db.$transaction(async (transaction) => {
+          const previous = await transaction.application.findUnique({
+            where: { userId_requestId: { userId, requestId } }, select: { id: true, requestFingerprint: true },
+          });
+          if (previous) {
+            if (previous.requestFingerprint !== requestFingerprint) {
+              throw new ConflictException("This tracking request was used for a different selection.");
+            }
+            return { id: previous.id };
+          }
+
+          const jobFields = { title: true, company: true } as const;
+          const job = sample
+            ? await transaction.catalogJob.findUnique({ where: { id: jobId }, select: jobFields })
+            : await transaction.jobDescription.findUnique({ where: { id: jobId, userId }, select: jobFields });
+          if (!job) throw new NotFoundException("Job not found.");
+          await requireResume(transaction, resumeId, userId);
+          return transaction.application.create({
+            data: { userId, jobTitle: job.title, company: job.company, sample, requestId, requestFingerprint,
+              resumeId, resumeSelected: Boolean(resumeId) },
+            select: { id: true },
+          });
+        }, { isolationLevel: "RepeatableRead" });
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError) {
+          if (error.code === "P2003") throw resumeMissing();
+          if (attempt < 2 && (error.code === "P2002" || error.code === "P2034")) continue;
+        }
+        throw error;
+      }
+    }
+  }
+
+  @Patch(":id")
+  @UseGuards(OriginGuard)
+  @Header("Cache-Control", "private, no-store")
+  async update(@Req() request: SessionRequest, @Param("id") id: string, @Body() body: unknown) {
+    const input = updateInput.safeParse(body);
+    if (!input.success) throw new BadRequestException("Choose a valid stage or resume.");
+    const { stage, resumeId } = input.data;
+    const userId = request.candidate.id;
+    const where = { id: applicationId(id), userId };
+    try {
+      return await this.db.$transaction(async (transaction) => {
+        if (!await transaction.application.findUnique({ where, select: { id: true } })) throw applicationMissing();
+        await requireResume(transaction, resumeId, userId);
+        return transaction.application.update({
+          where,
+          data: { stage, ...(resumeId === undefined ? {} : { resumeId, resumeSelected: Boolean(resumeId) }) },
+          select,
+        });
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === "P2025") throw applicationMissing();
+        if (error.code === "P2003") throw resumeMissing();
+      }
+      throw error;
+    }
+  }
+
+  @Delete(":id")
+  @UseGuards(OriginGuard)
+  @Header("Cache-Control", "private, no-store")
+  @HttpCode(204)
+  async remove(@Req() request: SessionRequest, @Param("id") id: string) {
+    const { count } = await this.db.application.deleteMany({ where: { id: applicationId(id), userId: request.candidate.id } });
+    if (!count) throw applicationMissing();
+  }
+}
+
+@Module({ imports: [AccountsModule, DatabaseModule], controllers: [ApplicationsController] })
+export class ApplicationsModule {}

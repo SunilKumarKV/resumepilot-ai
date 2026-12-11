@@ -6,6 +6,7 @@ import { MatchResultView } from "../../../components/match-result";
 import type { MatchResult } from "../../../components/match-result";
 import { historyRequest, reportDate } from "../history-api";
 import type { ReportSummary } from "../history-api";
+import { DownloadReport } from "./download-report";
 import { DeleteReport } from "./delete-report";
 
 type SavedReport = ReportSummary & {
@@ -51,6 +52,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
           <Link href={`/compare?${comparison}`} className={buttonClass}>Run Again</Link>
         ) : <span className="text-sm text-slate-600">The original job is unavailable. The saved requirements are below.</span>}
       </div>
+      <DownloadReport id={report.id} />
       <MatchResultView result={report.snapshot.result} />
       <section className="mt-5 rounded-lg border border-stone-200 p-4">
         <h2 className="font-semibold">Saved job requirements</h2>

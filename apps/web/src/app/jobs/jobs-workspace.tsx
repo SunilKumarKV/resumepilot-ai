@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { buttonClass, linkClass, readError } from "../../components/form-feedback";
 import type { FormError } from "../../components/form-feedback";
+import { TrackApplication } from "../../components/track-application";
 import { experienceLabel, JobForm } from "./job-form";
 import type { Job, JobFields, JobListing } from "./job-form";
 
@@ -103,6 +104,7 @@ export function JobsWorkspace({ initialJobs, samples }: { initialJobs: JobListin
       {notice && <p role="status" className="mt-4 text-sm font-medium text-teal-800">{notice}</p>}
       {pending === "load" && <p role="status" className="mt-4 text-sm">Loading job description…</p>}
       {error && !editing && <p role="alert" className="mt-4 text-sm font-medium text-red-800">{error.message}</p>}
+      {view?.type === "edit" && <TrackApplication key={view.job.id} jobId={view.job.id} jobSource="private" />}
       {editing && (
         <JobForm key={view.type === "edit" ? `${view.job.id}:${view.job.updatedAt}` : "new"}
           job={view.type === "edit" ? view.job : undefined}
@@ -139,6 +141,7 @@ export function JobsWorkspace({ initialJobs, samples }: { initialJobs: JobListin
                   {view.job.experienceNote && <div><dt className="font-semibold">Experience notes</dt><dd>{view.job.experienceNote}</dd></div>}
                 </dl>
               </div>
+              <TrackApplication key={view.job.id} jobId={view.job.id} jobSource="sample" />
               <button type="button" className={`${buttonClass} mt-4`} disabled={busy}
                 onClick={() => void copy(view.job.id)}>{pending === "copy" ? "Copying…" : "Make a private copy"}</button>
             </section>
