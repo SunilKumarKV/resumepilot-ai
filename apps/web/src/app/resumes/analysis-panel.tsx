@@ -5,6 +5,8 @@ import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
 
+import { ProjectCoach } from "./project-coach";
+
 const labels = {
   skills: "Skills",
   education: "Education",
@@ -15,7 +17,7 @@ const labels = {
 } as const;
 type Section = keyof typeof labels;
 const sections = Object.keys(labels) as Section[];
-type CandidateEntry = { id: string; name: string; details: string | null };
+type CandidateEntry = { id: string; name: string; details: string | null; approvedBullets?: string[] };
 type ProfileEntry = CandidateEntry & (
   { origin: "candidate" } | { origin: "ai"; sourceExcerpt: string }
 );
@@ -34,6 +36,7 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [reload, setReload] = useState(0);
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [coach, setCoach] = useState<{ project: ProfileEntry | null } | null>(null);
   const [pending, setPending] = useState<"analysis" | "edit" | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -111,8 +114,31 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
       id: editor.original?.origin === "candidate" ? editor.original.id : crypto.randomUUID(),
       name: editor.name.trim(),
       details: editor.details.trim() || null,
+      approvedBullets: editor.original?.approvedBullets,
     });
     if (saved) setEditor(null);
+  }
+
+  async function saveBullet(projectId: string | undefined, title: string, text: string) {
+    const original = analysis?.profile.projects.find(({ id }) => id === projectId);
+    if (projectId && !original) {
+      setError("That project is no longer available. Reload the profile before saving.");
+      return null;
+    }
+    const bullets = original?.approvedBullets ?? [];
+    if (bullets.includes(text)) return original?.id ?? null;
+    if (bullets.length >= 12) {
+      setError("This project already has 12 approved bullets.");
+      return null;
+    }
+    const id = original?.origin === "candidate" ? original.id : crypto.randomUUID();
+    const saved = await change("projects", original, {
+      id,
+      name: original?.name ?? title,
+      details: original?.details ?? null,
+      approvedBullets: [...bullets, text],
+    });
+    return saved ? id : null;
   }
 
   function refreshProfile() {
@@ -148,7 +174,7 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
               : "Analyze Resume uses a local demo provider. No resume text is sent to an external provider."}
           </p>
           <button type="button" aria-describedby="analysis-transfer" className={`${buttonClass} mt-3`}
-            disabled={pending !== null || Boolean(editor)} onClick={() => void save("POST", {
+            disabled={pending !== null || Boolean(editor) || Boolean(coach)} onClick={() => void save("POST", {
               consent: true, provider: analysis.provider,
             })}>
             {pending === "analysis" ? "Analyzing…" : retryAnalysis ? "Retry analysis" : "Analyze Resume"}
@@ -182,19 +208,40 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
                       {entry.sourceExcerpt}
                     </blockquote>
                   )}
-                  <div className="mt-2 flex gap-4 text-sm">
+                  {!!entry.approvedBullets?.length && (
+                    <div className="mt-2">
+                      <p className="text-sm font-medium">Candidate-approved bullets</p>
+                      <ul className="list-disc pl-5 text-sm">
+                        {entry.approvedBullets.map((bullet, index) => <li key={index}>{bullet}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                  <div className="mt-2 flex flex-wrap gap-4 text-sm">
                     <button type="button" className={linkClass} aria-label={`Edit ${entry.name}`}
-                      disabled={pending !== null || Boolean(editor)} onClick={() => setEditor({
+                      disabled={pending !== null || Boolean(editor) || Boolean(coach)} onClick={() => setEditor({
                         section, original: entry, name: entry.name, details: entry.details ?? "",
                       })}>Edit</button>
                     <button type="button" className="text-red-800 hover:underline" aria-label={`Remove ${entry.name}`}
-                      disabled={pending !== null || Boolean(editor)} onClick={() => void change(section, entry)}>
+                      disabled={pending !== null || Boolean(editor) || Boolean(coach)} onClick={() => void change(section, entry)}>
                       Remove
                     </button>
+                    {section === "projects" && (
+                      <button type="button" className={linkClass} disabled={pending !== null || Boolean(editor) || Boolean(coach)}
+                        onClick={() => setCoach({ project: entry })}>Coach {entry.name}</button>
+                    )}
                   </div>
                 </li>
               ))}
             </ul>
+            {section === "projects" && (
+              coach
+                ? <ProjectCoach project={coach.project} resumeId={resumeId} provider={analysis.provider}
+                    saving={pending !== null} onSave={saveBullet} onClose={() => setCoach(null)} />
+                : <button type="button" className={`${linkClass} mt-2 block text-sm`}
+                    disabled={pending !== null || Boolean(editor)} onClick={() => setCoach({ project: null })}>
+                    Start Project Coach
+                  </button>
+            )}
             {editor?.section === section ? (
               <form onSubmit={submit} className="mt-3 space-y-3 rounded-lg border border-stone-200 p-3">
                 <div>
@@ -216,7 +263,7 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
               </form>
             ) : (
               <button type="button" className={`${linkClass} mt-2 text-sm`}
-                disabled={pending !== null || Boolean(editor)}
+                disabled={pending !== null || Boolean(editor) || Boolean(coach)}
                 onClick={() => setEditor({ section, name: "", details: "" })}>Add entry to {labels[section]}</button>
             )}
           </section>

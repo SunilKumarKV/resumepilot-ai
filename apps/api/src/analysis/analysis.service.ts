@@ -10,6 +10,7 @@ import { DatabaseService } from "../database/database.module.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { AI_PROVIDER } from "./providers.js";
 import type { ResumeAiProvider } from "./providers.js";
+import { needsContributionDetail, projectInput, reviewBullets } from "./project-coach.js";
 import { generationSchema, prepareResume, review, updateSchema, verifyExtraction } from "./schema.js";
 
 const savedFields = { extraction: true, edits: true, extractedAt: true, editedAt: true, editVersion: true } as const;
@@ -158,7 +159,48 @@ export class AnalysisService {
     return this.get(id, userId);
   }
 
-  private async extract(provider: ResumeAiProvider, text: string, originalText: string) {
+  async coach(id: string, userId: string, body: unknown) {
+    const resume = await this.db.resume.findUnique({
+      where: { id, userId },
+      select: { analysis: { select: { extraction: true, edits: true } } },
+    });
+    if (!resume) throw missingResume();
+    const parsed = projectInput.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException("Confirm the project details and complete the required fields. Include a number in any measured result.");
+    }
+    const { projectId, provider, title, problem, tools, contribution, result, measurement } = parsed.data;
+    if (projectId) {
+      const projects = review(resume.analysis?.extraction, resume.analysis?.edits).profile.projects;
+      if (!projects.some((project) => project.id === projectId)) throw new NotFoundException("Project not found.");
+    }
+    if (needsContributionDetail(contribution)) {
+      throw new UnprocessableEntityException("Which feature did you build or test? Name it and describe what you personally did.");
+    }
+    if (!this.provider) throw new ServiceUnavailableException("Project drafting is unavailable. Your project details are still in the form.");
+    if (provider !== this.provider.name) {
+      throw new ConflictException("The provider changed. Reload your profile and review the transfer before trying again.");
+    }
+    this.limit(userId);
+    const ai = this.provider;
+    const facts = { title, problem, tools, contribution, result, measurement };
+    const bullets = await this.withProvider(
+      async (signal) => reviewBullets(await ai.draftProject(facts, signal), facts),
+      "Project drafting took too long. Retry Generate Bullets. Your details are still in the form.",
+      "Project drafts could not be verified. Check your facts and retry Generate Bullets.",
+    );
+    return { bullets };
+  }
+
+  private extract(provider: ResumeAiProvider, text: string, originalText: string) {
+    return this.withProvider(
+      async (signal) => verifyExtraction(await provider.extract(text, signal), text, originalText),
+      "Analysis took too long. Try again. Your saved profile is still available.",
+      "Analysis could not be generated. Try again. Your saved profile is still available.",
+    );
+  }
+
+  private async withProvider<T>(run: (signal: AbortSignal) => Promise<T>, timeoutMessage: string, failureMessage: string) {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -168,13 +210,12 @@ export class AnalysisService {
           reject(new Error("Provider deadline exceeded"));
         }, this.config.AI_TIMEOUT_MS);
       });
-      const output = await Promise.race([provider.extract(text, controller.signal), deadline]);
-      return verifyExtraction(output, text, originalText);
+      return await Promise.race([run(controller.signal), deadline]);
     } catch {
       if (controller.signal.aborted) {
-        throw new GatewayTimeoutException("Analysis took too long. Try again. Your saved profile is still available.");
+        throw new GatewayTimeoutException(timeoutMessage);
       }
-      throw new ServiceUnavailableException("Analysis could not be generated. Try again. Your saved profile is still available.");
+      throw new ServiceUnavailableException(failureMessage);
     } finally {
       clearTimeout(timer);
     }

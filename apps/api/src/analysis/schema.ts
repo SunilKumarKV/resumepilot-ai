@@ -24,13 +24,19 @@ export type Extraction = z.infer<typeof extractionSchema>;
 type ExtractedEntry = z.infer<typeof extractedEntry>;
 
 const candidateEntry = z.strictObject({ id: z.uuid(), ...facts });
-const sectionEditsSchema = z.strictObject({
-  entries: z.array(candidateEntry).max(24).refine(
+const projectEntry = candidateEntry.extend({
+  approvedBullets: z.array(z.string().trim().min(1).max(350)).max(12).optional(),
+});
+const sectionEdits = (entry: typeof candidateEntry | typeof projectEntry) => z.strictObject({
+  entries: z.array(entry).max(24).refine(
     (entries) => new Set(entries.map(({ id }) => id)).size === entries.length,
   ),
   hidden: z.array(z.string().regex(/^[a-f0-9]{32}$/)).max(120),
 });
-const editsSchema = z.strictObject(bySection(() => sectionEditsSchema));
+const editsSchema = z.strictObject({
+  ...bySection(() => sectionEdits(candidateEntry)),
+  projects: sectionEdits(projectEntry),
+});
 export const generationSchema = z.strictObject({ consent: z.literal(true), provider: z.enum(["fake", "gemini"]) });
 export const updateSchema = z.strictObject({
   editVersion: z.number().int().min(0).max(2_147_483_646),
