@@ -2,10 +2,14 @@ import { UnprocessableEntityException } from "@nestjs/common";
 import { Worker } from "node:worker_threads";
 
 const pdfErrors = {
-  invalid_pdf: "This file could not be read as a PDF. Export the original document as a PDF and try again.",
-  encrypted_pdf: "This PDF is encrypted. Upload a copy without password protection.",
-  no_resume_text: "No usable text was found. Upload a text-based PDF or open the original document, choose File → Export or Save As PDF, and check that the exported text is selectable.",
-  pdf_too_complex: "This PDF exceeds the extraction limits. Export a simpler PDF with at most 30 pages and try again.",
+  invalid_pdf:
+    "This file could not be read as a PDF. Export the original document as a PDF and try again.",
+  encrypted_pdf:
+    "This PDF is encrypted. Upload a copy without password protection.",
+  no_resume_text:
+    "No usable text was found. Upload a text-based PDF or open the original document, choose File → Export or Save As PDF, and check that the exported text is selectable.",
+  pdf_too_complex:
+    "This PDF exceeds the extraction limits. Export a simpler PDF with at most 30 pages and try again.",
 } as const;
 type PdfError = keyof typeof pdfErrors;
 type Extraction = { text: string } | { error: PdfError };
@@ -25,8 +29,12 @@ export async function extractPdf(file: Buffer): Promise<string> {
 
   const worker = new Worker(new URL("./pdf.worker.mjs", import.meta.url), {
     workerData: bytes,
+    execArgv: [],
     transferList: [bytes],
-    resourceLimits: { maxOldGenerationSizeMb: 96, maxYoungGenerationSizeMb: 16 },
+    resourceLimits: {
+      maxOldGenerationSizeMb: 256,
+      maxYoungGenerationSizeMb: 32,
+    },
     stdout: true,
     stderr: true,
   });
@@ -40,7 +48,7 @@ export async function extractPdf(file: Buffer): Promise<string> {
       worker.once("message", resolve);
       worker.once("error", () => resolve({ error: "pdf_too_complex" }));
       worker.once("exit", () => resolve({ error: "invalid_pdf" }));
-      timeout = setTimeout(() => resolve({ error: "pdf_too_complex" }), 8_000);
+      timeout = setTimeout(() => resolve({ error: "pdf_too_complex" }), 20_000);
     });
     if ("error" in result) throw extractionError(result.error);
     return result.text;

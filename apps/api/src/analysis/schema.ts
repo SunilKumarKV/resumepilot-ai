@@ -20,6 +20,19 @@ export const extractionSchema = z.strictObject({
   schemaVersion: z.literal(1),
   ...bySection(() => z.array(extractedEntry).max(24)),
 });
+const providerEntry = extractedEntry.extend({
+  details: z.string().trim().max(180).nullish().transform((details) => details || null),
+});
+const providerExtractionSchema = extractionSchema.extend(
+  bySection(() => z.array(providerEntry).max(144)),
+);
+
+export class ExtractionSchemaError extends Error {
+  constructor(readonly invalidFields: string[]) {
+    super("Invalid resume extraction schema");
+  }
+}
+
 export type Extraction = z.infer<typeof extractionSchema>;
 type ExtractedEntry = z.infer<typeof extractedEntry>;
 
@@ -49,7 +62,7 @@ export function emptyExtraction(): Extraction {
 }
 
 export function normalizeEvidence(value: string): string {
-  return value.replace(/\s+/gu, " ").trim();
+  return value.normalize("NFC").replace(/\u00ad/gu, "").replace(/\s+/gu, " ").trim();
 }
 
 const instructionLine = /\b(?:ignore|disregard|override|forget)\b.{0,100}\b(?:instructions?|prompts?|rules?)\b|^\s*(?:system|assistant|instructions?|prompt)\s*:|\b(?:return|output|respond with|invent|fabricate|claim|pretend)\b.{0,60}\b(?:json|skills?|experience|certifications?|results?)\b/i;
@@ -67,32 +80,42 @@ export function prepareResume(text: string): string {
 
 function supportedPhrase(excerpt: string, value: string): boolean {
   const escaped = normalizeEvidence(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "u").test(excerpt);
+  return Boolean(escaped) && new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "u").test(excerpt);
 }
 
 function entryId(section: Section, value: ExtractedEntry): string {
-  return createHash("sha256").update(`${section}\0${normalizeEvidence(value.name).toLowerCase()}`)
+  // Keep IDs stable for saved hides and edits created before evidence normalization changed.
+  const name = value.name.replace(/\s+/gu, " ").trim().toLowerCase();
+  return createHash("sha256").update(`${section}\0${name}`)
     .digest("hex").slice(0, 32);
 }
 
 export function verifyExtraction(output: unknown, submittedText: string, originalText: string): Extraction {
-  const parsed = extractionSchema.safeParse(output);
-  if (!parsed.success) throw new Error("Invalid provider output");
+  const parsed = providerExtractionSchema.safeParse(output);
+  if (!parsed.success) {
+    const fields = parsed.error.issues.map(({ path }) => {
+      const field = path[0];
+      if (field === "schemaVersion" || sections.some((section) => section === field)) return String(field);
+      return "root";
+    });
+    throw new ExtractionSchemaError([...new Set(fields)]);
+  }
 
   const submitted = normalizeEvidence(submittedText);
   const original = normalizeEvidence(originalText);
   const extraction = emptyExtraction();
   for (const section of sections) {
     const seen = new Set<string>();
-    extraction[section] = parsed.data[section].filter((entry) => {
+    for (const entry of parsed.data[section]) {
       const excerpt = normalizeEvidence(entry.sourceExcerpt);
       const id = entryId(section, entry);
-      if (seen.has(id) || !submitted.includes(excerpt) || !original.includes(excerpt) || excerpt.includes("[redacted]") ||
+      if (!excerpt || seen.has(id) || !submitted.includes(excerpt) || !original.includes(excerpt) || excerpt.includes("[redacted]") ||
           !supportedPhrase(excerpt, entry.name) ||
-          (entry.details !== null && !supportedPhrase(excerpt, entry.details))) return false;
+          (entry.details !== null && !supportedPhrase(excerpt, entry.details))) continue;
       seen.add(id);
-      return true;
-    });
+      extraction[section].push(entry);
+      if (extraction[section].length === 24) break;
+    }
   }
   return extraction;
 }

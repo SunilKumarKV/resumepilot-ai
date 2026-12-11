@@ -8,7 +8,7 @@ const maxTextLength = 250_000;
 async function extract() {
   const task = getDocument({
     data: new Uint8Array(workerData),
-    stopAtErrors: true,
+    // Let PDF.js recover text from nonessential font and content errors.
     disableFontFace: true,
     useSystemFonts: false,
     useWasm: false,
