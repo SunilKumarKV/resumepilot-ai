@@ -1,6 +1,6 @@
 import {
   BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, HttpCode, HttpException, Inject, InternalServerErrorException,
-  Module, NotFoundException, Param, Post, Query, Req, UseGuards,
+  Module, NotFoundException, Param, Post, Query, Req, StreamableFile, UseGuards,
 } from "@nestjs/common";
 import { z } from "zod";
 import { AccountsModule } from "../accounts/accounts.module.js";
@@ -10,6 +10,8 @@ import type { SessionRequest } from "../accounts/session.service.js";
 import { DatabaseModule, DatabaseService } from "../database/database.module.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { buildComparison, comparisonInput } from "../matching/comparison.js";
+
+import { renderReportPdf } from "./report-pdf.js";
 
 const saveInput = comparisonInput.extend({
   requestId: z.uuid(),
@@ -122,15 +124,36 @@ class HistoryController {
     return { reports, nextCursor };
   }
 
-  @Get(":id")
-  @Header("Cache-Control", "private, no-store")
-  async detail(@Req() request: SessionRequest, @Param("id") id: string) {
-    const userId = request.candidate.id;
+  private async ownedReport(id: string, userId: string) {
     const report = await this.db.savedAnalysis.findUnique({
       where: { id: reportId(id), userId },
       select: { ...summary, resumeId: true, jobId: true, jobSource: true, snapshot: true },
     });
     if (!report) throw new NotFoundException("Saved report not found.");
+    return report;
+  }
+
+  @Get(":id/pdf")
+  @Header("Cache-Control", "private, no-store")
+  @Header("X-Content-Type-Options", "nosniff")
+  async pdf(@Req() request: SessionRequest, @Param("id") id: string) {
+    const report = await this.ownedReport(id, request.candidate.id);
+    try {
+      const pdf = await renderReportPdf(report);
+      return new StreamableFile(pdf, {
+        type: "application/pdf",
+        disposition: `attachment; filename="resumepilot-analysis-${report.id}.pdf"`,
+      });
+    } catch {
+      throw new InternalServerErrorException("The report PDF could not be generated. Retry Download PDF.");
+    }
+  }
+
+  @Get(":id")
+  @Header("Cache-Control", "private, no-store")
+  async detail(@Req() request: SessionRequest, @Param("id") id: string) {
+    const userId = request.candidate.id;
+    const report = await this.ownedReport(id, userId);
     const job = report.jobSource === "sample"
       ? await this.db.catalogJob.findUnique({ where: { id: report.jobId }, select: { id: true } })
       : await this.db.jobDescription.findUnique({ where: { id: report.jobId, userId }, select: { id: true } });

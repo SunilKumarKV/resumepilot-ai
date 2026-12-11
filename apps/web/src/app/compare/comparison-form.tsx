@@ -7,6 +7,7 @@ import type { FormEvent } from "react";
 import { buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
 import { MatchResultView } from "../../components/match-result";
 import type { MatchResult } from "../../components/match-result";
+import { TrackApplication } from "../../components/track-application";
 import { SaveAnalysis } from "./save-analysis";
 
 export type ResumeOption = { id: string; fileName: string; createdAt: string };
@@ -79,6 +80,8 @@ export function ComparisonForm({ resumes, jobs, samples, initialResumeId, initia
     setError("");
   }
 
+  const [source, jobId] = jobChoice.split(":");
+
   return (
     <>
       <form onSubmit={compare} aria-busy={loading}>
@@ -119,6 +122,9 @@ export function ComparisonForm({ resumes, jobs, samples, initialResumeId, initia
             })}`}>Start Interview Practice</Link>
         )}
       </form>
+      {jobId && (source === "sample" || source === "private") && (
+        <TrackApplication key={jobChoice} jobId={jobId} jobSource={source} />
+      )}
       {error && <p role="alert" className="mt-4 text-sm font-medium text-red-800">{error}</p>}
       {result && (
         <>

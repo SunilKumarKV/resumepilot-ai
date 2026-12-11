@@ -56,7 +56,7 @@ Exported environment variables take precedence over dotenv defaults. The databas
 2. Sign in from [the login page](http://localhost:3000/login).
 3. Set your target job roles and experience level on [Career profile](http://localhost:3000/profile), then save. Sign out and sign back in to see your saved preferences.
 
-Browsers call the Next.js origin at `/api/auth/*`, `/api/profile`, `/api/resumes` (including analysis), `/api/jobs`, `/api/job-catalog`, `/api/compare`, `/api/compare-versions`, `/api/interview-practice`, `/api/recommendations`, and `/api/saved-analyses`. Next.js forwards those routes to the NestJS API. Set `WEB_ORIGIN` to the exact browser-facing scheme, hostname, and port, without a trailing slash. Use `localhost` for the defaults. For production, set `NODE_ENV=production`, use an HTTPS `WEB_ORIGIN`, and keep NestJS behind Next.js on the private network. The session cookie is HttpOnly and SameSite=Lax. Production adds Secure, and sessions expire after seven days.
+Browsers call the Next.js origin at `/api/auth/*`, `/api/profile`, `/api/resumes` (including analysis), `/api/jobs`, `/api/job-catalog`, `/api/compare`, `/api/compare-versions`, `/api/interview-practice`, `/api/recommendations`, `/api/saved-analyses`, and `/api/applications`. Next.js forwards those routes to the NestJS API. Set `WEB_ORIGIN` to the exact browser-facing scheme, hostname, and port, without a trailing slash. Use `localhost` for the defaults. For production, set `NODE_ENV=production`, use an HTTPS `WEB_ORIGIN`, and keep NestJS behind Next.js on the private network. The session cookie is HttpOnly and SameSite=Lax. Production adds Secure, and sessions expire after seven days.
 
 Registration and login allow five requests per normalized email and action per minute, with a shared limit of 60 requests per minute per API process. The limits apply to a single API instance. An installation with multiple API instances needs a shared limiter.
 
@@ -164,6 +164,14 @@ With `AI_PROVIDER=fake` and the sample catalog seeded, upload `apps/api/test/fix
 
 Practice sets live in the current page and are cleared when you change selections or leave. The API uses the existing AI provider, timeout, and shared generation rate limits. With Gemini selected, clicking **Generate Questions** sends the job title, structured skill and minimum-experience requirements, and sanitized names and details for up to two selected projects. The API filters contact-like content and omits raw resumes, evidence excerpts, unselected projects, and job descriptions. The provider chooses question templates and references. The API verifies those references and renders answer prompts that ask for the candidate's own examples.
 
+### Application tracker and saved PDF reports
+
+Open a private job in **Jobs** or choose **Browse sample roles → Junior Developer**, then select **Track application**. You can also track the selected job from **Compare**. Open **Applications**, choose a resume version if you used one, and move the entry through **To Apply**, **Applied**, **Interview**, or **Closed**. Use the stage filter to narrow the list. Sample jobs carry a demo label. The tracker retains the original job title and company after the listing is edited or deleted. Deleting a linked resume clears the reference and shows **Resume unavailable**.
+
+To demo a report, compare a reviewed synthetic resume with **Junior Developer**, choose **Save Analysis**, open the saved report from **Dashboard**, and select **Download PDF**. The PDF contains the saved job requirements, match score or insufficient-requirements status, scoring version, report date, component breakdown, supporting excerpts, and prioritized gaps. Source edits do not change the download. The export omits the original PDF and raw resume, and filters recognizable contact values from the exported text. Review the saved excerpts before sharing the file. The embedded fonts cover Latin, Greek, Cyrillic, and Devanagari text.
+
+Apply the tracker migration to an existing database with `pnpm --filter @resumepilot/api db:deploy`. Use `pnpm --filter @resumepilot/api db:seed` if the sample catalog is missing.
+
 ### Health checks
 
 | Local endpoint | Expected response |
@@ -235,7 +243,7 @@ The API tests cover liveness, readiness, account creation and authentication, se
 
 ## Roadmap
 
-PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. PR 04 implements structured extraction and candidate review. PR 05 adds job descriptions and the sample catalog. PR 06 adds explainable matching. PR 07 adds recommendations and skill-gap analysis. PR 08 adds the dashboard and comparison history. PR 09 adds staging configuration and browser verification. PR 10 adds the Fresher Project Coach. PR 11 adds before-and-after comparison. PR 12 adds parser-based resume readability checks. PR 13 adds personalized interview practice. PDF export is planned for PR 14 and placement coordinator access for PR 15.
+PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. PR 04 implements structured extraction and candidate review. PR 05 adds job descriptions and the sample catalog. PR 06 adds explainable matching. PR 07 adds recommendations and skill-gap analysis. PR 08 adds the dashboard and comparison history. PR 09 adds staging configuration and browser verification. PR 10 adds the Fresher Project Coach. PR 11 adds before-and-after comparison. PR 12 adds parser-based resume readability checks. PR 13 adds personalized interview practice. PR 14 adds private application tracking and PDF export. Placement coordinator access is planned for PR 15.
 
 | Feature | Status |
 | --- | --- |
@@ -254,5 +262,5 @@ PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and 
 | 13. Bullet point rewrite suggestions | Planned |
 | 14. Saved analysis history and resume version comparison | Implemented in PR 08 and PR 11. |
 | 15. Placement opportunity tracking | Planned |
-| 16. Application status tracking | Planned |
+| 16. Application status tracking | Implemented in PR 14 |
 | 17. Placement progress dashboard | Planned |
