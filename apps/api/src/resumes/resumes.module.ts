@@ -10,6 +10,7 @@ import { SessionGuard } from "../accounts/session.service.js";
 import type { SessionRequest } from "../accounts/session.service.js";
 import { DatabaseModule, DatabaseService } from "../database/database.module.js";
 import { extractPdf } from "./extract-pdf.js";
+import { checkReadability } from "./readability.js";
 import { UploadLimitInterceptor } from "./upload-limit.interceptor.js";
 
 const maxFileSize = 5 * 1024 * 1024;
@@ -86,7 +87,7 @@ class ResumesController {
       select: { ...metadata, extractedText: true },
     });
     if (!resume) throw new NotFoundException("Resume not found.");
-    return resume;
+    return { ...resume, readability: checkReadability(resume.extractedText) };
   }
 
   @Delete(":id")

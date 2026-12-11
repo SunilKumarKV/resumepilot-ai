@@ -148,3 +148,28 @@ test("the upload boundary accepts a text PDF exactly 5 MiB", async (t) => {
   assert.equal(response.status, 201);
   assert.equal((await response.json()).fileSize, maxFileSize);
 });
+
+test("readability checks work on stored legacy text and remain private", async (t) => {
+  const { database, request, signIn } = await startApp(t);
+  const owner = await signIn();
+  const other = await signIn();
+  const extractedText = "Technical Skills\nJavaScript\nEmail: legacy@example.test\n+91 98765 43210";
+  const resume = await database.resume.create({ data: {
+    userId: owner.id, fileName: "Legacy.pdf", fileSize: 2048, extractedText,
+    createdAt: new Date("2025-01-01T00:00:00Z"),
+  } });
+  const path = `/resumes/${resume.id}`;
+  assert.equal((await request(path)).status, 401);
+  assert.equal((await request(path, { cookie: other.cookie })).status, 404);
+  const detail = await request(path, { cookie: owner.cookie });
+  assert.equal(detail.status, 200);
+  assert.equal(detail.headers.get("cache-control"), "private, no-store");
+  const { readability } = await detail.json();
+  assert.deepEqual(readability.headings.filter(({ detected }) => detected).map(({ id }) => id), ["skills"]);
+  assert.equal(readability.emailDetected, true);
+  assert.equal(readability.phoneDetected, true);
+  assert.ok(!JSON.stringify(readability).includes("legacy@example.test"));
+  assert.ok(!JSON.stringify(readability).includes("98765"));
+  const list = await (await request("/resumes", { cookie: owner.cookie })).json();
+  assert.equal("readability" in list[0], false);
+});

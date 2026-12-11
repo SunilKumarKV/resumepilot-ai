@@ -66,6 +66,16 @@ Sign in and open [Resumes](http://localhost:3000/resumes) to upload one unencryp
 
 Each upload gets its own ID. PostgreSQL retains the candidate association, display filename, file size, creation time, and extracted plain text. The API parses the original in memory and releases it after extraction. The library is private to the signed-in candidate, and deleting a resume removes its saved text and metadata.
 
+### Resume readability checks
+
+Open a saved resume preview and look for **Readability Checks**. The checks run on stored text for every upload. They use neither Gemini nor the match scorer. Each result reflects what ResumePilot's parser detected. The panel cannot determine visual layout, section completeness, or how another ATS will read the PDF.
+
+- Standalone headings are matched case-insensitively, with collapsed whitespace and an optional trailing colon. Accepted headings are **Education**, **Academic Background**, **Academic Qualifications**; **Skills**, **Technical Skills**, **Core Skills**; **Projects**, **Academic Projects**, **Personal Projects**; **Experience**, **Work Experience**, **Professional Experience**, **Internship**, **Internships**, and **Internship Experience**.
+- Email and phone checks report presence only. Phone heuristics recognize common Indian mobile and landline formats, North American formats with separators, and international numbers prefixed with `+` or `00`. Other phone formats can be missed, and other strings with the same shape can be detected.
+- Two or more Unicode replacement characters trigger **Review needed**. Use the preview to check for other extraction problems, such as missing or out-of-order text.
+
+For the demo, upload `apps/api/test/fixtures/readability-before.pdf` and preview it. **Build Log** produces **Heading not detected** for Projects. Choose **Upload a revised PDF**, upload `readability-after.pdf` from the same directory, and preview it. The standalone **Projects** heading is detected. For your own document, use **File → Export** or **Save As PDF** in the original editor and confirm you can select the resulting text. Image-only scans need a text layer.
+
 ### Resume analysis
 
 Open a saved resume preview and select **Analyze Resume**. Review the source excerpts and add, edit, or remove entries in each section. Corrections are stored separately from the extraction. An edited AI entry is replaced by a candidate-supplied entry, and a removed AI entry stays hidden on reruns when its section and normalized name match. Saved profiles and manual corrections remain available with generation disabled.
@@ -219,7 +229,7 @@ The API tests cover liveness, readiness, account creation and authentication, se
 
 ## Roadmap
 
-PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. PR 04 implements structured extraction and candidate review. PR 05 adds job descriptions and the sample catalog. PR 06 adds explainable matching. PR 07 adds recommendations and skill-gap analysis. PR 08 adds the dashboard and comparison history. PR 09 adds staging configuration and browser verification. PR 10 adds the Fresher Project Coach. PR 11 adds before-and-after comparison, PDF export for PR 14, and placement coordinator access for PR 15.
+PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. PR 04 implements structured extraction and candidate review. PR 05 adds job descriptions and the sample catalog. PR 06 adds explainable matching. PR 07 adds recommendations and skill-gap analysis. PR 08 adds the dashboard and comparison history. PR 09 adds staging configuration and browser verification. PR 10 adds the Fresher Project Coach. PR 11 adds before-and-after comparison. PR 12 adds parser-based resume readability checks. PDF export is planned for PR 14 and placement coordinator access for PR 15.
 
 | Feature | Status |
 | --- | --- |
