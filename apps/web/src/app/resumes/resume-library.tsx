@@ -5,9 +5,11 @@ import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
 import { AnalysisPanel } from "./analysis-panel";
+import { ReadabilityPanel } from "./readability-panel";
+import type { Readability } from "./readability-panel";
 
 export type ResumeMetadata = { id: string; fileName: string; fileSize: number; createdAt: string };
-export type ResumeDetail = ResumeMetadata & { extractedText: string };
+export type ResumeDetail = ResumeMetadata & { extractedText: string; readability: Readability };
 type Operation = "upload" | "preview" | "delete";
 
 const maxFileSize = 5 * 1024 * 1024;
@@ -159,6 +161,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
           <pre className="mt-3 max-h-96 overflow-auto rounded-lg bg-stone-100 p-4 text-sm whitespace-pre-wrap wrap-anywhere">
             {preview.extractedText}
           </pre>
+          <ReadabilityPanel checks={preview.readability} />
           <div id="resume-analysis"><AnalysisPanel key={preview.id} resumeId={preview.id} /></div>
         </section>
       )}

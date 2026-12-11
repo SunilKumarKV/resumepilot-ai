@@ -4,7 +4,7 @@ import { Worker } from "node:worker_threads";
 const pdfErrors = {
   invalid_pdf: "This file could not be read as a PDF. Export the original document as a PDF and try again.",
   encrypted_pdf: "This PDF is encrypted. Upload a copy without password protection.",
-  no_resume_text: "No usable text was found. Upload a text-based PDF or export the original document as a PDF.",
+  no_resume_text: "No usable text was found. Upload a text-based PDF or open the original document, choose File → Export or Save As PDF, and check that the exported text is selectable.",
   pdf_too_complex: "This PDF exceeds the extraction limits. Export a simpler PDF with at most 30 pages and try again.",
 } as const;
 type PdfError = keyof typeof pdfErrors;
