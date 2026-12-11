@@ -112,6 +112,12 @@ export function ComparisonForm({ resumes, jobs, samples, initialResumeId, initia
         <button className={`${buttonClass} mt-4`} disabled={loading || !jobChoice || !resumeId} type="submit">
           {loading ? "Comparing…" : "Compare"}
         </button>
+        {resumeId && jobChoice && (
+          <Link className={`${linkClass} ml-4 inline-block`}
+            href={`/interview-practice?${new URLSearchParams({
+              resumeId, jobSource: jobChoice.split(":")[0], jobId: jobChoice.split(":")[1],
+            })}`}>Start Interview Practice</Link>
+        )}
       </form>
       {error && <p role="alert" className="mt-4 text-sm font-medium text-red-800">{error}</p>}
       {result && (

@@ -56,7 +56,7 @@ Exported environment variables take precedence over dotenv defaults. The databas
 2. Sign in from [the login page](http://localhost:3000/login).
 3. Set your target job roles and experience level on [Career profile](http://localhost:3000/profile), then save. Sign out and sign back in to see your saved preferences.
 
-Browsers call the Next.js origin at `/api/auth/*`, `/api/profile`, `/api/resumes` (including analysis), `/api/jobs`, `/api/job-catalog`, `/api/compare`, `/api/compare-versions`, `/api/recommendations`, and `/api/saved-analyses`. Next.js forwards those routes to the NestJS API. Set `WEB_ORIGIN` to the exact browser-facing scheme, hostname, and port, without a trailing slash. Use `localhost` for the defaults. For production, set `NODE_ENV=production`, use an HTTPS `WEB_ORIGIN`, and keep NestJS behind Next.js on the private network. The session cookie is HttpOnly and SameSite=Lax. Production adds Secure, and sessions expire after seven days.
+Browsers call the Next.js origin at `/api/auth/*`, `/api/profile`, `/api/resumes` (including analysis), `/api/jobs`, `/api/job-catalog`, `/api/compare`, `/api/compare-versions`, `/api/interview-practice`, `/api/recommendations`, and `/api/saved-analyses`. Next.js forwards those routes to the NestJS API. Set `WEB_ORIGIN` to the exact browser-facing scheme, hostname, and port, without a trailing slash. Use `localhost` for the defaults. For production, set `NODE_ENV=production`, use an HTTPS `WEB_ORIGIN`, and keep NestJS behind Next.js on the private network. The session cookie is HttpOnly and SameSite=Lax. Production adds Secure, and sessions expire after seven days.
 
 Registration and login allow five requests per normalized email and action per minute, with a shared limit of 60 requests per minute per API process. The limits apply to a single API instance. An installation with multiple API instances needs a shared limiter.
 
@@ -158,6 +158,12 @@ Both resumes use one job snapshot and the same scoring policy. Experience is bas
 
 For the demo, add JS and React to **Before** and JavaScript, React, and Git to **After**. Compare both against **Junior Developer**. The score rises from **50% to 89% (+39 percentage points)** as Git becomes evidenced. JS and JavaScript match the same requirement. Save Before with the existing Compare workflow to verify the original report stays at **50%**.
 
+### Interview Practice
+
+With `AI_PROVIDER=fake` and the sample catalog seeded, upload `apps/api/test/fixtures/resume-text.pdf` and analyze it. On **Compare**, select that resume and **Junior Developer**, then choose **Start Interview Practice**. The selections carry over. Choose **Campus timetable app**, select **Generate Questions**, and reveal the suggested points for the first question. Use **Next** and **Previous** to move through the five questions. Leaving projects unchecked gives role-based practice. The resume analysis link lets you add a project if your profile has none.
+
+Practice sets live in the current page and are cleared when you change selections or leave. The API uses the existing AI provider, timeout, and shared generation rate limits. With Gemini selected, clicking **Generate Questions** sends the job title, structured skill and minimum-experience requirements, and sanitized names and details for up to two selected projects. The API filters contact-like content and omits raw resumes, evidence excerpts, unselected projects, and job descriptions. The provider chooses question templates and references. The API verifies those references and renders answer prompts that ask for the candidate's own examples.
+
 ### Health checks
 
 | Local endpoint | Expected response |
@@ -229,7 +235,7 @@ The API tests cover liveness, readiness, account creation and authentication, se
 
 ## Roadmap
 
-PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. PR 04 implements structured extraction and candidate review. PR 05 adds job descriptions and the sample catalog. PR 06 adds explainable matching. PR 07 adds recommendations and skill-gap analysis. PR 08 adds the dashboard and comparison history. PR 09 adds staging configuration and browser verification. PR 10 adds the Fresher Project Coach. PR 11 adds before-and-after comparison. PR 12 adds parser-based resume readability checks. PDF export is planned for PR 14 and placement coordinator access for PR 15.
+PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. PR 04 implements structured extraction and candidate review. PR 05 adds job descriptions and the sample catalog. PR 06 adds explainable matching. PR 07 adds recommendations and skill-gap analysis. PR 08 adds the dashboard and comparison history. PR 09 adds staging configuration and browser verification. PR 10 adds the Fresher Project Coach. PR 11 adds before-and-after comparison. PR 12 adds parser-based resume readability checks. PR 13 adds personalized interview practice. PDF export is planned for PR 14 and placement coordinator access for PR 15.
 
 | Feature | Status |
 | --- | --- |
