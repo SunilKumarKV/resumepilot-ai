@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       AI_PROVIDER: fake
+      API_INTERNAL_ORIGIN: http://127.0.0.1:44009
+      E2E_API_BASE_URL: http://127.0.0.1:44009
       DATABASE_URL: postgresql://resumepilot:ci-only@127.0.0.1:5432/resumepilot
     services:
       postgres:
@@ -42,3 +44,5 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
