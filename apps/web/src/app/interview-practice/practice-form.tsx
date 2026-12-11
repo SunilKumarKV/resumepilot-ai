@@ -1,0 +1,185 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
+import type { JobOption, ResumeOption } from "../compare/comparison-form";
+
+type ProfileOptions = {
+  provider: "fake" | "gemini" | "disabled";
+  extractedAt: string | null;
+  editVersion: number;
+  profile: { projects: Array<{ id: string; name: string }> };
+};
+type Question = { question: string; points: string[]; source: { kind: keyof typeof sourceLabels; label: string } };
+const sourceLabels = {
+  project: "Project", role: "Role", required: "Required skill", preferred: "Preferred skill", experience: "Experience requirement",
+};
+
+export function PracticeForm({ resumes, jobs, samples, initialResumeId, initialJobChoice }: {
+  resumes: ResumeOption[]; jobs: JobOption[]; samples: JobOption[];
+  initialResumeId: string; initialJobChoice: string;
+}) {
+  const router = useRouter();
+  const [resumeId, setResumeId] = useState(initialResumeId);
+  const [jobChoice, setJobChoice] = useState(initialJobChoice);
+  const [projectIds, setProjectIds] = useState<string[]>([]);
+  const [profile, setProfile] = useState<ProfileOptions | null>(null);
+  const [loadingProfile, setLoadingProfile] = useState(Boolean(initialResumeId));
+  const [profileError, setProfileError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+
+  useEffect(() => {
+    if (!resumeId) return;
+    const controller = new AbortController();
+    async function loadProfile() {
+      try {
+        const response = await fetch(`/api/resumes/${resumeId}/analysis`, {
+          cache: "no-store", signal: controller.signal,
+        });
+        if (response.status === 401) {
+          router.replace("/login");
+          return;
+        }
+        if (!response.ok) throw new Error("Profile unavailable");
+        const data: ProfileOptions = await response.json();
+        if (!controller.signal.aborted) setProfile(data);
+      } catch {
+        if (!controller.signal.aborted) setProfileError("The resume profile could not be loaded. Refresh the page to try again.");
+      } finally {
+        if (!controller.signal.aborted) setLoadingProfile(false);
+      }
+    }
+    void loadProfile();
+    return () => controller.abort();
+  }, [resumeId, router]);
+
+  function clearPractice() {
+    setError("");
+    setQuestions([]);
+    moveTo(0);
+  }
+
+  function moveTo(index: number) {
+    setQuestionIndex(index);
+    setRevealed(false);
+  }
+
+  const reviewed = Boolean(profile?.extractedAt || profile?.editVersion);
+  async function generate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!profile || !reviewed || profile.provider === "disabled" || loading) return;
+    clearPractice();
+    setLoading(true);
+    const [jobSource, jobId] = jobChoice.split(":");
+    try {
+      const response = await fetch("/api/interview-practice", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resumeId, jobId, jobSource, projectIds, provider: profile.provider }),
+      });
+      if (response.status === 401) router.replace("/login");
+      else if (response.status === 504) setError("Generation took too long. Retry Generate Questions with the same selections.");
+      else if (response.status >= 500) setError("Practice questions are unavailable. Retry Generate Questions in a moment.");
+      else if (!response.ok) setError((await readError(response)).message);
+      else setQuestions((await response.json()).questions);
+    } catch {
+      setError("The request could not be completed. Check your connection and retry Generate Questions.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const current = questions[questionIndex];
+  const editResume = `/resumes?resumeId=${resumeId}#resume-analysis`;
+
+  return (
+    <>
+      <form onSubmit={generate} aria-busy={loading}>
+        <fieldset disabled={loading} className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="font-medium" htmlFor="practice-resume">Resume</label>
+              <select className={inputClass} id="practice-resume" required value={resumeId} onChange={(event) => {
+                const id = event.target.value;
+                setResumeId(id);
+                setProjectIds([]);
+                setProfile(null);
+                setProfileError("");
+                setLoadingProfile(Boolean(id));
+                clearPractice();
+              }}>
+                <option value="">Select a reviewed resume</option>
+                {resumes.map(({ id, fileName }) => <option key={id} value={id}>{fileName}</option>)}
+              </select>
+              {!resumes.length && <Link className={linkClass} href="/resumes">Upload a resume</Link>}
+            </div>
+            <div>
+              <label className="font-medium" htmlFor="practice-job">Job</label>
+              <select className={inputClass} id="practice-job" required value={jobChoice} onChange={(event) => {
+                setJobChoice(event.target.value);
+                clearPractice();
+              }}>
+                <option value="">Select a job</option>
+                <optgroup label="Saved jobs">{jobs.map(({ id, title }) => <option key={id} value={`private:${id}`}>{title}</option>)}</optgroup>
+                <optgroup label="Sample jobs">{samples.map(({ id, title }) => <option key={id} value={`sample:${id}`}>{title}</option>)}</optgroup>
+              </select>
+              {!jobs.length && !samples.length && <Link className={linkClass} href="/jobs">Add a job description</Link>}
+            </div>
+          </div>
+          {loadingProfile && <p role="status">Loading resume profile…</p>}
+          {profileError && <p role="alert">{profileError}</p>}
+          {profile && !reviewed && <p>Review your resume profile before generating questions. <Link href={editResume} className={linkClass}>Open resume analysis</Link></p>}
+          {reviewed && profile && (
+            <fieldset className="space-y-2 rounded-lg border border-stone-300 p-4">
+              <legend className="px-1 font-medium">Projects (optional, choose up to two)</legend>
+              {profile.profile.projects.length === 0 ?
+                <p>You can start with role-based questions. <Link href={editResume} className={linkClass}>Add a project in resume analysis</Link> for personalized practice.</p> :
+                profile.profile.projects.map(({ id, name }) => {
+                  const selected = projectIds.includes(id);
+                  return <label key={id} className="flex items-baseline gap-2">
+                    <input type="checkbox" checked={selected} disabled={!selected && projectIds.length === 2} onChange={() => {
+                      setProjectIds((ids) => selected ? ids.filter((value) => value !== id) : [...ids, id]);
+                      clearPractice();
+                    }} />
+                    {name}
+                  </label>;
+                })}
+            </fieldset>
+          )}
+          {profile?.provider === "gemini" && <p className="text-sm">Generate Questions sends the job title and structured requirements, plus the selected project names and details, to Gemini.</p>}
+          {profile?.provider === "fake" && <p className="text-sm">The demo provider generates questions locally.</p>}
+          {profile?.provider === "disabled" && <p>Interview practice is unavailable until an AI provider is configured.</p>}
+        </fieldset>
+        <button type="submit" className={`${buttonClass} mt-4`}
+          disabled={loading || !reviewed || !jobChoice || profile?.provider === "disabled"}>
+          {loading ? "Generating questions…" : "Generate Questions"}
+        </button>
+      </form>
+      {error && <p role="alert" className="mt-4 text-sm font-medium text-red-800">{error}</p>}
+      {current && (
+        <section aria-labelledby="practice-question" className="mt-6 space-y-3 rounded-lg border border-stone-300 p-4">
+          <div aria-live="polite">
+            <p className="text-sm">Question {questionIndex + 1} of {questions.length}</p>
+            <h2 id="practice-question" className="mt-1 text-xl font-semibold">{current.question}</h2>
+            <p className="mt-1 text-sm text-slate-700">{sourceLabels[current.source.kind]} · {current.source.label}</p>
+          </div>
+          <button type="button" className={linkClass} aria-expanded={revealed}
+            onClick={() => setRevealed(!revealed)}>{revealed ? "Hide suggested points" : "Reveal suggested points"}</button>
+          {revealed && <ul className="list-disc space-y-1 pl-5">{current.points.map((point) => <li key={point}>{point}</li>)}</ul>}
+          <div className="flex gap-2">
+            <button type="button" className={buttonClass} disabled={questionIndex === 0}
+              onClick={() => moveTo(questionIndex - 1)}>Previous</button>
+            <button type="button" className={buttonClass} disabled={questionIndex === questions.length - 1}
+              onClick={() => moveTo(questionIndex + 1)}>Next</button>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}

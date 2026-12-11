@@ -8,6 +8,9 @@ import { API_ENVIRONMENT } from "../config/environment.js";
 import type { Environment } from "../config/environment.js";
 import { DatabaseService } from "../database/database.module.js";
 import { Prisma } from "../generated/prisma/client.js";
+import { comparisonJob, effectiveProfile, ownedResume } from "../matching/comparison.js";
+import { practiceInput, practiceText, reviewPractice } from "./interview-practice.js";
+import type { PracticeFact } from "./interview-practice.js";
 import { AI_PROVIDER } from "./providers.js";
 import type { ResumeAiProvider } from "./providers.js";
 import { needsContributionDetail, projectInput, reviewBullets } from "./project-coach.js";
@@ -190,6 +193,53 @@ export class AnalysisService {
       "Project drafts could not be verified. Check your facts and retry Generate Bullets.",
     );
     return { bullets };
+  }
+
+  async practice(userId: string, body: unknown) {
+    const parsed = practiceInput.safeParse(body);
+    if (!parsed.success) throw new BadRequestException("Select a resume, a job, and up to two distinct projects.");
+    const selection = parsed.data;
+    const [resume, job] = await Promise.all([
+      ownedResume(this.db, selection.resumeId, userId),
+      comparisonJob(this.db, userId, selection),
+    ]);
+    if (!resume || !job) throw new NotFoundException("The selected resume or job was not found.");
+    const { profile } = effectiveProfile(resume.analysis);
+    const projects = selection.projectIds.map((id) => {
+      const project = profile.projects.find((entry) => entry.id === id);
+      if (!project) throw new NotFoundException("A selected project was not found in this resume. Reload its profile.");
+      return project;
+    });
+
+    const ai = this.provider;
+    if (!ai) throw new ServiceUnavailableException("Interview practice is unavailable. Try again when an AI provider is configured.");
+    if (ai.name !== selection.provider) {
+      throw new ConflictException("The provider changed. Reload the page and review the transfer before trying again.");
+    }
+
+    const facts: PracticeFact[] = [
+      { kind: "role" as const, label: practiceText(job.title) || "Selected role" },
+      ...job.requiredSkills.map((label): PracticeFact => ({ kind: "required", label: practiceText(label) })),
+      ...job.preferredSkills.map((label): PracticeFact => ({ kind: "preferred", label: practiceText(label) })),
+    ].filter(({ label }) => label);
+    if (job.minimumExperienceYears !== null) {
+      facts.push({ kind: "experience", label: `Minimum experience in years: ${job.minimumExperienceYears}` });
+    }
+    for (const project of projects) {
+      facts.push({
+        kind: "project",
+        label: practiceText(project.name) || "Selected project",
+        details: project.details ? practiceText(project.details) || undefined : undefined,
+      });
+    }
+
+    this.limit(userId);
+    const questions = await this.withProvider(
+      async (signal) => reviewPractice(await ai.interviewPractice(facts, signal), facts),
+      "Interview practice took too long. Retry Generate Questions with your current selections.",
+      "Practice questions could not be verified. Retry Generate Questions with your current selections.",
+    );
+    return { questions };
   }
 
   private extract(provider: ResumeAiProvider, text: string, originalText: string) {

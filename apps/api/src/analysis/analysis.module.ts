@@ -56,9 +56,22 @@ class AnalysisController {
   }
 }
 
+@Controller("interview-practice")
+@UseGuards(SessionGuard, OriginGuard)
+class InterviewPracticeController {
+  constructor(@Inject(AnalysisService) private readonly analysis: AnalysisService) {}
+
+  @Post()
+  @HttpCode(200)
+  @Header("Cache-Control", "private, no-store")
+  generate(@Req() request: SessionRequest, @Body() body: unknown) {
+    return this.analysis.practice(request.candidate.id, body);
+  }
+}
+
 @Module({
   imports: [AccountsModule, DatabaseModule],
-  controllers: [AnalysisController],
+  controllers: [AnalysisController, InterviewPracticeController],
   providers: [
     AnalysisService,
     {

@@ -20,6 +20,12 @@ const phonePatterns = [
   /(?<![\p{L}\p{N}+])(?:\([2-9]\d{2}\)[ .-]?|[2-9]\d{2}[ .-])[2-9]\d{2}[ .-]\d{4}(?![\p{L}\p{N}])/u,
 ];
 
+const phoneRedactions = phonePatterns.map((pattern) => new RegExp(pattern.source, "gu"));
+
+export function redactDetectedPhones(text: string): string {
+  return phoneRedactions.reduce((value, pattern) => value.replace(pattern, "[redacted]"), text);
+}
+
 export function checkReadability(text: string) {
   const lines = text.split(/\r\n?|\n|\f/u).map((line) => line.normalize("NFKC").replace(/\p{Zs}/gu, " "));
   const headings = new Set(lines.map((line) =>
