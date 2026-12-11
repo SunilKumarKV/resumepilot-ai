@@ -30,6 +30,7 @@ export default async function ProfilePage() {
       <Link href="/resumes" className="mb-6 inline-block font-semibold text-teal-800 underline underline-offset-4">Resumes</Link>
       <Link href="/jobs" className="mb-6 ml-4 inline-block font-semibold text-teal-800 underline underline-offset-4">Jobs</Link>
       <Link href="/compare" className="mb-6 ml-4 inline-block font-semibold text-teal-800 underline underline-offset-4">Compare</Link>
+      <Link href="/dashboard" className="mb-6 ml-4 inline-block font-semibold text-teal-800 underline underline-offset-4">Dashboard</Link>
       <Link href="/recommendations" className="mb-6 ml-4 inline-block font-semibold text-teal-800 underline underline-offset-4">Recommendations</Link>
       <ProfileForm profile={profile} />
     </AccountLayout>
