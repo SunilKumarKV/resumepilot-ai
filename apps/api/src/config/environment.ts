@@ -10,7 +10,7 @@ const environmentSchema = z.object({
   AI_TIMEOUT_MS: z.coerce.number().int().min(50).max(30_000).default(20_000),
   GEMINI_API_KEY: z.string().trim().optional(),
   GEMINI_MODEL: z.string().regex(/^gemini-[a-z0-9.-]+$/).default("gemini-3.8-flash"),
-  API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  API_PORT: z.coerce.number().int().min(1).max(65535),
   DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/, hostname: /.+/ }),
 }).refine(
   ({ NODE_ENV, WEB_ORIGIN }) => NODE_ENV !== "production" || WEB_ORIGIN.startsWith("https:"),
@@ -24,7 +24,7 @@ export type Environment = z.infer<typeof environmentSchema>;
   providers: [{
     provide: API_ENVIRONMENT,
     useFactory: (): Environment => {
-      const result = environmentSchema.safeParse(process.env);
+      const result = environmentSchema.safeParse({ ...process.env, API_PORT: process.env.API_PORT ?? process.env.PORT ?? 4000 });
       if (!result.success) {
         const fields = result.error.issues.map((issue) => issue.path.join("."));
         throw new Error(`Invalid API environment: ${fields.join(", ")}`);

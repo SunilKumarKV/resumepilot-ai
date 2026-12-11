@@ -40,3 +40,33 @@ test("liveness stays available when PostgreSQL is unreachable", async (t) => {
   await expectStatus(baseUrl, "/ready", 503, "unavailable");
   await expectStatus(baseUrl, "/health", 200, "ok");
 });
+
+test("host PORT is the default unless API_PORT is explicitly configured", async () => {
+  const { API_ENVIRONMENT, EnvironmentModule } = await import("../dist/config/environment.js");
+  const originalPort = process.env.PORT;
+  const originalApiPort = process.env.API_PORT;
+
+  async function apiPort() {
+    const app = await NestFactory.createApplicationContext(EnvironmentModule, { logger: false, abortOnError: false });
+    try {
+      return app.get(API_ENVIRONMENT).API_PORT;
+    } finally {
+      await app.close();
+    }
+  }
+
+  try {
+    delete process.env.API_PORT;
+    delete process.env.PORT;
+    assert.equal(await apiPort(), 4000);
+    process.env.PORT = "10000";
+    assert.equal(await apiPort(), 10000);
+    process.env.API_PORT = "44009";
+    assert.equal(await apiPort(), 44009);
+  } finally {
+    if (originalPort === undefined) delete process.env.PORT;
+    else process.env.PORT = originalPort;
+    if (originalApiPort === undefined) delete process.env.API_PORT;
+    else process.env.API_PORT = originalApiPort;
+  }
+});

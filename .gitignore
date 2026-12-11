@@ -10,3 +10,6 @@ apps/api/src/generated/
 !.env.example
 *.log
 .DS_Store
+.vercel/
+playwright-report/
+test-results/

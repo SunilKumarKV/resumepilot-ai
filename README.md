@@ -10,7 +10,8 @@ AI resume analysis and explainable job matching for students and freshers. Resum
 | `apps/api` | NestJS REST API with strict TypeScript, organized into application modules |
 | `apps/api/prisma` | PostgreSQL schema and versioned Prisma migrations |
 | `compose.yaml` | Local PostgreSQL service and persistent development volume |
-| `.github/workflows/ci.yml` | Pull request and main-branch verification |
+| `.github/workflows/ci.yml` | Pull request and main-branch verification, including Playwright |
+| `render.yaml`, `apps/api/Dockerfile`, `apps/web/vercel.json` | Proposed staging service configuration |
 | `pnpm-workspace.yaml`, `pnpm-lock.yaml` | Workspace configuration and the root dependency lockfile |
 
 ## Prerequisites
@@ -32,7 +33,7 @@ pnpm --filter @resumepilot/api db:seed
 pnpm dev
 ```
 
-Open the [web app](http://localhost:3000). The API listens on port 4000 by default. To start one app on its own, run `pnpm --filter @resumepilot/web dev` or `pnpm --filter @resumepilot/api dev`.
+Open the [web app](http://localhost:3000). The API listens on port 4000 by default. On hosted services it uses `PORT` when `API_PORT` is unset. To start one app on its own, run `pnpm --filter @resumepilot/web dev` or `pnpm --filter @resumepilot/api dev`.
 
 Use `pnpm --filter @resumepilot/api db:migrate --name add_feature` after changing the Prisma schema during development, replacing `add_feature` with a descriptive migration name. Commit the generated migration. Use `db:deploy` to apply committed migrations in a fresh checkout or in CI.
 
@@ -140,6 +141,45 @@ Reports are private and retain their original result after edits to the resume p
 
 To verify the failure path with the API still running, stop PostgreSQL with `docker compose stop postgres` and run `curl -i http://localhost:4000/ready`. Restart PostgreSQL with `docker compose up -d --wait` and repeat the request to verify recovery.
 
+## Staging
+
+The proposed stack uses a Vercel Next.js project, a Render Docker web service, and a dedicated Render PostgreSQL 16 database. The checked-in blueprint uses paid Render plans to run the database release step separately from startup. Apply it only in an authorized staging workspace.
+
+1. Create the Vercel project from this repository with **Root Directory** set to `apps/web`, **Include source files outside of the Root Directory** enabled, framework **Next.js**, and **Node.js Version** set to `24.x`. Enable Corepack with `ENABLE_EXPERIMENTAL_COREPACK=1` and expose Vercel system environment variables. The project uses the root workspace lockfile and the pinned pnpm version.
+2. Reserve a stable HTTPS hostname for the staging web project. In an authorized Render workspace, apply `render.yaml` from the intended staging revision and enter that hostname as the exact `WEB_ORIGIN`, without a trailing slash. The database connection is injected through Render's internal database reference. Leave Render's `PORT` available and leave `API_PORT` unset for the platform to choose the port.
+3. Set Vercel's server-side `API_INTERNAL_ORIGIN` to the Render service's HTTPS origin in the selected staging environment, then deploy the same revision to the stable web hostname. Set it for build and runtime. The Next.js external rewrites forward requests directly to Render, including cookies, Origin, and multipart requests. Keep the upload path an external rewrite so it does not go through a Vercel Function request-body limit.
+
+| Service | Variables |
+| --- | --- |
+| Render API | `DATABASE_URL` via the staging DB reference, `WEB_ORIGIN` set to the stable HTTPS web origin, `AI_PROVIDER=fake`, and the platform's `PORT`. The Docker image sets `NODE_ENV=production`. |
+| Vercel web | `API_INTERNAL_ORIGIN` set to the HTTPS API origin, and `ENABLE_EXPERIMENTAL_COREPACK=1` for the pinned package manager. |
+| Smoke runner | `E2E_BASE_URL` set to the staging web origin. Optional `E2E_API_BASE_URL` checks the API directly as well as through the web proxy. |
+
+Keep credentials in the hosting providers' secret settings. The staging web app needs no database credentials or Gemini key. The Render pre-deploy command runs from the image with the dedicated staging database configured.
+
+```sh
+pnpm --filter @resumepilot/api db:deploy
+pnpm --filter @resumepilot/api db:seed
+```
+
+After deploying, verify both the direct API and web proxy. Use the actual origins in place of the placeholders.
+
+```sh
+curl --fail --silent --show-error "https://YOUR-API-ORIGIN/health"
+curl --fail --silent --show-error "https://YOUR-API-ORIGIN/ready"
+E2E_BASE_URL=https://YOUR-WEB-ORIGIN E2E_API_BASE_URL=https://YOUR-API-ORIGIN pnpm test:e2e
+```
+
+The smoke test verifies the deterministic fake provider, resume parsing, editing, scoring, recommendations, history, cookies, Origin validation, a 5 MiB multipart upload, and account isolation. It creates unique synthetic accounts on each run. Run it against a staging or test database. Live Gemini is a separate verification item, to be recorded only if authorized and performed.
+
+### MCA demo
+
+1. Sign up and sign in with a synthetic account. Upload the synthetic fixture at `apps/api/test/fixtures/resume-text.pdf`.
+2. Preview it and select **Analyze Resume**. Review the project excerpt, then add JavaScript and React to the demo profile.
+3. In **Compare**, select the sample **Junior Developer** job. Inspect the **50%** score and the Git evidence gap. Open the same match through **Recommendations** to see the same score.
+4. Save the analysis and open it from **Dashboard**. Change the synthetic profile's React entry to Git. **Run Again** shows **78%** and the saved report still shows **50%**.
+5. Sign out and reopen the saved report URL to demonstrate the sign-in requirement.
+
 ### Verification
 
 With PostgreSQL running and the committed migrations applied, run the same checks as CI.
@@ -151,11 +191,19 @@ pnpm test
 pnpm build
 ```
 
+To run the Chromium suite locally, start PostgreSQL and point `DATABASE_URL` at a dedicated test database. Apply the migrations and seed as above, then build both apps for the test API origin. The runner starts the built web app on port 33009 and the API on port 44009. CI uses a fresh PostgreSQL service and installs Chromium with its system dependencies.
+
+```sh
+pnpm exec playwright install chromium
+API_INTERNAL_ORIGIN=http://127.0.0.1:44009 pnpm build
+pnpm test:e2e
+```
+
 The API tests cover liveness, readiness, account creation and authentication, session expiry and revocation, profile ownership, input validation, and Origin checks. Resume tests use synthetic PDFs and cover extraction, upload limits, ownership, and deletion.
 
 ## Roadmap
 
-PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. PR 04 implements structured extraction and candidate review. PR 05 adds job descriptions and the sample catalog. PR 06 adds explainable matching. PR 07 adds recommendations and skill-gap analysis. PR 08 adds the dashboard and comparison history. Before-and-after comparison is planned for PR 11, PDF export for PR 14, and placement coordinator access for PR 15.
+PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. PR 04 implements structured extraction and candidate review. PR 05 adds job descriptions and the sample catalog. PR 06 adds explainable matching. PR 07 adds recommendations and skill-gap analysis. PR 08 adds the dashboard and comparison history. PR 09 adds staging configuration and browser verification. The Fresher Project Coach is planned for PR 10. Before-and-after comparison is planned for PR 11, PDF export for PR 14, and placement coordinator access for PR 15.
 
 | Feature | Status |
 | --- | --- |

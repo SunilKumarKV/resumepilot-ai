@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: resumepilot-staging-api
+    runtime: docker
+    region: oregon
+    plan: 0.5c-512mb
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    autoDeployTrigger: 'off'
+    healthCheckPath: /ready
+    preDeployCommand: pnpm --filter @resumepilot/api db:deploy && pnpm --filter @resumepilot/api db:seed
+    envVars:
+      - key: AI_PROVIDER
+        value: fake
+      - key: WEB_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: resumepilot-staging-db
+          property: connectionString
+
+databases:
+  - name: resumepilot-staging-db
+    databaseName: resumepilot_staging
+    region: oregon
+    plan: 0.1c-256mb
+    postgresMajorVersion: '16'
+    ipAllowList: []
