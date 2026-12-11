@@ -132,6 +132,14 @@ A save captures the score, scoring policy version, job requirements, profile rev
 
 Reports are private and retain their original result after edits to the resume profile, the source job, the catalog, or the scoring policy. A deleted job leaves its saved requirements available. Deleting a resume cascades to its reports in the same database transaction. Candidates can also delete a report directly. Reports store the excerpts used as evidence alongside the scoring inputs.
 
+### Fresher Project Coach demo
+
+Open the synthetic resume preview, analyze it with `AI_PROVIDER=fake`, and choose **Coach Campus timetable app** in Projects. The coach prefills the project title and shows saved context for review. You can also start from a blank form.
+
+For a synthetic MCA project, enter a problem such as missed classroom changes, tools like TypeScript and SQLite, your work on the room-change filter, and a qualitative result you can verify. Enter a measured result only if you have one. For a team project, describe the team's work separately from your own. Confirm the facts, generate bullets, review each draft beside its facts, and edit, copy, or save a bullet. Refresh and reopen the preview to see the candidate-approved wording.
+
+The fake provider works locally. If Gemini is configured, Generate Bullets sends only the confirmed drafting fields. The provider selects bullet structures and references, and the API renders wording from the supplied facts. Drafting and extraction share the existing provider timeout and rate limit. Saving writes a candidate correction and preserves the extraction and historical reports.
+
 ### Health checks
 
 | Local endpoint | Expected response |
@@ -203,7 +211,7 @@ The API tests cover liveness, readiness, account creation and authentication, se
 
 ## Roadmap
 
-PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. PR 04 implements structured extraction and candidate review. PR 05 adds job descriptions and the sample catalog. PR 06 adds explainable matching. PR 07 adds recommendations and skill-gap analysis. PR 08 adds the dashboard and comparison history. PR 09 adds staging configuration and browser verification. The Fresher Project Coach is planned for PR 10. Before-and-after comparison is planned for PR 11, PDF export for PR 14, and placement coordinator access for PR 15.
+PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. PR 04 implements structured extraction and candidate review. PR 05 adds job descriptions and the sample catalog. PR 06 adds explainable matching. PR 07 adds recommendations and skill-gap analysis. PR 08 adds the dashboard and comparison history. PR 09 adds staging configuration and browser verification. PR 10 adds the Fresher Project Coach. Before-and-after comparison is planned for PR 11, PDF export for PR 14, and placement coordinator access for PR 15.
 
 | Feature | Status |
 | --- | --- |
