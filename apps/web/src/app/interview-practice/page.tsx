@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { AccountLayout } from "../../components/account-layout";
 import { comparisonOptions } from "../compare/comparison-options";
 import { PracticeForm } from "./practice-form";
+
+export const metadata: Metadata = { title: "Interview Practice" };
 
 export default async function InterviewPracticePage({ searchParams }: {
   searchParams: Promise<{ resumeId?: string; jobId?: string; jobSource?: string }>;

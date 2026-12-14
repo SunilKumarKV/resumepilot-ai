@@ -135,6 +135,14 @@ test("campus jobs and shared summaries stay scoped, and revocation, deletion and
     userId: outsider.id, fileName: "Other campus resume.pdf", fileSize: 100, extractedText: "Synthetic",
   } });
   const selection = { resumeId: resume.id, jobId, jobSource: "campus" };
+  assert.equal((await send(outsider, "POST", "/applications", { jobId, jobSource: "campus", requestId: randomUUID() })).status, 404);
+  assert.equal((await send(student, "POST", "/applications", { jobId, jobSource: "campus", requestId: randomUUID() })).status, 200);
+  const tracked = await (await send(student, "GET", "/applications")).json();
+  assert.equal(tracked[0].campusName, "Synthetic College");
+  assert.equal(tracked[0].sample, false);
+  const dashboard = await (await send(student, "GET", "/dashboard/summary")).json();
+  assert.equal(dashboard.counts.liveApplications, 1);
+
   assert.equal((await send(outsider, "POST", "/compare", { ...selection, resumeId: outsideResume.id })).status, 404);
   assert.equal((await send(student, "POST", "/compare", { ...selection, resumeId: outsideResume.id })).status, 404);
   const comparisonResponse = await send(student, "POST", "/compare", selection);

@@ -7,7 +7,7 @@ import type { FormEvent } from "react";
 import { buttonClass, FieldError, fieldFeedback, inputClass, linkClass, readError } from "./form-feedback";
 import type { FormError } from "./form-feedback";
 
-export function CredentialsForm({ mode }: { mode: "register" | "login" }) {
+export function CredentialsForm({ mode, startResume = false }: { mode: "register" | "login"; startResume?: boolean }) {
   const register = mode === "register";
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -32,7 +32,7 @@ export function CredentialsForm({ mode }: { mode: "register" | "login" }) {
         setPending(false);
         return;
       }
-      router.replace(register ? "/login?registered=1" : "/profile");
+      router.replace(register ? `/login?registered=1${startResume ? "&next=resumes" : ""}` : startResume ? "/resumes" : "/profile");
       router.refresh();
     } catch {
       setError({ message: "The server could not be reached. Try again." });
@@ -77,7 +77,7 @@ export function CredentialsForm({ mode }: { mode: "register" | "login" }) {
       </form>
       <p className="mt-6 text-sm text-slate-700">
         {register ? "Already have an account? " : "New to ResumePilot AI? "}
-        <Link className={linkClass} href={register ? "/login" : "/register"}>{register ? "Sign in" : "Create an account"}</Link>
+        <Link className={linkClass} href={`${register ? "/login" : "/register"}${startResume ? "?next=resumes" : ""}`}>{register ? "Sign in" : "Create an account"}</Link>
       </p>
     </>
   );

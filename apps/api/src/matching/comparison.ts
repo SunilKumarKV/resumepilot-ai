@@ -48,7 +48,7 @@ export function comparisonJob(db: Prisma.TransactionClient, userId: string, { jo
   if (jobSource === "campus") return db.campusJob.findUnique({ where: { id: jobId, ...campusJobWhere(userId) }, select });
   return jobSource === "sample"
     ? db.catalogJob.findUnique({ where: { id: jobId }, select })
-    : db.jobDescription.findUnique({ where: { id: jobId, userId }, select });
+    : db.jobDescription.findUnique({ where: { id: jobId, userId }, select: { ...select, practice: true } });
 }
 
 export function evaluateComparison(
@@ -75,7 +75,9 @@ export async function buildComparison(db: Prisma.TransactionClient, userId: stri
   if (!resume || !job) throw new NotFoundException("The selected resume or job was not found.");
 
   const { profile, schemaVersion, revision } = effectiveProfile(resume.analysis);
-  const { updatedAt, ...requirements } = job;
+  const { updatedAt, title, requiredSkills, preferredSkills, minimumExperienceYears, experienceNote } = job;
+  const requirements = { title, requiredSkills, preferredSkills, minimumExperienceYears, experienceNote };
+  const practice = input.jobSource === "sample" || ("practice" in job && job.practice === true);
   const result = evaluateComparison({ id: resumeId, fileName: resume.fileName }, input, requirements, profile);
 
   // Excerpts belong in the scored evidence only. Preserve the profile values the
@@ -95,5 +97,5 @@ export async function buildComparison(db: Prisma.TransactionClient, userId: stri
     result,
   };
   const comparisonToken = createHash("sha256").update(JSON.stringify([userId, updatedAt, snapshot])).digest("hex");
-  return { snapshot, comparison: { ...result, comparisonToken } };
+  return { snapshot, practice, comparison: { ...result, comparisonToken } };
 }

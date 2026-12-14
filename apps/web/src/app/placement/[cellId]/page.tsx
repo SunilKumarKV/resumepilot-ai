@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccountLayout } from "../../../components/account-layout";
@@ -6,6 +7,8 @@ import { placementRequest } from "../placement-api";
 import type { Membership } from "../placement-api";
 import type { SharedListing } from "../shared-summary";
 import { CoordinatorWorkspace } from "./coordinator";
+
+export const metadata: Metadata = { title: "Coordinator workspace" };
 
 export default async function CoordinatorPage({ params }: { params: Promise<{ cellId: string }> }) {
   const { cellId } = await params;

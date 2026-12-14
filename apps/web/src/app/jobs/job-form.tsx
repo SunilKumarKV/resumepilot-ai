@@ -15,8 +15,8 @@ export type JobFields = {
   minimumExperienceYears: number | null;
   experienceNote: string | null;
 };
-export type Job = JobFields & { id: string; updatedAt: string };
-export type JobListing = Pick<Job, "id" | "title" | "company" | "location" | "minimumExperienceYears">;
+export type Job = JobFields & { id: string; updatedAt: string; practice?: boolean };
+export type JobListing = Pick<Job, "id" | "title" | "company" | "location" | "minimumExperienceYears" | "practice">;
 
 export function experienceLabel(years: number | null) {
   if (years === null) return "Experience minimum unspecified";

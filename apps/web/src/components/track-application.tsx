@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { buttonClass, linkClass, readError } from "./form-feedback";
 
-export function TrackApplication({ jobId, jobSource }: { jobId: string; jobSource: "private" | "sample" }) {
+export function TrackApplication({ jobId, jobSource }: { jobId: string; jobSource: "private" | "sample" | "campus" }) {
   const router = useRouter();
   const requestId = useRef<string | null>(null);
   const inFlight = useRef(false);

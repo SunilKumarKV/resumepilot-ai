@@ -3,3 +3,19 @@
 @theme {
   --font-sans: "Avenir Next", Avenir, system-ui, sans-serif;
 }
+
+@layer base {
+  :where(a, button, input, select, textarea, summary):focus-visible {
+    outline: 3px solid #127052;
+    outline-offset: 3px;
+  }
+
+  :where([aria-current="page"]) {
+    text-decoration-line: underline;
+    text-underline-offset: 3px;
+  }
+
+  html {
+    scroll-padding-top: 1rem;
+  }
+}

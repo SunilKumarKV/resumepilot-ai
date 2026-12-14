@@ -8,7 +8,7 @@ services:
     dockerContext: .
     autoDeployTrigger: 'off'
     healthCheckPath: /ready
-    preDeployCommand: pnpm --filter @resumepilot/api db:deploy && pnpm --filter @resumepilot/api db:seed
+    preDeployCommand: pnpm --filter @resumepilot/api db:deploy
     envVars:
       - key: AI_PROVIDER
         value: fake

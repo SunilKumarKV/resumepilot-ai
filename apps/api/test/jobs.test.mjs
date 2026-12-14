@@ -158,6 +158,7 @@ test("catalog seed is idempotent and edits to a private copy leave the sample in
   const copy = await copied.json();
   assert.notEqual(copy.id, original.id);
   assert.equal(copy.description, original.description);
+  assert.equal(copy.practice, true);
   assert.deepEqual(copy.requiredSkills, original.requiredSkills);
   assert.equal(copy.minimumExperienceYears, 0);
   assert.equal((await request(`/jobs/${copy.id}`, { cookie: other })).status, 404);

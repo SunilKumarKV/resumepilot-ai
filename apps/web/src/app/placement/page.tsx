@@ -1,15 +1,19 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { RetryPanel } from "../../components/retry-panel";
 import { AccountLayout } from "../../components/account-layout";
 import { linkClass } from "../../components/form-feedback";
 import { placementRequest } from "./placement-api";
 import type { CampusJob, Membership } from "./placement-api";
+
+export const metadata: Metadata = { title: "Placement Cell" };
 
 export default async function PlacementPage() {
   const [memberships, listings] = await Promise.all([
     placementRequest("/placement/memberships"), placementRequest("/campus-jobs"),
   ]);
   if (!memberships?.ok || !listings?.ok) return (
-    <AccountLayout title="Placement Cell"><p role="alert">Placement information could not be loaded. Refresh to retry.</p></AccountLayout>
+    <AccountLayout title="Placement Cell"><RetryPanel message="Placement information could not be loaded." /></AccountLayout>
   );
   const cells: Membership[] = await memberships.json();
   const jobs: CampusJob[] = await listings.json();
@@ -26,7 +30,7 @@ export default async function PlacementPage() {
         </ul>
       ) : <p>Ask your placement coordinator for an invitation to join your campus.</p>}
       <h2 className="mt-6 text-xl font-semibold">Published campus jobs</h2>
-      {!jobs.length && <p className="mt-2">No campus jobs are available to you.</p>}
+      {!jobs.length && <p className="mt-2">No published campus jobs are available to you. <Link href="/jobs" className={linkClass}>Paste a job description</Link> to compare.</p>}
       <ul className="mt-3 space-y-3">
         {jobs.map(({ id, title, cell, description, company, requiredSkills, preferredSkills, minimumExperienceYears }) => (
           <li key={id} className="rounded-lg border border-stone-300 p-4">

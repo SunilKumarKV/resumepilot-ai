@@ -22,7 +22,7 @@ const pageInput = z.strictObject({
   cursor: z.string().max(160).regex(/^[A-Za-z0-9_-]+$/).optional(),
 });
 const cursorInput = z.tuple([z.iso.datetime(), z.uuid()]);
-const summary = { id: true, jobTitle: true, resumeName: true, score: true, createdAt: true } as const;
+const summary = { id: true, jobTitle: true, resumeName: true, score: true, createdAt: true, practice: true, jobSource: true } as const;
 const savedIdentity = { id: true, resumeId: true, jobId: true, jobSource: true, comparisonToken: true } as const;
 
 function cursor(value?: string) {
@@ -69,7 +69,7 @@ class HistoryController {
             return { id: previous.id };
           }
 
-          const { snapshot, comparison } = await buildComparison(transaction, userId, selection);
+          const { snapshot, comparison, practice } = await buildComparison(transaction, userId, selection);
           if (comparison.comparisonToken !== comparisonToken) {
             throw new ConflictException({
               code: "comparison_changed",
@@ -80,7 +80,7 @@ class HistoryController {
 
           return transaction.savedAnalysis.create({
             data: {
-              ...selection, userId, requestId, comparisonToken, snapshot,
+              ...selection, userId, requestId, comparisonToken, snapshot, practice,
               resumeName: comparison.resume.fileName, jobTitle: comparison.job.title, score: comparison.score,
             },
             select: { id: true },
@@ -127,7 +127,7 @@ class HistoryController {
   private async ownedReport(id: string, userId: string) {
     const report = await this.db.savedAnalysis.findUnique({
       where: { id: reportId(id), userId },
-      select: { ...summary, resumeId: true, jobId: true, jobSource: true, snapshot: true },
+      select: { ...summary, resumeId: true, jobId: true, snapshot: true },
     });
     if (!report) throw new NotFoundException("Saved report not found.");
     return report;

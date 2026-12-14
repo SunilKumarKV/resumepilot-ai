@@ -1,8 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { RetryPanel } from "../../components/retry-panel";
 import { AccountLayout } from "../../components/account-layout";
 import { ComparisonForm } from "./comparison-form";
 import { comparisonOptions } from "./comparison-options";
 import { linkClass } from "../../components/form-feedback";
+
+export const metadata: Metadata = { title: "Compare" };
 
 export default async function ComparePage({ searchParams }: {
   searchParams: Promise<{ resumeId?: string; jobId?: string; jobSource?: string }>;
@@ -12,7 +16,7 @@ export default async function ComparePage({ searchParams }: {
   if (!options) {
     return (
       <AccountLayout title="Compare" wide>
-        <p role="alert">The comparisons workspace could not be loaded. Refresh the page to try again.</p>
+        <RetryPanel message="The comparisons workspace could not be loaded." />
       </AccountLayout>
     );
   }

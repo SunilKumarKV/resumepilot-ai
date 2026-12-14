@@ -104,6 +104,7 @@ model JobDescription {
   preferredSkills        String[] @default([]) @map("preferred_skills")
   minimumExperienceYears Float?   @map("minimum_experience_years")
   experienceNote         String?  @map("experience_note") @db.VarChar(240)
+  practice               Boolean  @default(false)
   createdAt              DateTime @default(now()) @map("created_at")
   updatedAt              DateTime @updatedAt @map("updated_at")
   user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -146,6 +147,7 @@ model SavedAnalysis {
   jobSource       SavedJobSource @map("job_source")
   jobTitle        String         @map("job_title") @db.VarChar(120)
   resumeName      String         @map("resume_name") @db.VarChar(255)
+  practice        Boolean        @default(false)
   score           Int?
   snapshot        Json
   createdAt       DateTime       @default(now()) @map("created_at")
@@ -177,6 +179,7 @@ model Application {
   jobTitle           String           @map("job_title") @db.VarChar(120)
   company            String?          @db.VarChar(120)
   sample             Boolean
+  campusName         String?          @map("campus_name") @db.VarChar(120)
   stage              ApplicationStage @default(to_apply)
   resumeId           String?          @map("resume_id") @db.Uuid
   resumeSelected     Boolean          @default(false) @map("resume_selected")

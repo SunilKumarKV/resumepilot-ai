@@ -1,9 +1,16 @@
 import type { NextConfig } from "next";
 import { apiOrigin } from "./api-origin";
+import { privateRoutes, publicSite } from "./site-config";
 
 const nextConfig: NextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false, proxyTimeout: 120_000 },
+  async headers() {
+    const noIndex = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
+    return publicSite().indexable
+      ? privateRoutes.map((path) => ({ source: `${path}/:path*`, headers: noIndex }))
+      : [{ source: "/:path*", headers: noIndex }];
+  },
   async rewrites() {
     const origin = apiOrigin();
     return [
@@ -31,6 +38,7 @@ const nextConfig: NextConfig = {
       "/saved-analyses/:id",
       "/saved-analyses/:id/pdf",
       "/applications",
+      "/dashboard/summary",
       "/applications/:id",
       "/campus-jobs",
       "/placement/memberships",

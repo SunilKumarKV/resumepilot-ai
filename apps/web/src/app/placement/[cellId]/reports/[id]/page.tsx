@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccountLayout } from "../../../../../components/account-layout";
 import { linkClass } from "../../../../../components/form-feedback";
 import { placementRequest } from "../../../placement-api";
 import { SharedReportSummary } from "../../../shared-summary";
+
+export const metadata: Metadata = { title: "Shared report" };
 
 export default async function CoordinatorReportPage({ params }: { params: Promise<{ cellId: string; id: string }> }) {
   const { cellId, id } = await params;
