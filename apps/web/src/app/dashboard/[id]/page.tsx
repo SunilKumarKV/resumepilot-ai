@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccountLayout } from "../../../components/account-layout";
@@ -13,7 +14,6 @@ import { DeleteReport } from "./delete-report";
 type SavedReport = ReportSummary & {
   resumeId: string;
   jobId: string;
-  jobSource: "sample" | "private" | "campus";
   canRunAgain: boolean;
   snapshot: {
     result: MatchResult;
@@ -25,6 +25,8 @@ type SavedReport = ReportSummary & {
     };
   };
 };
+
+export const metadata: Metadata = { title: "Saved analysis" };
 
 export default async function ReportPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -45,6 +47,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   return (
     <AccountLayout title="Saved analysis" wide>
       <p className="text-sm text-slate-700">
+        {report.practice ? "Practice comparison · " : report.jobSource === "campus" ? "Campus listing · " : "Private job description · "}
         Saved <time dateTime={report.createdAt}>{reportDate.format(new Date(report.createdAt))} UTC</time>
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-4">

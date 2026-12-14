@@ -10,15 +10,16 @@ import { SessionGuard } from "../accounts/session.service.js";
 import type { SessionRequest } from "../accounts/session.service.js";
 import { DatabaseModule, DatabaseService } from "../database/database.module.js";
 import { Prisma } from "../generated/prisma/client.js";
+import { campusJobWhere } from "../placement/access.js";
 import { ApplicationStage } from "../generated/prisma/enums.js";
 
 const select = {
-  id: true, jobTitle: true, company: true, sample: true, stage: true,
+  id: true, jobTitle: true, company: true, sample: true, campusName: true, stage: true,
   resumeSelected: true, resume: { select: { id: true, fileName: true, createdAt: true } },
   createdAt: true, updatedAt: true,
 } as const;
 const createInput = z.strictObject({
-  jobId: z.uuid(), jobSource: z.enum(["private", "sample"]), requestId: z.uuid(),
+  jobId: z.uuid(), jobSource: z.enum(["private", "sample", "campus"]), requestId: z.uuid(),
   resumeId: z.uuid().optional(),
 });
 const updateInput = z.strictObject({
@@ -56,10 +57,9 @@ class ApplicationsController {
   @Header("Cache-Control", "private, no-store")
   async create(@Req() request: SessionRequest, @Body() body: unknown) {
     const input = createInput.safeParse(body);
-    if (!input.success) throw new BadRequestException("Select a saved or sample job to track.");
+    if (!input.success) throw new BadRequestException("Select a saved, campus, or practice job to track.");
     const { jobId, jobSource, requestId, resumeId } = input.data;
     const userId = request.candidate.id;
-    const sample = jobSource === "sample";
     const requestFingerprint = createHash("sha256").update(JSON.stringify([jobId, jobSource, resumeId])).digest("hex");
 
     for (let attempt = 0; ; attempt++) {
@@ -76,13 +76,18 @@ class ApplicationsController {
           }
 
           const jobFields = { title: true, company: true } as const;
-          const job = sample
-            ? await transaction.catalogJob.findUnique({ where: { id: jobId }, select: jobFields })
-            : await transaction.jobDescription.findUnique({ where: { id: jobId, userId }, select: jobFields });
+          const campus = jobSource === "campus" ? await transaction.campusJob.findUnique({
+            where: { id: jobId, ...campusJobWhere(userId) }, select: { ...jobFields, cell: { select: { name: true } } },
+          }) : null;
+          const job = jobSource === "campus" ? campus
+            : jobSource === "sample" ? await transaction.catalogJob.findUnique({ where: { id: jobId }, select: jobFields })
+              : await transaction.jobDescription.findUnique({ where: { id: jobId, userId }, select: { ...jobFields, practice: true } });
           if (!job) throw new NotFoundException("Job not found.");
+          const sample = jobSource === "sample" || ("practice" in job && job.practice === true);
+          const campusName = campus?.cell.name ?? null;
           await requireResume(transaction, resumeId, userId);
           return transaction.application.create({
-            data: { userId, jobTitle: job.title, company: job.company, sample, requestId, requestFingerprint,
+            data: { userId, jobTitle: job.title, company: job.company, sample, campusName, requestId, requestFingerprint,
               resumeId, resumeSelected: Boolean(resumeId) },
             select: { id: true },
           });

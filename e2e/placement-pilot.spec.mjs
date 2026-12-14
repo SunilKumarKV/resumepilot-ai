@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 test.skip(Boolean(process.env.E2E_BASE_URL), "Provisions a synthetic placement coordinator in the local test database.");
@@ -82,6 +83,15 @@ test("publishes, invites, compares, shares a scoped summary, then revokes coordi
     await expect(coordinator.getByText("Resume-to-job match · 50%", { exact: true })).toBeVisible();
     await expect(coordinator.getByText("Private supporting detail")).toHaveCount(0);
     await expect(coordinator.getByText("Private Pilot Resume.pdf")).toHaveCount(0);
+    await expect(coordinator).toHaveTitle("Shared report | ResumePilot AI");
+    await coordinator.setViewportSize({ width: 390, height: 844 });
+    expect(await coordinator.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await coordinator.getByRole("link", { name: "Back to placement cell" }).focus();
+    await expect(coordinator.getByRole("link", { name: "Back to placement cell" })).toBeFocused();
+    if (process.env.E2E_SCREENSHOTS_DIR) {
+      await coordinator.screenshot({ path: join(process.env.E2E_SCREENSHOTS_DIR, "coordinator-mobile.png"), fullPage: true, animations: "disabled" });
+    }
+
     await student.getByRole("button", { name: `Revoke access for ${cell}` }).click();
     await expect(student.getByText(`Access revoked for ${cell}.`)).toBeVisible();
     const denied = await coordinator.reload();

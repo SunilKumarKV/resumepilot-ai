@@ -3,6 +3,7 @@ import { AnalysisModule } from "./analysis/analysis.module.js";
 import { ApplicationsModule } from "./applications/applications.module.js";
 import { AccountsModule } from "./accounts/accounts.module.js";
 import { ProfilesModule } from "./profiles/profiles.module.js";
+import { DashboardModule } from "./dashboard/dashboard.module.js";
 import { EnvironmentModule } from "./config/environment.js";
 import { HistoryModule } from "./history/history.module.js";
 import { HealthModule } from "./health/health.module.js";
@@ -13,6 +14,6 @@ import { MatchingModule } from "./matching/matching.module.js";
 import { ResumesModule } from "./resumes/resumes.module.js";
 
 @Module({
-  imports: [EnvironmentModule, HealthModule, AccountsModule, ProfilesModule, ResumesModule, AnalysisModule, JobsModule, MatchingModule, HistoryModule, ApplicationsModule, PlacementModule],
+  imports: [EnvironmentModule, HealthModule, AccountsModule, ProfilesModule, ResumesModule, AnalysisModule, JobsModule, MatchingModule, HistoryModule, ApplicationsModule, PlacementModule, DashboardModule],
 })
 export class AppModule {}

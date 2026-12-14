@@ -13,6 +13,7 @@ import { jobInput } from "./job-input.js";
 
 const uuid = z.uuid();
 const listingFields = { id: true, title: true, company: true, location: true, minimumExperienceYears: true } as const;
+const privateListing = { ...listingFields, practice: true } as const;
 const contentFields = {
   title: true,
   description: true,
@@ -24,6 +25,7 @@ const contentFields = {
   experienceNote: true,
 } as const;
 export const detailFields = { id: true, ...contentFields, createdAt: true, updatedAt: true } as const;
+const privateDetail = { ...detailFields, practice: true } as const;
 
 function parseId(value: string): string {
   if (!uuid.safeParse(value).success) throw new NotFoundException("Job description not found.");
@@ -41,7 +43,7 @@ class JobsController {
     return this.db.jobDescription.findMany({
       where: { userId: request.candidate.id },
       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-      select: listingFields,
+      select: privateListing,
     });
   }
 
@@ -50,7 +52,7 @@ class JobsController {
   async detail(@Req() request: SessionRequest, @Param("id") id: string) {
     const job = await this.db.jobDescription.findUnique({
       where: { id: parseId(id), userId: request.candidate.id },
-      select: detailFields,
+      select: privateDetail,
     });
     if (!job) throw new NotFoundException("Job description not found.");
     return job;
@@ -62,7 +64,7 @@ class JobsController {
   create(@Req() request: SessionRequest, @Body() body: unknown) {
     return this.db.jobDescription.create({
       data: { ...validate(jobInput, body), userId: request.candidate.id },
-      select: detailFields,
+      select: privateDetail,
     });
   }
 
@@ -77,7 +79,7 @@ class JobsController {
     const [job] = await this.db.jobDescription.updateManyAndReturn({
       where,
       data: validate(jobInput, body),
-      select: detailFields,
+      select: privateDetail,
     });
     if (!job) throw new NotFoundException("Job description not found.");
     return job;
@@ -122,8 +124,8 @@ class JobCatalogController {
     const source = await this.db.catalogJob.findUnique({ where: { id: parseId(id) }, select: contentFields });
     if (!source) throw new NotFoundException("Sample job not found.");
     return this.db.jobDescription.create({
-      data: { ...source, userId: request.candidate.id },
-      select: detailFields,
+      data: { ...source, userId: request.candidate.id, practice: true },
+      select: privateDetail,
     });
   }
 }

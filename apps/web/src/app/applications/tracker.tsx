@@ -9,14 +9,15 @@ import type { ResumeOption } from "../compare/comparison-form";
 const stages = { to_apply: "To Apply", applied: "Applied", interview: "Interview", closed: "Closed" } as const;
 type Stage = keyof typeof stages;
 type Application = {
-  id: string; jobTitle: string; company: string | null; sample: boolean; stage: Stage;
+  id: string; jobTitle: string; company: string | null; sample: boolean; stage: Stage; campusName: string | null;
   resumeSelected: boolean; resume: ResumeOption | null;
 };
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 
-export function ApplicationTracker({ initial, resumes }: { initial: Application[]; resumes: ResumeOption[] }) {
+export function ApplicationTracker({ initial, resumes, initialSource }: { initial: Application[]; resumes: ResumeOption[]; initialSource: "all" | "practice" }) {
   const router = useRouter();
   const [applications, setApplications] = useState(initial);
+  const [source, setSource] = useState<"all" | "live" | "practice">(initialSource);
   const [filter, setFilter] = useState<Stage | "all">("all");
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
@@ -49,7 +50,8 @@ export function ApplicationTracker({ initial, resumes }: { initial: Application[
     }
   }
 
-  const shown = applications.filter(({ stage }) => filter === "all" || stage === filter);
+  const shown = applications.filter(({ stage, sample }) => (filter === "all" || stage === filter) &&
+    (source === "all" || (source === "practice" ? sample : !sample)));
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -60,20 +62,29 @@ export function ApplicationTracker({ initial, resumes }: { initial: Application[
             {Object.entries(stages).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </div>
+        <div>
+          <label className="block font-medium" htmlFor="application-source">Filter by source</label>
+          <select id="application-source" className={inputClass} value={source}
+            onChange={(event) => setSource(event.target.value as typeof source)}>
+            <option value="all">All sources</option>
+            <option value="live">Live applications</option>
+            <option value="practice">Practice applications</option>
+          </select>
+        </div>
         <Link className={linkClass} href="/jobs">Browse Jobs</Link>
       </div>
       {notice && <p role="status" className="mt-3 text-teal-800">{notice}</p>}
       {error && <p role="alert" className="mt-3 text-red-800">{error}</p>}
       {shown.length === 0 && <p className="mt-5">
-        {applications.length === 0 ? "Track a saved or sample job from Jobs or Compare." : "No applications at this stage."}
+        {applications.length === 0 ? "Track a saved or sample job from Jobs or Compare." : source === "all" ? "No applications at this stage." : "No applications match these filters."}
       </p>}
       <ul className="mt-5 space-y-4">
         {shown.map((item) => (
           <li key={item.id} id={`application-${item.id}`} className="rounded-lg border border-stone-300 p-4 target:border-teal-700">
             <h2 className="text-lg font-semibold">{item.jobTitle}</h2>
-            {(item.company || item.sample) && <p className="text-sm text-slate-700">
-              {[item.company, item.sample && "Sample job · demo entry"].filter(Boolean).join(" · ")}
-            </p>}
+            <p className="text-sm text-slate-700">
+              {[item.company, item.sample ? "Sample job · demo entry" : item.campusName ? `Campus · ${item.campusName}` : "Private job description"].filter(Boolean).join(" · ")}
+            </p>
             <fieldset disabled={Boolean(pending)} aria-busy={pending === item.id} className="mt-3 grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="block font-medium" htmlFor={`stage-${item.id}`}>Stage</label>

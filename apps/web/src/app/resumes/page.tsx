@@ -1,10 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { apiOrigin } from "../../../api-origin";
+import { RetryPanel } from "../../components/retry-panel";
 import { AccountLayout } from "../../components/account-layout";
 import { ResumeLibrary } from "./resume-library";
 import type { ResumeDetail, ResumeMetadata } from "./resume-library";
+
+export const metadata: Metadata = { title: "Resumes" };
 
 export default async function ResumesPage({ searchParams }: { searchParams: Promise<{ resumeId?: string }> }) {
   const { resumeId } = await searchParams;
@@ -22,7 +26,7 @@ export default async function ResumesPage({ searchParams }: { searchParams: Prom
   if (!response?.ok) {
     return (
       <AccountLayout title="Resumes">
-        <p role="alert">Your resumes could not be loaded. Refresh this page to try again.</p>
+        <RetryPanel message="Your resumes could not be loaded." />
       </AccountLayout>
     );
   }

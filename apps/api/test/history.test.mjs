@@ -183,7 +183,7 @@ test("history pages are private, order tied dates by ID, and support deletion", 
   assert.equal(firstResponse.headers.get("cache-control"), "private, no-store");
   const first = await firstResponse.json();
   assert.deepEqual(first.reports.map(({ id }) => id), ids.slice(0, 2));
-  assert.deepEqual(Object.keys(first.reports[0]).sort(), ["createdAt", "id", "jobTitle", "resumeName", "score"]);
+  assert.deepEqual(Object.keys(first.reports[0]).sort(), ["createdAt", "id", "jobSource", "jobTitle", "practice", "resumeName", "score"]);
   assert.ok(first.nextCursor);
 
   const path = `/saved-analyses/${ids[0]}`;

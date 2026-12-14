@@ -1,57 +1,131 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { RetryPanel } from "../../components/retry-panel";
 import { AccountLayout } from "../../components/account-layout";
-import { buttonClass, linkClass } from "../../components/form-feedback";
-import { historyRequest, reportDate } from "./history-api";
+import { linkClass } from "../../components/form-feedback";
+import { dashboardRequest, historyRequest, reportDate } from "./history-api";
 import type { ReportSummary } from "./history-api";
+
+export const metadata: Metadata = { title: "Dashboard" };
+
+type NextAction = { kind: "upload" } | { kind: "review" | "compare" | "report"; id: string };
+type Activity =
+  | { kind: "resume"; id: string; title: string; date: string }
+  | { kind: "application"; id: string; title: string; date: string; stage: keyof typeof stages; campusName: string | null };
+type Summary = {
+  counts: { resumes: number; savedAnalyses: number; liveApplications: number; practiceApplications: number };
+  next: NextAction;
+  activity: Activity[];
+};
+
+const stages = { to_apply: "To Apply", applied: "Applied", interview: "Interview", closed: "Closed" };
+const sources = { private: "Private job description", campus: "Campus listing", sample: "Practice example" };
+
+function nextStep(next: NextAction) {
+  switch (next.kind) {
+    case "report": return { heading: "Review your latest comparison", detail: "Revisit the saved score breakdown and prioritized gaps.", label: "Open latest report", href: `/dashboard/${next.id}` };
+    case "compare": return { heading: "Compare your resume with a job", detail: "Choose a saved job or paste a description to see which requirements your resume supports.", label: "Start a comparison", href: `/compare?resumeId=${next.id}` };
+    case "review": return { heading: "Review your resume analysis", detail: "Check the skills, projects, and experience extracted from your PDF.", label: "Review resume", href: `/resumes?resumeId=${next.id}#resume-analysis` };
+    case "upload": return { heading: "Start with your resume", detail: "Upload a text-based PDF to review your skills and experience before comparing with a job.", label: "Upload a resume", href: "/resumes" };
+  }
+}
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ cursor?: string }> }) {
   const { cursor } = await searchParams;
   const pageCursor = typeof cursor === "string" ? cursor : undefined;
-  const response = await historyRequest(pageCursor ? `?cursor=${encodeURIComponent(pageCursor)}` : "");
+  const [summary, history] = await Promise.all([
+    dashboardRequest("/dashboard/summary"),
+    historyRequest(pageCursor ? `?cursor=${encodeURIComponent(pageCursor)}` : ""),
+  ]);
   return (
     <AccountLayout title="Dashboard" wide>
-      <section aria-labelledby="saved-analyses-title">
-        <h2 id="saved-analyses-title" className="text-xl font-semibold">Saved analyses</h2>
-        {response?.ok
-          ? <SavedReports page={await response.json()} hasCursor={Boolean(pageCursor)} />
-          : (
-            <p role="alert" className="mt-3">
-              Saved analyses could not be loaded. <Link className={linkClass} href="/dashboard">Open newest reports</Link>
-            </p>
-          )}
+      {summary?.ok ? <Overview summary={await summary.json()} /> :
+        <RetryPanel message="Your dashboard summary could not be loaded." />}
+      <section aria-labelledby="saved-analyses-title" className="mt-7 border-t border-[#dbe4d8] pt-5">
+        <h2 id="saved-analyses-title" className="text-xl font-semibold tracking-tight">Saved analyses</h2>
+        {history?.ok
+          ? <SavedReports page={await history.json()} hasCursor={Boolean(pageCursor)} />
+          : <p role="alert" className="mt-3">
+              Saved analyses could not be loaded. <Link className={linkClass} href="/dashboard">Retry newest reports</Link>
+            </p>}
       </section>
     </AccountLayout>
+  );
+}
+
+function Overview({ summary }: { summary: Summary }) {
+  const step = nextStep(summary.next);
+  const metrics = [
+    { title: "Uploaded resumes", count: summary.counts.resumes, href: "/resumes" },
+    { title: "Saved comparisons", count: summary.counts.savedAnalyses, href: "#saved-analyses-title" },
+    { title: "Live applications", count: summary.counts.liveApplications, href: "/applications" },
+    { title: "Practice applications", count: summary.counts.practiceApplications, href: "/applications?source=practice" },
+  ];
+
+  return (
+    <>
+      <section aria-labelledby="next-step" className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-[#173b2e] p-5 text-white sm:p-6">
+        <div className="max-w-lg">
+          <p className="mb-1 text-sm font-semibold text-[#ddefa1]">Your next step</p>
+          <h2 id="next-step" className="text-2xl font-semibold tracking-tight">{step.heading}</h2>
+          <p className="mt-2 text-sm leading-relaxed text-[#e1ecdf]">{step.detail}</p>
+        </div>
+        <Link href={step.href} className="inline-flex min-h-10 items-center rounded-full bg-[#ddefa1] px-4 py-2 text-sm font-bold text-[#173b2e] hover:bg-[#e9f7ba]">
+          {step.label} <span className="ml-2" aria-hidden="true">↗</span>
+        </Link>
+      </section>
+      <dl aria-label="Account totals" className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {metrics.map(({ title, count, href }) => (
+          <div key={title} className="rounded-xl border border-[#dbe4d8] bg-[#f7f9f4] p-4">
+            <dt className="text-sm font-semibold text-[#40594b]"><Link className="hover:underline" href={href}>{title}</Link></dt>
+            <dd className="mt-1 text-3xl font-semibold tabular-nums">{count}</dd>
+          </div>
+        ))}
+      </dl>
+      <section aria-labelledby="recent-activity" className="mt-7">
+        <h2 id="recent-activity" className="text-xl font-semibold tracking-tight">Recent activity</h2>
+        {summary.activity.length === 0 ? <p className="mt-2 text-sm text-[#40594b]">Uploads and live application updates will appear here.</p> :
+          <ul className="mt-2 divide-y divide-[#e5eae2]">
+            {summary.activity.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+                <div className="min-w-0">
+                  <Link className={`${linkClass} wrap-anywhere`}
+                    href={item.kind === "resume" ? `/resumes?resumeId=${item.id}` : `/applications#application-${item.id}`}>{item.title}</Link>
+                  <p className="text-sm text-[#40594b]">{item.kind === "resume" ? "Resume uploaded" :
+                    `${item.campusName ? `${item.campusName} · ` : ""}${stages[item.stage]}`}</p>
+                </div>
+                <time className="text-sm text-[#40594b]" dateTime={item.date}>{reportDate.format(new Date(item.date))} UTC</time>
+              </li>
+            ))}
+          </ul>}
+      </section>
+    </>
   );
 }
 
 function SavedReports({ page, hasCursor }: {
   page: { reports: ReportSummary[]; nextCursor: string | null }; hasCursor: boolean;
 }) {
-  if (!page.reports.length && !hasCursor) {
-    return (
-      <>
-        <p className="my-4 text-slate-700">Save a comparison to see it here.</p>
-        <Link href="/compare" className={buttonClass}>Open Compare</Link>
-      </>
-    );
-  }
+  if (!page.reports.length && !hasCursor) return <p className="mt-2 text-sm text-[#40594b]">Save a comparison to see it here.</p>;
 
   return (
     <>
       {page.reports.length ? (
-        <ul className="mt-3 divide-y divide-stone-200">
+        <ul className="mt-2 divide-y divide-[#e5eae2]">
           {page.reports.map((report) => (
-            <li key={report.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+            <li key={report.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0">
-                <Link href={`/dashboard/${report.id}`} className={`${linkClass} wrap-anywhere`}>
-                  {report.jobTitle}
-                </Link>
-                <p className="mt-1 wrap-anywhere text-sm text-slate-700">{report.resumeName}</p>
-                <time className="text-sm text-slate-600" dateTime={report.createdAt}>
+                <Link href={`/dashboard/${report.id}`} className={`${linkClass} wrap-anywhere`}>{report.jobTitle}</Link>
+                <p className="mt-1 wrap-anywhere text-sm text-[#40594b]">
+                  {report.practice ? sources.sample : sources[report.jobSource]} · {report.resumeName}
+                </p>
+                <time className="text-sm text-[#40594b]" dateTime={report.createdAt}>
                   {reportDate.format(new Date(report.createdAt))} UTC
                 </time>
               </div>
-              <p className="font-semibold text-teal-800">{report.score === null ? "Insufficient job requirements" : `${report.score}%`}</p>
+              <p className="rounded-full bg-[#e6efdf] px-3 py-1 text-sm font-bold text-[#173b2e]">
+                {report.score === null ? "Insufficient job requirements" : `${report.score}% match`}
+              </p>
             </li>
           ))}
         </ul>
@@ -59,9 +133,7 @@ function SavedReports({ page, hasCursor }: {
       {(hasCursor || page.nextCursor) && (
         <nav aria-label="Saved analysis pages" className="mt-5 flex gap-4">
           {hasCursor && <Link className={linkClass} href="/dashboard">Newest reports</Link>}
-          {page.nextCursor && (
-            <Link className={linkClass} href={`/dashboard?cursor=${encodeURIComponent(page.nextCursor)}`}>Older reports</Link>
-          )}
+          {page.nextCursor && <Link className={linkClass} href={`/dashboard?cursor=${encodeURIComponent(page.nextCursor)}`}>Older reports</Link>}
         </nav>
       )}
     </>

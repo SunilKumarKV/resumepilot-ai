@@ -97,7 +97,7 @@ Generation allows up to three attempts per candidate and 30 total attempts per m
 
 ### Jobs workspace and sample catalog
 
-From the repository root, run `pnpm --filter @resumepilot/api db:deploy` and then `pnpm --filter @resumepilot/api db:seed`. The seed creates four synthetic fresher roles and refreshes changed seed data by stable ID. Rerunning an unchanged seed leaves the catalog and private jobs intact.
+For local or staging practice examples, run `pnpm --filter @resumepilot/api db:deploy` and then `pnpm --filter @resumepilot/api db:seed`. The seed creates four synthetic fresher roles and refreshes changed seed data by stable ID. Rerunning an unchanged seed leaves the catalog and private jobs intact.
 
 Sign in and open [Jobs](http://localhost:3000/jobs).
 
@@ -190,6 +190,14 @@ The command is safe to rerun for the same cell and coordinator. Memberships are 
 
 Coordinators see the job title, report date, saved score and scoring version, numeric component breakdown, and prioritized gaps. The preview shows the same fields. The coordinator view omits the student's identity, resume name and contents, supporting excerpts, and PDF. Candidate-controlled revocation, report deletion, and membership removal end server access. Coordinators can remove student memberships from their own cell. Run the local browser smoke with `pnpm test:e2e e2e/placement-pilot.spec.mjs` after building with the local test database available.
 
+### Production website and dashboard
+
+Set `PUBLIC_SITE_URL` to the production HTTPS origin and `WEB_INDEXABLE=true` in the **web build** environment when the public site is ready to index. Leave `WEB_INDEXABLE` unset on staging. Vercel preview deployments stay non-indexable even if the flag is set. The production sitemap contains only the public homepage. The social preview uses product branding, and the homepage screenshot was captured with synthetic content. The web app also needs `API_INTERNAL_ORIGIN` and the API needs the matching `WEB_ORIGIN`.
+
+Run `pnpm --filter @resumepilot/api db:deploy` for every deployment. Local and staging operators can explicitly run `pnpm --filter @resumepilot/api db:seed` to enable practice examples. Release commands apply migrations only. Published campus jobs require an authorized coordinator and active student membership.
+
+The Dashboard counts the signed-in user's uploaded resumes, saved comparisons, live applications, and practice applications separately. Saved comparisons include both types and carry a source label. Direct catalog reports and applications use their existing source markers. New private copies inherit a practice marker, so comparisons and applications created from them remain practice records after edits. Older private copies were saved without provenance and retain their existing classification. The migration preserves report snapshots.
+
 ### Health checks
 
 | Local endpoint | Expected response |
@@ -210,10 +218,10 @@ The proposed stack uses a Vercel Next.js project, a Render Docker web service, a
 | Service | Variables |
 | --- | --- |
 | Render API | `DATABASE_URL` via the staging DB reference, `WEB_ORIGIN` set to the stable HTTPS web origin, `AI_PROVIDER=fake`, and the platform's `PORT`. The Docker image sets `NODE_ENV=production`. |
-| Vercel web | `API_INTERNAL_ORIGIN` set to the HTTPS API origin, and `ENABLE_EXPERIMENTAL_COREPACK=1` for the pinned package manager. |
+| Vercel web | `API_INTERNAL_ORIGIN` set to the HTTPS API origin, `ENABLE_EXPERIMENTAL_COREPACK=1` for the pinned package manager, and `WEB_INDEXABLE=false` for staging. |
 | Smoke runner | `E2E_BASE_URL` set to the staging web origin. Optional `E2E_API_BASE_URL` checks the API directly as well as through the web proxy. |
 
-Keep credentials in the hosting providers' secret settings. The staging web app needs no database credentials or Gemini key. The Render pre-deploy command runs from the image with the dedicated staging database configured.
+Keep credentials in the hosting providers' secret settings. The staging web app needs no database credentials or Gemini key. The Render pre-deploy command applies migrations from the image. Run the seed manually against the dedicated staging database when the practice catalog is needed.
 
 ```sh
 pnpm --filter @resumepilot/api db:deploy

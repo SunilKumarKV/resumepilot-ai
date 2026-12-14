@@ -37,7 +37,7 @@ export default function JoinPlacementPage() {
   }
 
   return (
-    <AccountLayout title="Join a placement cell">
+    <AccountLayout title="Join a placement cell" publicPage>
       <p className="mb-4">Use the account with the email your coordinator invited. Keep this tab open while you sign in.</p>
       <Link className={linkClass} href="/login" target="_blank" rel="noreferrer">Sign in in a new tab</Link>
       <div className="mt-4">

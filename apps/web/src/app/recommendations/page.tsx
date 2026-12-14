@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { apiOrigin } from "../../../api-origin";
 import { AccountLayout } from "../../components/account-layout";
 import type { ResumeOption } from "../compare/comparison-form";
 import { Recommendations } from "./recommendations";
+
+export const metadata: Metadata = { title: "Recommendations" };
 
 export default async function RecommendationsPage() {
   const cookieStore = await cookies();

@@ -126,8 +126,8 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
                 clearPractice();
               }}>
                 <option value="">Select a job</option>
-                <optgroup label="Saved jobs">{jobs.map(({ id, title }) => <option key={id} value={`private:${id}`}>{title}</option>)}</optgroup>
-                <optgroup label="Sample jobs">{samples.map(({ id, title }) => <option key={id} value={`sample:${id}`}>{title}</option>)}</optgroup>
+                <optgroup label="Saved jobs">{jobs.map(({ id, title, practice }) => <option key={id} value={`private:${id}`}>{title}{practice && " · Practice copy"}</option>)}</optgroup>
+                <optgroup label="Practice examples">{samples.map(({ id, title }) => <option key={id} value={`sample:${id}`}>{title}</option>)}</optgroup>
                 {campusJobs.length > 0 && <optgroup label="Campus jobs">
                   {campusJobs.map(({ id, title, cell }) => <option key={id} value={`campus:${id}`}>{title} · {cell.name}</option>)}
                 </optgroup>}

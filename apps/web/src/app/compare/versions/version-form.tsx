@@ -155,9 +155,9 @@ export function VersionForm({ resumes, jobs, samples, campusJobs }: {
             <select id="version-job" className={inputClass} value={job} onChange={(event) => changed(setJob, event.target.value)} required>
               <option value="">Select a job</option>
               {jobs.length > 0 && <optgroup label="Private jobs">
-                {jobs.map(({ id, title }) => <option key={id} value={`private:${id}`}>{title}</option>)}
+                {jobs.map(({ id, title, practice }) => <option key={id} value={`private:${id}`}>{title}{practice && " · Practice copy"}</option>)}
               </optgroup>}
-              {samples.length > 0 && <optgroup label="Sample jobs">
+              {samples.length > 0 && <optgroup label="Practice examples">
                 {samples.map(({ id, title }) => <option key={id} value={`sample:${id}`}>{title}</option>)}
               </optgroup>}
               {campusJobs.length > 0 && <optgroup label="Campus jobs">

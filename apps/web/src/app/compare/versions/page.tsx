@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountLayout } from "../../../components/account-layout";
 import { linkClass } from "../../../components/form-feedback";
 import { comparisonOptions } from "../comparison-options";
 import { VersionForm } from "./version-form";
+
+export const metadata: Metadata = { title: "Compare versions" };
 
 export default async function VersionsPage() {
   const options = await comparisonOptions();

@@ -11,7 +11,7 @@ import { TrackApplication } from "../../components/track-application";
 import { SaveAnalysis } from "./save-analysis";
 
 export type ResumeOption = { id: string; fileName: string; createdAt: string };
-export type JobOption = { id: string; title: string; company: string | null };
+export type JobOption = { id: string; title: string; company: string | null; practice?: boolean };
 
 export type CampusJobOption = JobOption & { cell: { id: string; name: string } };
 
@@ -105,9 +105,9 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
               onChange={(event) => changed(setJobChoice, event.target.value)}>
               <option value="">Select a job</option>
               {jobs.length > 0 && <optgroup label="Private jobs">
-                {jobs.map((job) => <option value={`private:${job.id}`} key={job.id}>{job.title}{job.company && ` · ${job.company}`}</option>)}
+                {jobs.map((job) => <option value={`private:${job.id}`} key={job.id}>{job.title}{job.company && ` · ${job.company}`}{job.practice && " · Practice copy"}</option>)}
               </optgroup>}
-              {samples.length > 0 && <optgroup label="Sample jobs">
+              {samples.length > 0 && <optgroup label="Practice examples">
                 {samples.map((job) => <option value={`sample:${job.id}`} key={job.id}>{job.title}</option>)}
               </optgroup>}
               {campusJobs.length > 0 && <optgroup label="Campus jobs">
@@ -127,7 +127,7 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
             })}`}>Start Interview Practice</Link>
         )}
       </form>
-      {jobId && (source === "sample" || source === "private") && (
+      {jobId && (source === "sample" || source === "private" || source === "campus") && (
         <TrackApplication key={jobChoice} jobId={jobId} jobSource={source} />
       )}
       {error && <p role="alert" className="mt-4 text-sm font-medium text-red-800">{error}</p>}
