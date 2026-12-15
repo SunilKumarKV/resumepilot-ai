@@ -9,9 +9,18 @@ import type { FormError } from "../../components/form-feedback";
 const experienceLabels = { student: "Student", fresher: "Fresher", early_career: "Early career" };
 type ExperienceLevel = keyof typeof experienceLabels;
 
+const preferenceFields = [
+  ["preferredLocations", "Preferred locations"],
+  ["preferredWorkModes", "Preferred work modes"],
+  ["preferredEmploymentTypes", "Preferred employment types"],
+] as const;
+
 export type CareerProfile = {
   displayName: string;
   targetRoles: string[];
+  preferredLocations: string[];
+  preferredWorkModes: string[];
+  preferredEmploymentTypes: string[];
   experience: ExperienceLevel | null;
 };
 
@@ -19,6 +28,9 @@ export function ProfileForm({ profile }: { profile: CareerProfile }) {
   const router = useRouter();
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [targetRoles, setTargetRoles] = useState(profile.targetRoles.join("\n"));
+  const [preferences, setPreferences] = useState(() => Object.fromEntries(
+    preferenceFields.map(([key]) => [key, profile[key].join("\n")]),
+  ));
   const [experience, setExperience] = useState(profile.experience ?? "");
   const [pending, setPending] = useState<"save" | "logout" | null>(null);
   const [error, setError] = useState<FormError | null>(null);
@@ -37,6 +49,7 @@ export function ProfileForm({ profile }: { profile: CareerProfile }) {
           displayName,
           targetRoles: targetRoles.split("\n").map((role) => role.trim()).filter(Boolean),
           experience: experience || null,
+          ...Object.fromEntries(preferenceFields.map(([key]) => [key, preferences[key].split("\n").map((value) => value.trim()).filter(Boolean)])),
         }),
       });
       if (response.status === 401) {
@@ -104,6 +117,16 @@ export function ProfileForm({ profile }: { profile: CareerProfile }) {
             </select>
             <FieldError name="experience" error={error?.fields?.experience} />
           </div>
+          {preferenceFields.map(([key, label]) => (
+            <div key={key}>
+              <label htmlFor={key} className="font-medium">{label}</label>
+              <textarea id={key} className={inputClass} rows={2} maxLength={648} value={preferences[key]}
+                onChange={(event) => { setSaved(false); setPreferences({ ...preferences, [key]: event.target.value }); }}
+                {...fieldFeedback(key, error)} />
+              <FieldError name={key} error={error?.fields?.[key]} />
+            </div>
+          ))}
+          <p className="text-sm text-slate-600">Enter up to eight preferences per field, one per line. These fill in your live recommendation filters.</p>
           <button className={buttonClass} type="submit">{pending === "save" ? "Saving…" : "Save profile"}</button>
         </fieldset>
       </form>

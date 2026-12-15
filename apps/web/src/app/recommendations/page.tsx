@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { linkClass } from "../../components/form-feedback";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -29,6 +31,7 @@ export default async function RecommendationsPage() {
   const resumes: ResumeOption[] = await response.json();
   return (
     <AccountLayout title="Recommendations" wide>
+      <Link className={`${linkClass} mb-4 inline-block`} href="/recommendations/live">Live recommendations</Link>
       <Recommendations resumes={resumes} />
     </AccountLayout>
   );

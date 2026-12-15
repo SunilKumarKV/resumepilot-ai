@@ -13,7 +13,7 @@ import { SaveAnalysis } from "./save-analysis";
 export type ResumeOption = { id: string; fileName: string; createdAt: string };
 export type JobOption = { id: string; title: string; company: string | null; practice?: boolean };
 
-export type CampusJobOption = JobOption & { cell: { id: string; name: string } };
+export type CampusJobOption = JobOption & { applicationUrl: string | null; cell: { id: string; name: string } };
 
 type Result = MatchResult & { comparisonToken: string };
 
@@ -83,6 +83,7 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
   }
 
   const [source, jobId] = jobChoice.split(":");
+  const applicationUrl = source === "campus" ? campusJobs.find(({ id }) => id === jobId)?.applicationUrl : null;
 
   return (
     <>
@@ -127,6 +128,9 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
             })}`}>Start Interview Practice</Link>
         )}
       </form>
+      {applicationUrl && <a href={applicationUrl} target="_blank" rel="noopener noreferrer" className={`${linkClass} mt-3 inline-block`}>
+        Apply on source
+      </a>}
       {jobId && (source === "sample" || source === "private" || source === "campus") && (
         <TrackApplication key={jobChoice} jobId={jobId} jobSource={source} />
       )}

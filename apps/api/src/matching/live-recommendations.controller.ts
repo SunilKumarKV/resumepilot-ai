@@ -1,0 +1,87 @@
+import { Controller, Get, Header, Inject, NotFoundException, Query, Req, UseGuards } from "@nestjs/common";
+import { z } from "zod";
+import { SessionGuard } from "../accounts/session.service.js";
+import type { SessionRequest } from "../accounts/session.service.js";
+import { validate } from "../accounts/validation.js";
+import { DatabaseService } from "../database/database.module.js";
+import { Prisma } from "../generated/prisma/client.js";
+import { filteredCampusJobs, liveFilters } from "../jobs/live-filters.js";
+import { effectiveProfile, jobFields, ownedResume } from "./comparison.js";
+import { scoreListings } from "./recommendations.js";
+
+const preferences = {
+  targetRoles: true, preferredLocations: true, preferredWorkModes: true, preferredEmploymentTypes: true,
+} as const;
+const querySchema = liveFilters.extend({
+  resumeId: z.uuid(),
+  page: z.string().regex(/^[1-9]\d{0,4}$/).transform(Number).optional(),
+});
+const pageSize = 12;
+
+@Controller("live-recommendations")
+@UseGuards(SessionGuard)
+export class LiveRecommendationsController {
+  constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
+
+  @Get("options")
+  @Header("Cache-Control", "private, no-store")
+  async options(@Req() request: SessionRequest) {
+    const userId = request.candidate.id;
+    const [resumes, profile] = await Promise.all([
+      this.db.resume.findMany({
+        where: { userId, analysis: { is: { OR: [
+          { extraction: { not: Prisma.AnyNull } }, { edits: { not: Prisma.AnyNull } },
+        ] } } },
+        orderBy: [{ createdAt: "desc" }, { id: "asc" }], select: { id: true, fileName: true },
+      }),
+      this.db.careerProfile.findUniqueOrThrow({ where: { userId }, select: preferences }),
+    ]);
+    return { resumes, profile };
+  }
+
+  @Get()
+  @Header("Cache-Control", "private, no-store")
+  async list(@Req() request: SessionRequest, @Query() query: unknown) {
+    const { resumeId, page = 1, ...filters } = validate(querySchema, query);
+    const userId = request.candidate.id;
+    return this.db.$transaction(async (db) => {
+      const resume = await ownedResume(db, resumeId, userId);
+      if (!resume) throw new NotFoundException("The selected resume was not found.");
+      const profile = effectiveProfile(resume.analysis).profile;
+      const [listings, saved] = await Promise.all([
+        filteredCampusJobs(db, userId, filters).then((where) => db.campusJob.findMany({
+          where,
+          select: {
+            id: true, company: true, location: true, workMode: true, employmentType: true,
+            postingDate: true, applicationUrl: true, cell: { select: { name: true } }, ...jobFields,
+          },
+        })),
+        db.careerProfile.findUniqueOrThrow({ where: { userId }, select: preferences }),
+      ]);
+      const ranked = scoreListings(profile, listings).sort((a, b) =>
+        b.unroundedScore - a.unroundedScore ||
+        (b.listing.postingDate?.getTime() ?? -Infinity) - (a.listing.postingDate?.getTime() ?? -Infinity) ||
+        a.id.localeCompare(b.id),
+      );
+      const matches = ranked.slice((page - 1) * pageSize, page * pageSize).map(({ listing, ...match }) => {
+        const exact = (value: string | null, choices: string[]) =>
+          value ? choices.some((choice) => choice.toLowerCase() === value.toLowerCase()) : false;
+        const role = saved.targetRoles.find((choice) => listing.title.toLowerCase().includes(choice.toLowerCase()));
+        return {
+          ...match, source: listing.cell.name, postingDate: listing.postingDate, applicationUrl: listing.applicationUrl,
+          matchingPreferences: [
+            ...(role ? [role] : []),
+            ...(exact(listing.location, saved.preferredLocations) ? [listing.location] : []),
+            ...(exact(listing.workMode, saved.preferredWorkModes) ? [listing.workMode] : []),
+            ...(exact(listing.employmentType, saved.preferredEmploymentTypes) ? [listing.employmentType] : []),
+          ],
+          priorityGap: match.priorityGaps[0]?.items[0] ?? null,
+        };
+      });
+      return {
+        matches, eligibleCount: listings.length, scorableCount: ranked.length,
+        nextPage: page * pageSize < ranked.length ? page + 1 : null,
+      };
+    }, { isolationLevel: "RepeatableRead" });
+  }
+}

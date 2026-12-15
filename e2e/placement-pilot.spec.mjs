@@ -40,6 +40,7 @@ test("publishes, invites, compares, shares a scoped summary, then revokes coordi
     await coordinator.getByLabel("Job title").fill("Campus Junior Developer");
     await coordinator.getByLabel("Original job description").fill("Practice listing for an MCA pilot.");
     await coordinator.getByLabel("Required skills").fill("JavaScript\nGit");
+    await coordinator.getByLabel("Work mode", { exact: true }).fill("Remote");
     await coordinator.getByLabel("Application URL").fill("https://careers.example.test/campus-dev");
     await coordinator.getByRole("button", { name: "Save job description" }).click();
     await coordinator.getByRole("button", { name: "Publish", exact: true }).click();
@@ -69,10 +70,25 @@ test("publishes, invites, compares, shares a scoped summary, then revokes coordi
       } },
     } })).toBeOK();
     await expect(student.getByRole("link", { name: "Apply on source" })).toHaveAttribute("href", "https://careers.example.test/campus-dev");
-    await student.getByRole("link", { name: "Compare with Campus Junior Developer" }).click();
+    await student.goto(apiUrl("/profile"));
+    await student.getByLabel("Target job roles").fill("Developer");
+    await student.getByLabel("Preferred work modes").fill("Remote");
+    await student.getByRole("button", { name: "Save profile" }).click();
+    await expect(student.getByText("Profile saved.")).toBeVisible();
+    await student.goto(apiUrl("/recommendations/live"));
+    await student.getByLabel("Reviewed resume").selectOption(resumeId);
+    await expect(student.getByLabel("Work mode", { exact: true })).toHaveValue("Remote");
+    await student.getByRole("button", { name: "Find matches" }).click();
+    await expect(student.getByRole("heading", { name: "Campus Junior Developer · 50% match" })).toBeVisible();
+    await student.getByLabel("Work mode", { exact: true }).fill("On-site");
+    await student.getByRole("button", { name: "Find matches" }).click();
+    await expect(student.getByText("No eligible live jobs match these filters.")).toBeVisible();
+    await student.getByLabel("Work mode", { exact: true }).fill("");
+    await student.getByRole("button", { name: "Find matches" }).click();
+    await student.getByRole("link", { name: "Compare Campus Junior Developer", exact: true }).click();
     await expect(student.getByRole("combobox", { name: "Job", exact: true })).toHaveValue(/^campus:/);
-    await student.getByRole("combobox", { name: "Resume", exact: true }).selectOption(resumeId);
-    await student.getByRole("button", { name: "Compare", exact: true }).click();
+    await expect(student.getByRole("region", { name: "Resume-to-job match" }).getByText("50%", { exact: true })).toBeVisible();
+    await expect(student.getByRole("link", { name: "Apply on source" })).toHaveAttribute("href", "https://careers.example.test/campus-dev");
     await student.getByRole("button", { name: "Save Analysis" }).click();
     await student.getByRole("link", { name: "Open saved report" }).click();
     await student.getByRole("button", { name: "Share with Placement Cell", exact: true }).click();

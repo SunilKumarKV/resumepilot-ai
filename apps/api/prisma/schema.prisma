@@ -55,6 +55,9 @@ model CareerProfile {
   userId        String           @id @map("user_id") @db.Uuid
   displayName   String           @map("display_name") @db.VarChar(80)
   targetRoles   String[]         @default([]) @map("target_roles")
+  preferredLocations String[] @default([]) @map("preferred_locations")
+  preferredWorkModes String[] @default([]) @map("preferred_work_modes")
+  preferredEmploymentTypes String[] @default([]) @map("preferred_employment_types")
   experience    ExperienceLevel?
   createdAt     DateTime         @default(now()) @map("created_at")
   updatedAt     DateTime         @updatedAt @map("updated_at")
