@@ -1,1 +1,3 @@
 apps/api/test/fixtures/*.pdf binary
+
+docs/mca-demo/fixtures/*.pdf binary

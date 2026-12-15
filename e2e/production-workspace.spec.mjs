@@ -28,6 +28,10 @@ test("publishes only public metadata and keeps the mobile landing page keyboard 
   await expect(page).toHaveTitle(/ResumePilot AI.*Resume analysis/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Know what to improve before you apply.");
   await expect(page.getByRole("link", { name: "Analyze your resume" })).toHaveCount(1);
+  const icon = await page.locator('link[rel="icon"]').first().getAttribute("href");
+  const favicon = await page.request.get(new URL(icon, page.url()).href);
+  expect(favicon.ok()).toBeTruthy();
+  expect(favicon.headers()["content-type"]).toContain("image/png");
   const social = await page.locator('meta[property="og:image"]').getAttribute("content");
   expect(social).toContain("/opengraph-image");
   const preview = await page.request.get(new URL(social).pathname);
@@ -81,7 +85,7 @@ test("dashboard progress and totals come from the signed-in account and separate
     headers, multipart: { file: { name: "Synthetic MCA Resume.pdf", mimeType: "application/pdf", buffer: fixture } },
   });
   expect(upload.status()).toBe(201);
-  const { id: resumeId } = await upload.json();
+  const { id: resumeId, createdAt } = await upload.json();
   await page.reload();
   await expect(page.getByRole("link", { name: "Review resume", exact: true })).toBeVisible();
   await expect(await page.request.post(`/api/resumes/${resumeId}/analysis`, {
@@ -119,7 +123,9 @@ test("dashboard progress and totals come from the signed-in account and separate
   }
   const summaryResponse = await page.request.get("/api/dashboard/summary");
   expect(summaryResponse.headers()["cache-control"]).toBe("private, no-store");
-  expect((await summaryResponse.json()).counts).toEqual({
+  const summary = await summaryResponse.json();
+  expect(summary.activity.find(({ id }) => id === resumeId)?.date).toBe(createdAt);
+  expect(summary.counts).toEqual({
     resumes: 1, savedAnalyses: 1, liveApplications: 1, practiceApplications: 2,
   });
   await page.reload();
