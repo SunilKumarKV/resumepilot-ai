@@ -204,6 +204,7 @@ enum PlacementRole {
 enum CampusJobStatus {
   draft
   published
+  closed
   archived
 
   @@map("campus_job_status")
@@ -261,6 +262,11 @@ model CampusJob {
   preferredSkills        String[]        @default([]) @map("preferred_skills")
   minimumExperienceYears Float?          @map("minimum_experience_years")
   experienceNote         String?         @map("experience_note") @db.VarChar(240)
+  workMode               String?         @map("work_mode") @db.VarChar(80)
+  employmentType         String?         @map("employment_type") @db.VarChar(80)
+  applicationUrl         String?         @map("application_url") @db.VarChar(2048)
+  postingDate            DateTime?       @map("posting_date") @db.Date
+  closingDate            DateTime?       @map("closing_date") @db.Date
   status                 CampusJobStatus @default(draft)
   createdAt              DateTime        @default(now()) @map("created_at")
   updatedAt              DateTime        @updatedAt @map("updated_at")

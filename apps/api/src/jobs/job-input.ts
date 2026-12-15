@@ -32,8 +32,28 @@ function uniqueSkills(skills: string[], excluded = new Set<string>()): string[] 
   });
 }
 
-export const jobInput = jobFields.transform((job) => {
+function normalizeJob<T extends z.infer<typeof jobFields>>(job: T) {
   const requiredSkills = uniqueSkills(job.requiredSkills);
   const requiredKeys = new Set(requiredSkills.map((skill) => skill.toLowerCase()));
   return { ...job, requiredSkills, preferredSkills: uniqueSkills(job.preferredSkills, requiredKeys) };
-});
+}
+
+export const jobInput = jobFields.transform(normalizeJob);
+
+const date = z.iso.date().transform((day) => new Date(`${day}T00:00:00Z`)).nullable().optional();
+const applicationUrl = z.string().trim().max(2048).pipe(z.url({
+  protocol: /^https?$/,
+})).refine((value) => {
+  const url = new URL(value);
+  return !url.username && !url.password && !/\p{Cc}/u.test(value);
+}, "Use an HTTP or HTTPS application URL without credentials.");
+
+export const campusJobInput = jobFields.extend({
+  workMode: optionalText(80).optional(),
+  employmentType: optionalText(80).optional(),
+  applicationUrl: applicationUrl.nullable().optional(),
+  postingDate: date,
+  closingDate: date,
+}).refine(({ postingDate, closingDate }) => !postingDate || !closingDate || postingDate <= closingDate,
+  { path: ["closingDate"], message: "Closing date must be on or after the posting date." })
+  .transform(normalizeJob);

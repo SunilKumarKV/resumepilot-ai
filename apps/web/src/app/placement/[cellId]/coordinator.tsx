@@ -57,12 +57,12 @@ export function CoordinatorWorkspace({ cellId, initialJobs, initialInvites, init
     setNotice("Campus listing saved.");
   }
 
-  async function changeStatus(job: CampusJob, status: "published" | "archived") {
+  async function changeStatus(job: CampusJob, status: "published" | "closed" | "archived") {
     const response = await run(`/jobs/${job.id}/status`, "PATCH", { status });
     if (!response) return;
     const updated: CampusJob = await response.json();
     setJobs((current) => current.map((entry) => entry.id === job.id ? updated : entry));
-    setNotice(status === "published" ? "Campus listing published." : "Campus listing archived.");
+    setNotice(`Campus listing ${status}.`);
   }
 
   async function makeInvite(event: FormEvent<HTMLFormElement>) {
@@ -100,16 +100,18 @@ export function CoordinatorWorkspace({ cellId, initialJobs, initialInvites, init
           Create campus listing
         </button>
         {editor && <JobForm key={editor === "new" ? editor : editor.id} job={editor === "new" ? undefined : editor}
-          saving={pending} error={error?.fields ? error : null} onSave={updateJob} onClose={() => setEditor(null)} />}
+          campus={editor === "new" ? {} : editor} saving={pending} error={error?.fields ? error : null} onSave={updateJob} onClose={() => setEditor(null)} />}
         {!jobs.length && <p>No campus listings yet.</p>}
         <ul className="space-y-2">
           {jobs.map((job) => <li key={job.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-300 p-3">
             <span>{job.title} · {job.status}</span>
             <div className="flex gap-3">
               <button type="button" className={linkClass} disabled={pending} onClick={() => { setEditor(job); setError(null); }}>Edit</button>
-              {job.status === "published"
-                ? <button type="button" className={linkClass} disabled={pending} onClick={() => void changeStatus(job, "archived")}>Archive</button>
-                : <button type="button" className={linkClass} disabled={pending} onClick={() => void changeStatus(job, "published")}>Publish</button>}
+              {job.status === "published" ? <button type="button" className={linkClass} disabled={pending}
+                onClick={() => void changeStatus(job, "closed")}>Close</button> :
+                <button type="button" className={linkClass} disabled={pending} onClick={() => void changeStatus(job, "published")}>Publish</button>}
+              {job.status !== "archived" && <button type="button" className={linkClass} disabled={pending}
+                onClick={() => void changeStatus(job, "archived")}>Archive</button>}
             </div>
           </li>)}
         </ul>

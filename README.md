@@ -97,6 +97,8 @@ Generation allows up to three attempts per candidate and 30 total attempts per m
 
 ### Jobs workspace and sample catalog
 
+See the [Live Jobs guide](docs/live-job-catalog.md) for coordinator publishing, closing dates, and external feed setup status.
+
 For local or staging practice examples, run `pnpm --filter @resumepilot/api db:deploy` and then `pnpm --filter @resumepilot/api db:seed`. The seed creates four synthetic fresher roles and refreshes changed seed data by stable ID. Rerunning an unchanged seed leaves the catalog and private jobs intact.
 
 Sign in and open [Jobs](http://localhost:3000/jobs).

@@ -1,11 +1,11 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { apiOrigin } from "../../../api-origin";
-import type { Job } from "../jobs/job-form";
+import type { CampusFields, Job } from "../jobs/job-form";
 
 export type Cell = { id: string; name: string };
 export type Membership = { cell: Cell; role: "student" | "coordinator" };
-export type CampusJob = Job & { cell: Cell; status: "draft" | "published" | "archived" };
+export type CampusJob = Job & CampusFields & { cell: Cell; status: "draft" | "published" | "closed" | "archived" };
 
 export async function placementRequest(path: string) {
   const jar = await cookies();

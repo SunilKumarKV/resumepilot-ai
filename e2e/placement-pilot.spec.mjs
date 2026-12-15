@@ -40,6 +40,7 @@ test("publishes, invites, compares, shares a scoped summary, then revokes coordi
     await coordinator.getByLabel("Job title").fill("Campus Junior Developer");
     await coordinator.getByLabel("Original job description").fill("Practice listing for an MCA pilot.");
     await coordinator.getByLabel("Required skills").fill("JavaScript\nGit");
+    await coordinator.getByLabel("Application URL").fill("https://careers.example.test/campus-dev");
     await coordinator.getByRole("button", { name: "Save job description" }).click();
     await coordinator.getByRole("button", { name: "Publish", exact: true }).click();
     await expect(coordinator.getByRole("status")).toHaveText("Campus listing published.");
@@ -67,6 +68,7 @@ test("publishes, invites, compares, shares a scoped summary, then revokes coordi
         hidden: [], entries: [{ id: randomUUID(), name: "JS", details: "Private supporting detail" }],
       } },
     } })).toBeOK();
+    await expect(student.getByRole("link", { name: "Apply on source" })).toHaveAttribute("href", "https://careers.example.test/campus-dev");
     await student.getByRole("link", { name: "Compare with Campus Junior Developer" }).click();
     await expect(student.getByRole("combobox", { name: "Job", exact: true })).toHaveValue(/^campus:/);
     await student.getByRole("combobox", { name: "Resume", exact: true }).selectOption(resumeId);
@@ -96,6 +98,13 @@ test("publishes, invites, compares, shares a scoped summary, then revokes coordi
     await expect(student.getByText(`Access revoked for ${cell}.`)).toBeVisible();
     const denied = await coordinator.reload();
     expect(denied.status()).toBe(404);
+    await coordinator.goto(new URL("/placement", baseURL).href);
+    await coordinator.getByRole("link", { name: `Manage ${cell}` }).click();
+    await coordinator.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(coordinator.getByText("Campus listing closed.")).toBeVisible();
+    await student.goto(new URL("/placement", baseURL).href);
+    await expect(student.getByRole("link", { name: "Apply on source" })).toHaveCount(0);
+
     await expect(coordinator.getByRole("heading", { name: "Shared report", exact: true })).toHaveCount(0);
   } finally {
     await Promise.all([coordinator.close(), student.close()]);
