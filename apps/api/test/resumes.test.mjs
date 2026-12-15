@@ -1,3 +1,5 @@
+import PDFDocument from "pdfkit";
+import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -164,7 +166,10 @@ test("readability checks work on stored legacy text and remain private", async (
   const detail = await request(path, { cookie: owner.cookie });
   assert.equal(detail.status, 200);
   assert.equal(detail.headers.get("cache-control"), "private, no-store");
-  const { readability } = await detail.json();
+  const { readability, readiness } = await detail.json();
+  assert.equal(readiness.version, "1.0.0");
+  assert.equal(readiness.checks.find(({ id }) => id === "reading-order").status, "Unable to assess");
+  assert.ok(!JSON.stringify(readiness).includes("legacy@example.test"));
   assert.deepEqual(readability.headings.filter(({ detected }) => detected).map(({ id }) => id), ["skills"]);
   assert.equal(readability.emailDetected, true);
   assert.equal(readability.phoneDetected, true);
@@ -172,4 +177,40 @@ test("readability checks work on stored legacy text and remain private", async (
   assert.ok(!JSON.stringify(readability).includes("98765"));
   const list = await (await request("/resumes", { cookie: owner.cookie })).json();
   assert.equal("readability" in list[0], false);
+});
+
+test("readiness evaluates extracted variants, contact gaps, dates and garbling in synthetic PDFs", async (t) => {
+  const { request, signIn, upload } = await startApp(t);
+  const owner = await signIn();
+  const require = createRequire(import.meta.url);
+  const font = require.resolve("@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff");
+  async function assess(text) {
+    const pdf = new PDFDocument();
+    const chunks = [];
+    const bytes = new Promise((resolve, reject) => {
+      pdf.on("data", (chunk) => chunks.push(chunk));
+      pdf.on("error", reject);
+      pdf.on("end", () => resolve(Buffer.concat(chunks)));
+    });
+    pdf.font(font).text(text).end();
+    const uploaded = await upload(owner.cookie, await bytes);
+    assert.equal(uploaded.status, 201);
+    const path = `/resumes/${(await uploaded.json()).id}`;
+    assert.equal((await request(path)).status, 401);
+    return (await (await request(path, { cookie: owner.cookie })).json()).readiness;
+  }
+  const resume = "Academic Background\nMaster of Computer Applications completed at Example College\nTechnical Skills\nJavaScript and React\nPersonal Projects\nCampus timetable project";
+  const readable = await assess(`${resume}\nJun 2024\nstudent@example.test\n+91 98765 43210`);
+  assert.equal(readable.score, 100);
+  assert.equal(readable.assessablePoints, 95);
+  assert.equal(readable.experienceHeadingDetected, false);
+  const ambiguous = await assess(`${resume}\nDates: 05/06/2024`);
+  assert.equal(ambiguous.score, 79);
+  for (const id of ["email", "phone", "dates"]) {
+    assert.equal(ambiguous.checks.find((row) => row.id === id).status, "Review needed");
+  }
+  const garbled = await assess("A� B�");
+  assert.equal(garbled.score, null);
+  assert.equal(garbled.assessablePoints, 30);
+  assert.equal(garbled.checks.find(({ id }) => id === "extraction").status, "Review needed");
 });

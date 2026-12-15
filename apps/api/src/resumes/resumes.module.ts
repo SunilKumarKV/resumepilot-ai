@@ -10,6 +10,7 @@ import { SessionGuard } from "../accounts/session.service.js";
 import type { SessionRequest } from "../accounts/session.service.js";
 import { DatabaseModule, DatabaseService } from "../database/database.module.js";
 import { extractPdf } from "./extract-pdf.js";
+import { assessReadiness } from "./readiness.js";
 import { checkReadability } from "./readability.js";
 import { UploadLimitInterceptor } from "./upload-limit.interceptor.js";
 
@@ -87,7 +88,8 @@ class ResumesController {
       select: { ...metadata, extractedText: true },
     });
     if (!resume) throw new NotFoundException("Resume not found.");
-    return { ...resume, readability: checkReadability(resume.extractedText) };
+    const readability = checkReadability(resume.extractedText);
+    return { ...resume, readability, readiness: assessReadiness(resume.extractedText, readability) };
   }
 
   @Delete(":id")

@@ -27,13 +27,23 @@ test("detects a Projects heading after the candidate uploads a revised PDF", asy
     await expect(page.getByRole("heading", { name: `Preview of ${file}` })).toBeVisible();
   }
 
-  const panel = page.getByRole("region", { name: "Readability Checks" });
-  const projects = panel.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Projects heading" }) });
+  const panel = page.getByRole("region", { name: "ATS Readiness" });
+  const projects = panel.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Projects heading · 15 points" }) });
   await uploadAndPreview("before");
-  await expect(projects.getByText("Heading not detected", { exact: true })).toBeVisible();
-  await expect(projects.getByText(/Use a standalone Projects heading/)).toBeVisible();
+  await expect(projects.getByText("Heading not detected in extracted text.", { exact: true })).toBeVisible();
+  await expect(projects.getByText(/use a standalone Projects heading/)).toBeVisible();
+  await expect(panel.getByText("61% readiness")).toBeVisible();
+  await page.getByText("Build Log", { exact: false }).first().waitFor({ state: "visible" });
   await panel.getByRole("link", { name: "Upload a revised PDF" }).click();
   await expect(page).toHaveURL(/#resume-file$/);
   await uploadAndPreview("after");
   await expect(projects.getByText("Detected", { exact: true })).toBeVisible();
+  await expect(panel.getByText("78% readiness")).toBeVisible();
+  const before = page.getByLabel("Before PDF");
+  const after = page.getByLabel("After PDF");
+  await before.selectOption({ label: await before.locator("option").filter({ hasText: "readability-before.pdf" }).innerText() });
+  await after.selectOption({ label: await after.locator("option").filter({ hasText: "readability-after.pdf" }).innerText() });
+  await page.getByRole("button", { name: "Compare readiness" }).click();
+  await expect(page.getByText("Projects heading: Review needed → Detected")).toBeVisible();
+  await expect(page.getByText("61% → 78% · 17 percentage points")).toBeVisible();
 });
