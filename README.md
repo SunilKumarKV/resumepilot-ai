@@ -68,6 +68,8 @@ Each upload gets its own ID. PostgreSQL retains the candidate association, displ
 
 ### Resume readability checks
 
+See [ATS Readiness rubric and worked example](docs/ats-readiness.md) for points, coverage, and comparing two uploads.
+
 Open a saved resume preview and look for **Readability Checks**. The checks run on stored text for every upload. They use neither Gemini nor the match scorer. Each result reflects what ResumePilot's parser detected. The panel cannot determine visual layout, section completeness, or how another ATS will read the PDF.
 
 - Standalone headings are matched case-insensitively, with collapsed whitespace and an optional trailing colon. Accepted headings are **Education**, **Academic Background**, **Academic Qualifications**; **Skills**, **Technical Skills**, **Core Skills**; **Projects**, **Academic Projects**, **Personal Projects**; **Experience**, **Work Experience**, **Professional Experience**, **Internship**, **Internships**, and **Internship Experience**.
