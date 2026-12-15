@@ -114,9 +114,67 @@ test("publishes, invites, compares, shares a scoped summary, then revokes coordi
     await expect(student.getByText(`Access revoked for ${cell}.`)).toBeVisible();
     const denied = await coordinator.reload();
     expect(denied.status()).toBe(404);
+    const reportUrl = student.url();
+    const cellId = new URL(coordinator.url()).pathname.split("/")[2];
+    const syntheticJobs = [
+      { title: "Campus SQL Intern", requiredSkills: ["SQL"] },
+      { title: "Campus Unspecified Role", requiredSkills: [] },
+    ];
+    for (const job of syntheticJobs) {
+      const created = await coordinator.request.post(apiUrl(`/api/placement/cells/${cellId}/jobs`), {
+        headers, data: { ...job, description: "Synthetic job for the shortlist." },
+      });
+      expect(created.status()).toBe(201);
+      job.id = (await created.json()).id;
+      await expect(await coordinator.request.patch(apiUrl(`/api/placement/cells/${cellId}/jobs/${job.id}/status`), {
+        headers, data: { status: "published" },
+      })).toBeOK();
+    }
+    const otherUpload = await student.request.post(apiUrl("/api/resumes"), {
+      headers, multipart: { file: { name: "Synthetic stronger resume.pdf", mimeType: "application/pdf", buffer } },
+    });
+    expect(otherUpload.status()).toBe(201);
+    const { id: otherId } = await otherUpload.json();
+    await expect(await student.request.patch(apiUrl(`/api/resumes/${otherId}/analysis`), { headers, data: {
+      editVersion: profile.editVersion, edits: { ...profile.edits,
+        skills: { hidden: [], entries: ["JavaScript", "Git"].map((name) => ({ id: randomUUID(), name, details: null })) },
+        projects: { hidden: [], entries: [{ id: randomUUID(), name: "Campus timetable", details: "Built the course filter" }] },
+      },
+    } })).toBeOK();
+    await student.goto(apiUrl("/placement"));
+    await student.getByRole("listitem").filter({ hasText: "Campus Junior Developer" })
+      .getByRole("link", { name: "Compare alongside other jobs" }).click();
+    await student.getByLabel("Reviewed resume").selectOption(resumeId);
+    await student.getByLabel("Live job 1").selectOption({ label: `Campus Junior Developer · ${cell}` });
+    await student.getByLabel("Live job 2").selectOption(syntheticJobs[0].id);
+    await student.getByLabel("Live job 3 (optional)").selectOption(syntheticJobs[1].id);
+    await student.getByRole("button", { name: "Compare jobs", exact: true }).click();
+    await expect(student.getByText("Job Match Score: 50%")).toBeVisible();
+    await expect(student.getByText("Insufficient requirements")).toBeVisible();
+    await student.getByRole("button", { name: "Choose Campus Junior Developer", exact: true }).click();
+    await student.getByLabel(/Synthetic stronger resume/).check();
+    await student.getByRole("button", { name: "Rank versions" }).click();
+    const strongest = student.getByRole("article").filter({ hasText: "Synthetic stronger resume.pdf" });
+    await expect(strongest.getByText("Job Match Score: 100%")).toBeVisible();
+    await strongest.getByRole("button", { name: "Tailor this version" }).click();
+    await student.getByLabel(/I agree to send/).check();
+    await student.getByRole("button", { name: "Generate draft" }).click();
+    const bullet = student.getByRole("group", { name: "Draft bullet" });
+    await bullet.getByLabel("Draft wording").fill("Built a course filter for the campus timetable.");
+    await bullet.getByLabel("Accept wording").check();
+    await student.getByRole("button", { name: "Save draft profile revision" }).click();
+    await expect(student.getByText("Saved candidate-approved draft.")).toBeVisible();
+    await student.getByRole("button", { name: "Rerun Job Match" }).click();
+    await expect(student.getByText("Score change: 0 percentage points")).toBeVisible();
+    await expect(student.getByText("No scored requirements changed.")).toBeVisible();
+    await student.getByRole("link", { name: "Open draft profile" }).click();
+    await expect(student.getByText("Built a course filter for the campus timetable.")).toBeVisible();
+    await student.goto(reportUrl);
+    await expect(student.getByText("50%", { exact: true })).toBeVisible();
+
     await coordinator.goto(new URL("/placement", baseURL).href);
     await coordinator.getByRole("link", { name: `Manage ${cell}` }).click();
-    await coordinator.getByRole("button", { name: "Close", exact: true }).click();
+    await coordinator.getByRole("listitem").filter({ hasText: "Campus Junior Developer" }).getByRole("button", { name: "Close", exact: true }).click();
     await expect(coordinator.getByText("Campus listing closed.")).toBeVisible();
     await student.goto(new URL("/placement", baseURL).href);
     await expect(student.getByRole("link", { name: "Apply on source" })).toHaveCount(0);

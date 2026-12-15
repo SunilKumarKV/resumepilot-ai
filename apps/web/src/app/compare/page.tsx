@@ -30,6 +30,10 @@ export default async function ComparePage({ searchParams }: {
   return (
     <AccountLayout title="Compare" wide>
       <Link href="/compare/versions" className={`${linkClass} mb-5 inline-block`}>Compare Versions</Link>
+      <Link href={`/compare/workspace?${new URLSearchParams({
+        mode: jobChoice ? "versions" : "jobs", resumeId: selectedResume,
+        jobId: selectedJob?.id ?? "", jobSource: jobChoice.split(":")[0],
+      })}`} className={`${linkClass} mb-5 ml-4 inline-block`}>Compare jobs and tailor resumes</Link>
       <ComparisonForm key={`${selectedResume}/${jobChoice}`} resumes={resumeOptions} jobs={privateJobs}
         samples={sampleJobs} campusJobs={campusJobs} initialResumeId={selectedResume} initialJobChoice={jobChoice} />
     </AccountLayout>

@@ -72,6 +72,10 @@ model Resume {
   fileName      String   @map("file_name") @db.VarChar(255)
   fileSize      Int      @map("file_size")
   extractedText String   @map("extracted_text")
+  sourceResumeId String? @map("source_resume_id") @db.Uuid
+  sourceResume   Resume? @relation("TailoredVersions", fields: [sourceResumeId], references: [id], onDelete: Cascade)
+  tailoredVersions Resume[] @relation("TailoredVersions")
+  tailoring      Json?
   analysis      ResumeAnalysis?
   savedAnalyses SavedAnalysis[]
   applications  Application[]
@@ -79,6 +83,7 @@ model Resume {
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt, id])
+  @@index([sourceResumeId])
   @@map("resumes")
 }
 

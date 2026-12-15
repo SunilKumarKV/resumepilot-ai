@@ -4,6 +4,7 @@ import { test } from "node:test";
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "../dist/app.module.js";
+import { FakeResumeProvider } from "../dist/analysis/providers.js";
 import { emptyExtraction } from "../dist/analysis/schema.js";
 import { DatabaseService } from "../dist/database/database.module.js";
 
@@ -307,4 +308,85 @@ test("live filters and recommendations scope access and rank all eligible result
   const unscorable = await (await send(student, "GET", `${endpoint}&q=unscorable`)).json();
   assert.equal(unscorable.eligibleCount, 1);
   assert.equal(unscorable.scorableCount, 0);
+});
+
+test("shortlists visible jobs, ranks tied resumes and saves grounded wording separately", async (t) => {
+  t.mock.method(FakeResumeProvider.prototype, "tailor", async ({ facts }) => ({ summary: facts[0].id, bullets: [] }));
+  const { db, candidate, cell, send } = await start(t);
+  const student = await candidate();
+  const outsider = await candidate();
+  const cellId = await cell(outsider);
+  const isolated = await cell(student);
+  await db.placementMembership.create({ data: { cellId, userId: student.id, role: "student" } });
+  const makeJob = (owner, requiredSkills, status = "published") => db.campusJob.create({ data: {
+    cellId: owner, status, title: "Synthetic developer", description: "Synthetic", requiredSkills,
+  } });
+  const [job, empty, restricted, closed] = await Promise.all([
+    makeJob(cellId, ["JavaScript", "Git"]), makeJob(cellId, []), makeJob(isolated, ["JS"]), makeJob(cellId, ["JS"], "closed"),
+  ]);
+  const extraction = { ...emptyExtraction(), skills: [{ name: "JS", details: null, sourceExcerpt: "Skills: JS" }] };
+  const makeResume = (userId) => db.resume.create({ data: {
+    userId, fileName: "Synthetic.pdf", fileSize: 100, extractedText: "Skills: JS",
+    analysis: { create: { extraction } },
+  } });
+  const [resume, second, foreign] = await Promise.all([makeResume(student.id), makeResume(student.id), makeResume(outsider.id)]);
+  const post = (path, body, user = student) => send(user, "POST", path, body);
+  const selection = { resumeId: resume.id, jobId: job.id, jobSource: "campus" };
+  const single = await (await post("/compare", selection)).json();
+  const shortlist = await post("/compare-jobs", { resumeId: resume.id, jobIds: [job.id, empty.id] });
+  assert.equal(shortlist.status, 200);
+  assert.equal(shortlist.headers.get("cache-control"), "private, no-store");
+  const comparisons = await shortlist.json();
+  assert.equal(comparisons[0].result.score, single.score);
+  assert.equal(comparisons[1].result.score, null);
+  assert.equal((await post("/compare-jobs", { resumeId: resume.id, jobIds: [job.id, job.id.toUpperCase()] })).status, 400);
+  for (const unavailable of [closed, restricted]) {
+    const response = await post("/compare-jobs", { resumeId: resume.id, jobIds: [job.id, unavailable.id] });
+    assert.equal(response.status, 404);
+    assert.match((await response.json()).message, /position 2/);
+  }
+
+  const versions = { jobId: job.id, jobSource: "campus", resumeIds: [resume.id, second.id] };
+  const ranked = await (await post("/rank-resumes", versions)).json();
+  assert.equal(ranked.length, 2);
+  assert.equal(ranked[0].result.score, single.score);
+  assert.ok(ranked.every(({ tied }) => tied));
+  assert.deepEqual(ranked.map(({ result }) => result.resume.id), [resume.id, second.id].sort());
+  assert.ok(!JSON.stringify(ranked).includes("extractedText"));
+  assert.equal((await post("/rank-resumes", { ...versions, resumeIds: [resume.id, foreign.id] })).status, 404);
+
+  const savedReport = await post("/saved-analyses", { ...selection, comparisonToken: single.comparisonToken, requestId: randomUUID() });
+  assert.equal(savedReport.status, 200);
+  const reportPath = `/saved-analyses/${(await savedReport.json()).id}`;
+  const originalReport = await (await send(student, "GET", reportPath)).json();
+
+  const draftPath = `/resumes/${resume.id}/analysis/tailoring`;
+  const draftInput = { jobId: job.id, jobSource: "campus", provider: "fake", consent: true };
+  const provider = FakeResumeProvider.prototype.tailor;
+  assert.equal((await post(draftPath, draftInput, outsider)).status, 404);
+  assert.equal((await post(draftPath, { ...draftInput, jobId: restricted.id })).status, 404);
+  assert.equal(provider.mock.callCount(), 0);
+  const draft = await post(draftPath, draftInput);
+  assert.equal(draft.status, 200);
+  const { revision, suggestions } = await draft.json();
+  const { factId, kind } = suggestions[0];
+  const stored = await post(`${draftPath}/save`, {
+    jobId: job.id, jobSource: "campus", revision, suggestions: [{ kind, factId, text: "Familiar with JavaScript." }],
+  });
+  assert.equal(stored.status, 201);
+  const { id } = await stored.json();
+  assert.notEqual(id, resume.id);
+  const detail = await (await send(student, "GET", `/resumes/${id}`)).json();
+  assert.equal(detail.sourceResumeId, resume.id);
+  assert.equal(detail.tailoring.suggestions[0].text, "Familiar with JavaScript.");
+  assert.equal(detail.extractedText, resume.extractedText);
+  assert.equal((await (await post("/compare", { ...selection, resumeId: id })).json()).score, single.score);
+  assert.equal((await db.resume.findUnique({ where: { id: resume.id } })).tailoring, null);
+  assert.deepEqual((await (await send(student, "GET", reportPath)).json()).snapshot, originalReport.snapshot);
+
+  provider.mock.mockImplementation(async () => ({ summary: "unsupported", bullets: ["invented result 99%"] }));
+  assert.equal((await post(draftPath, draftInput)).status, 503);
+  provider.mock.mockImplementation(async () => ({ bullets: [] }));
+  assert.equal((await post(draftPath, draftInput)).status, 503);
+  assert.equal(await db.resume.count({ where: { userId: student.id } }), 3);
 });

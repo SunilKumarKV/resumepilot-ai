@@ -8,13 +8,16 @@ import { API_ENVIRONMENT } from "../config/environment.js";
 import type { Environment } from "../config/environment.js";
 import { DatabaseService } from "../database/database.module.js";
 import { Prisma } from "../generated/prisma/client.js";
-import { comparisonJob, effectiveProfile, ownedResume } from "../matching/comparison.js";
+import { comparisonJob, effectiveProfile, evaluateComparison, ownedResume } from "../matching/comparison.js";
 import { practiceInput, practiceText, reviewPractice } from "./interview-practice.js";
 import type { PracticeFact } from "./interview-practice.js";
 import { AI_PROVIDER } from "./providers.js";
 import type { ResumeAiProvider } from "./providers.js";
 import { needsContributionDetail, projectInput, reviewBullets } from "./project-coach.js";
 import { ExtractionSchemaError, generationSchema, prepareResume, review, updateSchema, verifyExtraction } from "./schema.js";
+
+import { draftInput, reviewTailoring, saveTailoringInput, tailoringFacts, tailoringRevision } from "./tailoring.js";
+import type { TailoringRequest } from "./tailoring.js";
 
 const savedFields = { extraction: true, edits: true, extractedAt: true, editedAt: true, editVersion: true } as const;
 const missingResume = () => new NotFoundException("Resume not found.");
@@ -194,6 +197,82 @@ export class AnalysisService {
       "Project drafts could not be verified. Check your facts and retry Generate Bullets.",
     );
     return { bullets };
+  }
+
+  private async tailoringContext(db: Prisma.TransactionClient, id: string, userId: string,
+    selection: { jobId: string; jobSource: "campus" | "sample" | "private" }) {
+    const [resume, job] = await Promise.all([ownedResume(db, id, userId), comparisonJob(db, userId, selection)]);
+    if (!resume || !job) throw new NotFoundException("The selected resume or job is unavailable.");
+    const { profile, revision } = effectiveProfile(resume.analysis);
+    const { title, requiredSkills, preferredSkills, minimumExperienceYears, updatedAt } = job;
+    const requirements = { title, requiredSkills, preferredSkills, minimumExperienceYears };
+    const input: TailoringRequest = {
+      requirements,
+      facts: tailoringFacts(profile, requiredSkills, preferredSkills),
+    };
+    if (!input.facts.length) throw new UnprocessableEntityException("Add job-relevant skills you can evidence, or review your project or work details before tailoring.");
+    return {
+      input, job, revision,
+      token: tailoringRevision(input, id, revision.editVersion, revision.extractedAt, updatedAt),
+      result: evaluateComparison({ id, fileName: resume.fileName }, selection, job, profile),
+    };
+  }
+
+  async tailor(id: string, userId: string, body: unknown) {
+    const parsed = draftInput.safeParse(body);
+    if (!parsed.success) throw new BadRequestException("Select a job and confirm the provider before generating.");
+    const context = await this.db.$transaction(
+      (db) => this.tailoringContext(db, id, userId, parsed.data), { isolationLevel: "RepeatableRead" },
+    );
+    const ai = this.provider;
+    if (!ai) throw new ServiceUnavailableException("Tailoring is unavailable. Try again when an AI provider is configured.");
+    if (ai.name !== parsed.data.provider) throw new ConflictException("The provider changed. Reload and review the transfer.");
+    this.limit(userId);
+    const { requirements, facts } = context.input;
+    const submitted = {
+      facts,
+      requirements: {
+        title: prepareResume(requirements.title),
+        requiredSkills: requirements.requiredSkills.map(prepareResume),
+        preferredSkills: requirements.preferredSkills.map(prepareResume),
+        minimumExperienceYears: requirements.minimumExperienceYears,
+      },
+    };
+    const suggestions = await this.withProvider(
+      async (signal) => reviewTailoring(await ai.tailor(submitted, signal), facts),
+      "Drafting took too long. Retry Generate draft.",
+      "Draft suggestions could not be verified. Retry Generate draft.",
+    );
+    return { revision: context.token, suggestions, gaps: context.result.gaps };
+  }
+
+  async saveTailoring(id: string, userId: string, body: unknown) {
+    const parsed = saveTailoringInput.safeParse(body);
+    if (!parsed.success) throw new BadRequestException("Accept at least one suggestion before saving.");
+    const { revision, suggestions, ...selection } = parsed.data;
+    return this.db.$transaction(async (db) => {
+      const context = await this.tailoringContext(db, id, userId, selection);
+      if (context.token !== revision) throw new ConflictException("The resume or job changed. Generate a fresh draft.");
+      const accepted = suggestions.map((suggestion) => {
+        const fact = context.input.facts.find(({ id }) => id === suggestion.factId);
+        if (!fact || (suggestion.kind === "bullet" && fact.section === "skills")) {
+          throw new BadRequestException("A suggestion refers to unavailable evidence.");
+        }
+        return { ...suggestion, original: fact.text };
+      });
+      const original = await db.resume.findUniqueOrThrow({ where: { id, userId },
+        select: { fileName: true, extractedText: true, fileSize: true, sourceResumeId: true } });
+      const { extraction, extractedAt, editVersion, edits } = context.revision;
+      return db.resume.create({
+        data: {
+          userId, sourceResumeId: original.sourceResumeId ?? id,
+          fileName: original.fileName, extractedText: original.extractedText, fileSize: original.fileSize,
+          tailoring: { jobTitle: context.job.title, suggestions: accepted },
+          analysis: { create: { extraction: extraction ?? Prisma.DbNull, edits: edits ?? Prisma.DbNull, extractedAt, editVersion } },
+        },
+        select: { id: true },
+      });
+    }, { isolationLevel: "RepeatableRead" });
   }
 
   async practice(userId: string, body: unknown) {

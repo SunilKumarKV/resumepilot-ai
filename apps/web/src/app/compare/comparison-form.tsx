@@ -10,7 +10,7 @@ import type { MatchResult } from "../../components/match-result";
 import { TrackApplication } from "../../components/track-application";
 import { SaveAnalysis } from "./save-analysis";
 
-export type ResumeOption = { id: string; fileName: string; createdAt: string };
+export type ResumeOption = { id: string; fileName: string; createdAt: string; sourceResumeId?: string | null };
 export type JobOption = { id: string; title: string; company: string | null; practice?: boolean };
 
 export type CampusJobOption = JobOption & { applicationUrl: string | null; cell: { id: string; name: string } };
@@ -95,7 +95,7 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
               onChange={(event) => changed(setResumeId, event.target.value)}>
               <option value="">Select a resume</option>
               {resumes.map((resume) => <option key={resume.id} value={resume.id}>
-                {resume.fileName} · {date.format(new Date(resume.createdAt))}
+                {resume.fileName}{resume.sourceResumeId ? " · Draft profile revision" : ""} · {date.format(new Date(resume.createdAt))}
               </option>)}
             </select>
             {resumes.length === 0 && <Link className={linkClass} href="/resumes">Upload a resume</Link>}
@@ -137,6 +137,9 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
       {error && <p role="alert" className="mt-4 text-sm font-medium text-red-800">{error}</p>}
       {result && (
         <>
+          <Link className={linkClass} href={`/compare/workspace?${new URLSearchParams({
+            mode: "versions", resumeId: result.resume.id, jobId: result.job.id, jobSource: result.job.source,
+          })}`}>Rank versions or tailor this resume</Link>
           <MatchResultView result={result} />
           <SaveAnalysis key={result.comparisonToken} result={result} onChanged={(updated, message) => {
             setResult((current) => current?.comparisonToken === result.comparisonToken ? updated : current);
