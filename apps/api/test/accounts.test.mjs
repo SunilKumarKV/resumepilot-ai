@@ -143,7 +143,7 @@ test("each candidate reads and updates only their own profile", async (t) => {
   for (const [cookie, body] of [[cookieA, profileA], [cookieB, profileB]]) {
     const response = await request("/profile", { method: "PATCH", cookie, body });
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), body);
+    assert.deepEqual(await response.json(), { preferredLocations: [], preferredWorkModes: [], preferredEmploymentTypes: [], ...body });
   }
 
   const forged = await request("/profile", {
@@ -153,7 +153,7 @@ test("each candidate reads and updates only their own profile", async (t) => {
   for (const [cookie, profile, otherUser] of [[cookieA, profileA, candidateB], [cookieB, profileB, candidateA]]) {
     const response = await request(`/profile?userId=${otherUser.id}`, { cookie });
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), profile);
+    assert.deepEqual(await response.json(), { preferredLocations: [], preferredWorkModes: [], preferredEmploymentTypes: [], ...profile });
   }
 });
 

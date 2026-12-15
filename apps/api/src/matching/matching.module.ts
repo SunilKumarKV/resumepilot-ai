@@ -9,6 +9,7 @@ import type { SessionRequest } from "../accounts/session.service.js";
 import { DatabaseModule, DatabaseService } from "../database/database.module.js";
 import { buildComparison, comparisonInput, effectiveProfile, jobFields, ownedResume } from "./comparison.js";
 import { compareVersions, versionInput } from "./versions.js";
+import { LiveRecommendationsController } from "./live-recommendations.controller.js";
 import { rankCatalog } from "./recommendations.js";
 
 const recommendationSchema = comparisonInput.pick({ resumeId: true });
@@ -67,6 +68,6 @@ class MatchingController {
 
 @Module({
   imports: [AccountsModule, DatabaseModule],
-  controllers: [MatchingController],
+  controllers: [MatchingController, LiveRecommendationsController],
 })
 export class MatchingModule {}

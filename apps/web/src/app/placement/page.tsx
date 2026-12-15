@@ -3,22 +3,27 @@ import Link from "next/link";
 import { RetryPanel } from "../../components/retry-panel";
 import { AccountLayout } from "../../components/account-layout";
 import { linkClass } from "../../components/form-feedback";
+import { LiveFilters, readFilters } from "./live-filters";
 import { placementRequest } from "./placement-api";
 import type { CampusJob, Membership } from "./placement-api";
 
 export const metadata: Metadata = { title: "Placement Cell" };
 
-export default async function PlacementPage({ searchParams }: { searchParams: Promise<{ after?: string }> }) {
-  const { after } = await searchParams;
-  const cursor = typeof after === "string" ? `?after=${encodeURIComponent(after)}` : "";
+export default async function PlacementPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const query = await searchParams;
+  const filters = readFilters(query);
+  const params = new URLSearchParams(filters);
+  const cursor = typeof query.after === "string" ? query.after : undefined;
+  const first = params.toString();
+  if (cursor) params.set("after", cursor);
   const [memberships, listings] = await Promise.all([
-    placementRequest("/placement/memberships"), placementRequest(`/live-jobs${cursor}`),
+    placementRequest("/placement/memberships"), placementRequest(`/live-jobs?${params}`),
   ]);
-  if (!memberships?.ok || !listings?.ok) return (
+  if (!memberships?.ok || (!listings?.ok && listings?.status !== 400)) return (
     <AccountLayout title="Placement Cell"><RetryPanel message="Placement information could not be loaded." /></AccountLayout>
   );
   const cells: Membership[] = await memberships.json();
-  const { listings: jobs, next }: { listings: CampusJob[]; next: string | null } = await listings.json();
+  const { listings: jobs, next }: { listings: CampusJob[]; next: string | null } = listings.ok ? await listings.json() : { listings: [], next: null };
 
   return (
     <AccountLayout title="Placement Cell" wide>
@@ -32,7 +37,10 @@ export default async function PlacementPage({ searchParams }: { searchParams: Pr
         </ul>
       ) : <p>Ask your placement coordinator for an invitation to join your campus.</p>}
       <h2 id="live-jobs" className="mt-6 text-xl font-semibold">Live Jobs</h2>
-      {!jobs.length && <p className="mt-2">No published campus jobs are available to you. <Link href="/jobs" className={linkClass}>Paste a job description</Link> to compare.</p>}
+      <form action="/placement#live-jobs"><LiveFilters filters={filters} /></form>
+      <Link className={`${linkClass} mt-3 inline-block`} href="/recommendations/live">Live recommendations</Link>
+      {!listings.ok && <p role="alert">Check the filter values and try again.</p>}
+      {listings.ok && !jobs.length && <p className="mt-2">No published campus jobs are available to you. <Link href="/jobs" className={linkClass}>Paste a job description</Link> to compare.</p>}
       <ul className="mt-3 space-y-3">
         {jobs.map(({ id, title, cell, description, company, requiredSkills, preferredSkills, minimumExperienceYears, location, workMode, employmentType, postingDate, closingDate, applicationUrl }) => (
           <li key={id} className="rounded-lg border border-stone-300 p-4">
@@ -56,8 +64,8 @@ export default async function PlacementPage({ searchParams }: { searchParams: Pr
         ))}
       </ul>
       <nav aria-label="Live jobs pages" className="mt-3 flex gap-4">
-        {cursor && <Link className={linkClass} href="/placement#live-jobs">First page</Link>}
-        {next && <Link className={linkClass} href={`/placement?after=${next}#live-jobs`}>Next page</Link>}
+        {cursor && <Link className={linkClass} href={`/placement?${first}#live-jobs`}>First page</Link>}
+        {next && <Link className={linkClass} href={`/placement?${new URLSearchParams({ ...filters, after: next })}#live-jobs`}>Next page</Link>}
       </nav>
     </AccountLayout>
   );

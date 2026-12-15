@@ -248,3 +248,63 @@ test("live discovery pages only open campus listings and retains supplied metada
   assert.equal(second.next, null);
   assert.equal(new Set([...first.listings, ...second.listings].map(({ id }) => id)).size, 13);
 });
+
+test("live filters and recommendations scope access and rank all eligible results before pagination", async (t) => {
+  const { db, candidate, cell, send } = await start(t);
+  const student = await candidate();
+  const coordinator = await candidate();
+  const other = await candidate();
+  const cellId = await cell(coordinator);
+  const otherCell = await cell(other);
+  await db.placementMembership.create({ data: { cellId, userId: student.id, role: "student" } });
+  const saved = await send(student, "PATCH", "/profile", {
+    targetRoles: ["Analyst"], preferredLocations: ["Pune"], preferredWorkModes: ["Remote"], preferredEmploymentTypes: ["Internship"],
+  });
+  assert.equal(saved.status, 200);
+  assert.deepEqual((await (await send(other, "GET", "/profile")).json()).preferredLocations, []);
+  const resume = await db.resume.create({ data: {
+    userId: student.id, fileName: "Synthetic.pdf", fileSize: 1, extractedText: "Excel",
+    analysis: { create: { extraction: { ...emptyExtraction(), skills: [{ name: "Excel", details: null, sourceExcerpt: "Excel" }] } } },
+  } });
+  const base = { cellId, title: "Operations Analyst", company: "Example Studio", description: "Synthetic",
+    location: "Pune", workMode: "Remote", employmentType: "Internship", minimumExperienceYears: 0, status: "published" };
+  const dates = (date) => new Date(date);
+  await db.campusJob.createMany({ data: Array.from({ length: 13 }, (_, i) => ({
+    ...base, title: `Operations Analyst ${i}`, requiredSkills: ["Writing"], postingDate: dates("2025-01-01"),
+  })) });
+  const latest = await db.campusJob.create({ data: { ...base, requiredSkills: ["Excel"], postingDate: dates("2025-03-01") } });
+  const earlier = await db.campusJob.create({ data: { ...base, requiredSkills: ["Excel"], postingDate: dates("2025-02-01") } });
+  const undated = await db.campusJob.create({ data: { ...base, requiredSkills: ["Excel"] } });
+  const sameDate = await db.campusJob.create({ data: { ...base, requiredSkills: ["Excel"], postingDate: dates("2025-03-01") } });
+  await db.campusJob.createMany({ data: [
+    { ...base, status: "closed", requiredSkills: ["Excel"] },
+    { ...base, cellId: otherCell, requiredSkills: ["Excel"] },
+    { ...base, workMode: null, requiredSkills: ["Excel"] },
+    { ...base, title: "Unscorable", minimumExperienceYears: null },
+  ] });
+  const query = "workMode=remote&location=pune&employmentType=internship&experience=entry";
+  const found = await send(student, "GET", `/live-jobs?${query}&q=excel&postedSince=2025-02-01`);
+  assert.equal(found.status, 200);
+  assert.deepEqual((await found.json()).listings.map(({ id }) => id).sort(), [latest.id, earlier.id, sameDate.id].sort());
+  const company = await send(student, "GET", "/live-jobs?q=example%20studio");
+  const firstCatalog = await company.json();
+  assert.equal(firstCatalog.listings.length, 12);
+  const nextCatalog = await (await send(student, "GET", `/live-jobs?q=example%20studio&after=${firstCatalog.next}`)).json();
+  assert.ok(nextCatalog.listings.every(({ id }) => !firstCatalog.listings.some((row) => row.id === id)));
+  assert.deepEqual((await (await send(other, "GET", "/live-jobs")).json()).listings, []);
+
+  const endpoint = `/live-recommendations?resumeId=${resume.id}`;
+  assert.equal((await send(other, "GET", endpoint)).status, 404);
+  const first = await (await send(student, "GET", `${endpoint}&${query}`)).json();
+  assert.deepEqual(first.matches.slice(0, 4).map(({ id }) => id),
+    [...[latest.id, sameDate.id].sort(), earlier.id, undated.id]);
+  assert.deepEqual(first.matches[0].matchingPreferences, ["Analyst", "Pune", "Remote", "Internship"]);
+  assert.equal(first.nextPage, 2);
+  const next = await (await send(student, "GET", `${endpoint}&${query}&page=2`)).json();
+  assert.ok(next.matches.length > 0 && next.matches.every(({ score }) => score === 0));
+  const compared = await (await send(student, "POST", "/compare", { resumeId: resume.id, jobId: latest.id, jobSource: "campus" })).json();
+  assert.equal(compared.score, first.matches[0].score);
+  const unscorable = await (await send(student, "GET", `${endpoint}&q=unscorable`)).json();
+  assert.equal(unscorable.eligibleCount, 1);
+  assert.equal(unscorable.scorableCount, 0);
+});

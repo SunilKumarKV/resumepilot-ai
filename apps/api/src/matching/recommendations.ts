@@ -16,8 +16,8 @@ function topGaps(groups: GapGroup[]): GapGroup[] {
   });
 }
 
-export function rankCatalog(profile: EffectiveProfile, catalog: CatalogListing[]) {
-  const matches = catalog.flatMap((listing) => {
+export function scoreListings<T extends CatalogListing>(profile: EffectiveProfile, catalog: T[]) {
+  return catalog.flatMap((listing) => {
     const match = scoreMatch(profile, listing);
     if (match.score === null || match.unroundedScore === null) return [];
 
@@ -34,7 +34,7 @@ export function rankCatalog(profile: EffectiveProfile, catalog: CatalogListing[]
       id: listing.id,
       title: listing.title,
       company: listing.company,
-      sample: true as const,
+      listing,
       score: match.score,
       unroundedScore: match.unroundedScore,
       scoringVersion: match.scoringVersion,
@@ -43,8 +43,10 @@ export function rankCatalog(profile: EffectiveProfile, catalog: CatalogListing[]
       priorityGaps: topGaps(explainGaps(match)),
     }];
   });
+}
 
-  return matches.sort((left, right) =>
+export function rankCatalog(profile: EffectiveProfile, catalog: CatalogListing[]) {
+  return scoreListings(profile, catalog).map(({ listing, ...match }) => ({ ...match, id: listing.id, sample: true as const })).sort((left, right) =>
     right.unroundedScore - left.unroundedScore || (left.id < right.id ? -1 : Number(left.id > right.id)),
   );
 }

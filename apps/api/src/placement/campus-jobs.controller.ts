@@ -8,6 +8,7 @@ import type { SessionRequest } from "../accounts/session.service.js";
 import { validate } from "../accounts/validation.js";
 import { DatabaseService } from "../database/database.module.js";
 import { campusJobInput } from "../jobs/job-input.js";
+import { liveFilters, filteredCampusJobs } from "../jobs/live-filters.js";
 import { detailFields } from "../jobs/jobs.module.js";
 import { asCoordinator, campusJobWhere, placementId, utcDay } from "./access.js";
 
@@ -15,7 +16,7 @@ const campusFields = {
   ...detailFields, status: true, workMode: true, employmentType: true, applicationUrl: true,
   postingDate: true, closingDate: true, cell: { select: { id: true, name: true } } } as const;
 const statusInput = z.strictObject({ status: z.enum(["published", "closed", "archived"]) });
-const pageInput = z.strictObject({ after: z.uuid().optional() });
+const pageInput = liveFilters.extend({ after: z.uuid().optional() });
 const missingJob = () => new NotFoundException("Campus listing not found.");
 
 @Controller()
@@ -35,10 +36,11 @@ export class CampusJobsController {
   @Get("live-jobs")
   @Header("Cache-Control", "private, no-store")
   async discover(@Req() request: SessionRequest, @Query() query: unknown) {
-    const { after } = validate(pageInput, query);
+    const { after, ...filters } = validate(pageInput, query);
+    const scope = await filteredCampusJobs(this.db, request.candidate.id, filters);
     const size = 12;
     const rows = await this.db.campusJob.findMany({
-      where: { ...campusJobWhere(request.candidate.id), ...(after && { id: { gt: after } }) },
+      where: { ...scope, ...(after && { id: { gt: after } }) },
       orderBy: { id: "asc" }, take: size + 1, select: campusFields,
     });
     return { listings: rows.slice(0, size), next: rows.length > size ? rows[size - 1].id : null };

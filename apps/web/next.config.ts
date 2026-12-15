@@ -42,6 +42,8 @@ const nextConfig: NextConfig = {
       "/applications/:id",
       "/campus-jobs",
       "/live-jobs",
+      "/live-recommendations",
+      "/live-recommendations/options",
       "/placement/memberships",
       "/placement/join",
       "/placement/cells/:cellId/jobs",

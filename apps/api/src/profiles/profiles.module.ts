@@ -10,11 +10,15 @@ import { displayName, validate } from "../accounts/validation.js";
 import { DatabaseModule, DatabaseService } from "../database/database.module.js";
 import { ExperienceLevel } from "../generated/prisma/client.js";
 
-const profileFields = { displayName: true, targetRoles: true, experience: true } as const;
+const profileFields = { displayName: true, targetRoles: true, experience: true, preferredLocations: true, preferredWorkModes: true, preferredEmploymentTypes: true } as const;
+const preferenceList = z.array(z.string().trim().min(1).max(80).refine((value) => !value.includes("\0"))).max(8);
 const profileUpdate = z.strictObject({
   displayName,
   targetRoles: z.array(z.string().trim().min(1, "Enter a role.").max(80, "Use at most 80 characters per role."))
     .max(8, "Enter up to eight roles."),
+  preferredLocations: preferenceList,
+  preferredWorkModes: preferenceList,
+  preferredEmploymentTypes: preferenceList,
   experience: z.enum(ExperienceLevel, "Choose an experience level from the list.").nullable(),
 }).partial().refine((update) => Object.keys(update).length > 0);
 
