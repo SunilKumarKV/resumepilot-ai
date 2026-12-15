@@ -57,6 +57,7 @@ export default async function PlacementPage({ searchParams }: { searchParams: Pr
               <p>Minimum experience: {minimumExperienceYears === null ? "Unspecified" : `${minimumExperienceYears} years`}</p>
             </details>
             <Link className={linkClass} href={`/compare?jobSource=campus&jobId=${id}`}>Compare with {title}</Link>
+            <Link className={`${linkClass} ml-4`} href={`/compare/workspace?jobId=${id}`}>Compare alongside other jobs</Link>
             {applicationUrl && <a className={`${linkClass} ml-4`} href={applicationUrl} target="_blank" rel="noopener noreferrer">
               Apply on source
             </a>}

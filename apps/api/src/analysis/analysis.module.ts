@@ -48,6 +48,21 @@ class AnalysisController {
     return this.analysis.coach(checkedId(id), request.candidate.id, body);
   }
 
+  @Post("tailoring")
+  @HttpCode(200)
+  @UseGuards(OriginGuard)
+  @Header("Cache-Control", "private, no-store")
+  tailor(@Req() request: SessionRequest, @Param("id") id: string, @Body() body: unknown) {
+    return this.analysis.tailor(checkedId(id), request.candidate.id, body);
+  }
+
+  @Post("tailoring/save")
+  @UseGuards(OriginGuard)
+  @Header("Cache-Control", "private, no-store")
+  saveTailoring(@Req() request: SessionRequest, @Param("id") id: string, @Body() body: unknown) {
+    return this.analysis.saveTailoring(checkedId(id), request.candidate.id, body);
+  }
+
   @Patch()
   @UseGuards(OriginGuard)
   @Header("Cache-Control", "private, no-store")

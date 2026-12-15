@@ -72,12 +72,13 @@ class ResumesController {
 
   @Get()
   @Header("Cache-Control", "private, no-store")
-  list(@Req() request: SessionRequest) {
-    return this.database.resume.findMany({
+  async list(@Req() request: SessionRequest) {
+    const resumes = await this.database.resume.findMany({
       where: { userId: request.candidate.id },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      select: metadata,
+      select: { ...metadata, sourceResumeId: true },
     });
+    return resumes.map(({ sourceResumeId, ...resume }) => sourceResumeId ? { ...resume, sourceResumeId } : resume);
   }
 
   @Get(":id")
@@ -85,7 +86,7 @@ class ResumesController {
   async detail(@Req() request: SessionRequest, @Param("id") id: string) {
     const resume = await this.database.resume.findUnique({
       where: { id: resumeId(id), userId: request.candidate.id },
-      select: { ...metadata, extractedText: true },
+      select: { ...metadata, extractedText: true, sourceResumeId: true, tailoring: true },
     });
     if (!resume) throw new NotFoundException("Resume not found.");
     const readability = checkReadability(resume.extractedText);

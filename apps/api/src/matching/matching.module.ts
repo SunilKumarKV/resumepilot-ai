@@ -12,6 +12,8 @@ import { compareVersions, versionInput } from "./versions.js";
 import { LiveRecommendationsController } from "./live-recommendations.controller.js";
 import { rankCatalog } from "./recommendations.js";
 
+import { compareShortlist, rankResumes, resumeRankingInput, shortlistInput } from "./shortlist.js";
+
 const recommendationSchema = comparisonInput.pick({ resumeId: true });
 
 @Controller()
@@ -41,6 +43,30 @@ class MatchingController {
     if (!parsed.success) throw new BadRequestException("Select two different resumes and one job.");
     return this.db.$transaction(
       (transaction) => compareVersions(transaction, request.candidate.id, parsed.data),
+      { isolationLevel: "RepeatableRead" },
+    );
+  }
+
+  @Post("compare-jobs")
+  @HttpCode(200)
+  @Header("Cache-Control", "private, no-store")
+  async shortlist(@Req() request: SessionRequest, @Body() body: unknown) {
+    const parsed = shortlistInput.safeParse(body);
+    if (!parsed.success) throw new BadRequestException("Select two or three distinct live jobs and one resume.");
+    return this.db.$transaction(
+      (db) => compareShortlist(db, request.candidate.id, parsed.data),
+      { isolationLevel: "RepeatableRead" },
+    );
+  }
+
+  @Post("rank-resumes")
+  @HttpCode(200)
+  @Header("Cache-Control", "private, no-store")
+  async rank(@Req() request: SessionRequest, @Body() body: unknown) {
+    const parsed = resumeRankingInput.safeParse(body);
+    if (!parsed.success) throw new BadRequestException("Select a job and between two and twenty different resumes.");
+    return this.db.$transaction(
+      (db) => rankResumes(db, request.candidate.id, parsed.data),
       { isolationLevel: "RepeatableRead" },
     );
   }

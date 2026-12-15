@@ -71,6 +71,7 @@ export default async function LiveRecommendationsPage({ searchParams }: {
             {job.priorityGap && <p>Top gap: {job.priorityGap.requirement} · {job.priorityGap.reason} {job.priorityGap.nextStep}</p>}
             <p>Matching saved preferences: {job.matchingPreferences.join(", ") || "None"}</p>
             <Link className={linkClass} href={`/compare?${new URLSearchParams({ jobId: job.id, jobSource: "campus", resumeId })}`}>Compare {job.title}</Link>
+            <Link className={`${linkClass} ml-3`} href={`/compare/workspace?${new URLSearchParams({ jobId: job.id, resumeId })}`}>Compare alongside other jobs</Link>
             {job.applicationUrl && <a className={`${linkClass} ml-3`} href={job.applicationUrl} target="_blank" rel="noopener noreferrer">Apply on source</a>}
           </li>)}
         </ul>

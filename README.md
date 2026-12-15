@@ -294,3 +294,29 @@ PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and 
 | 15. Placement opportunity tracking | Implemented in PR 15 |
 | 16. Application status tracking | Implemented in PR 14 |
 | 17. Placement progress dashboard | Planned |
+
+### Compare live jobs and tailor a resume
+
+Open **Compare alongside other jobs** from Live Jobs or Live Recommendations.
+Choose two or three open listings and one reviewed resume. Each card shows
+the existing Job Match Score, required-skill coverage, gaps and any published
+closing date. If a job closes or becomes inaccessible, replace the indicated
+selection. **Choose** opens resume ranking for that job. Select two to twenty
+reviewed versions and rank them. The order uses the unrounded Job Match Score,
+with equal underlying scores marked as ties. ATS Readiness is displayed
+separately. Both comparison flows use the same closed-range experience policy
+as Compare, which does not depend on the current date.
+
+Choose a version and approve the data transfer to generate a draft. The AI
+receives the job title, required and preferred skills, minimum experience,
+and up to 24 reviewed facts from matching skills, projects, internships and
+work history. It receives fact identifiers and short names/details after
+contact filtering. The server uses the returned fact identifiers to render
+a summary and up to three bullets. It never sends the raw PDF, full extracted
+text or evidence excerpts. The existing fake provider supports the local demo.
+
+Review, edit, and accept individual suggestions, then save a draft profile
+revision. The revision copies the reviewed evidence and stores approved wording
+separately, so wording alone leaves the match score unchanged. The source
+upload, readiness diagnostic and earlier reports remain available. Deleting the
+source resume also removes its tailored drafts and their associated reports.
