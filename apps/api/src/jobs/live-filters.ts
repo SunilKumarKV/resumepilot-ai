@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { Prisma } from "../generated/prisma/client.js";
-import { campusJobWhere } from "../placement/access.js";
+import { campusJobWhere, utcDay } from "../placement/access.js";
 
 const text = z.string().trim().max(800).refine((value) => !value.includes("\0"));
-const choices = text.transform((value) => value.split(";").map((entry) => entry.trim()).filter(Boolean))
-  .pipe(z.array(z.string().max(80)).max(8));
+const choiceList = z.array(z.string().trim().min(1).max(80).refine((value) => !value.includes("\0"))).max(8);
+const choices = text.transform((value) => value.split(";").map((entry) => entry.trim()).filter(Boolean)).pipe(choiceList);
 
 export const liveFilters = z.strictObject({
   q: text.optional(),
@@ -16,10 +16,17 @@ export const liveFilters = z.strictObject({
   postedSince: z.union([z.literal(""), z.iso.date()]).optional(),
 });
 
+export const storedLiveFilters = liveFilters.extend({
+  roles: choiceList.optional(),
+  location: choiceList.optional(),
+  workMode: choiceList.optional(),
+  employmentType: choiceList.optional(),
+});
+
 export type LiveFilters = z.output<typeof liveFilters>;
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
 
-export async function filteredCampusJobs(db: Prisma.TransactionClient, userId: string, filters: LiveFilters) {
+export async function filteredCampusJobs(db: Prisma.TransactionClient, userId: string, filters: LiveFilters, now = new Date()) {
   const { q, roles, location, workMode, employmentType, experience, postedSince } = filters;
   const and: Prisma.CampusJobWhereInput[] = [];
   if (q) {
@@ -27,7 +34,7 @@ export async function filteredCampusJobs(db: Prisma.TransactionClient, userId: s
       SELECT j.id FROM campus_jobs j
       JOIN placement_memberships m ON m.cell_id = j.cell_id
       WHERE m.user_id = ${userId}::uuid AND m.role = 'student'
-        AND j.status = 'published' AND (j.closing_date IS NULL OR j.closing_date >= (now() AT TIME ZONE 'UTC')::date)
+        AND j.status = 'published' AND (j.closing_date IS NULL OR j.closing_date >= ${utcDay(now).toISOString().slice(0, 10)}::date)
         AND EXISTS (SELECT 1 FROM unnest(j.required_skills || j.preferred_skills) AS skill
                     WHERE strpos(lower(skill), lower(${q})) > 0)
     `;
@@ -45,5 +52,5 @@ export async function filteredCampusJobs(db: Prisma.TransactionClient, userId: s
   if (experience === "experienced") and.push({ minimumExperienceYears: { gt: 0 } });
   if (experience === "unspecified") and.push({ minimumExperienceYears: null });
   if (postedSince) and.push({ postingDate: { gte: new Date(`${postedSince}T00:00:00Z`) } });
-  return { ...campusJobWhere(userId), AND: and };
+  return { ...campusJobWhere(userId, now), AND: and };
 }

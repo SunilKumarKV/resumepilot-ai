@@ -1,0 +1,29 @@
+import Link from "next/link";
+import { linkClass } from "../../components/form-feedback";
+import { TrackApplication } from "../../components/track-application";
+import type { CampusJob } from "./placement-api";
+
+export function LiveJobCard({ job }: { job: CampusJob }) {
+  const { id, title, cell, description, company, requiredSkills, preferredSkills, minimumExperienceYears,
+    location, workMode, employmentType, postingDate, closingDate, applicationUrl } = job;
+  return <>
+    <p className="text-sm text-slate-700">{cell.name} · {company || "Company unspecified"}</p>
+    <h3 className="text-lg font-semibold">{title}</h3>
+    <p className="text-sm">{[location, workMode, employmentType].filter(Boolean).join(" · ") || "Location and work details unspecified"}</p>
+    <p className="text-sm">{postingDate && `Posted ${postingDate.slice(0, 10)}`}{postingDate && closingDate && " · "}
+      {closingDate && `Closes ${closingDate.slice(0, 10)} UTC`}</p>
+    <details className="my-2">
+      <summary className="cursor-pointer font-medium">View job requirements</summary>
+      <p className="mt-2 whitespace-pre-wrap wrap-anywhere">{description}</p>
+      <p className="mt-2">Required: {requiredSkills.join(", ") || "Unspecified"}</p>
+      <p>Preferred: {preferredSkills.join(", ") || "Unspecified"}</p>
+      <p>Minimum experience: {minimumExperienceYears === null ? "Unspecified" : `${minimumExperienceYears} years`}</p>
+    </details>
+    <div className="flex flex-wrap gap-x-4 gap-y-2">
+      <Link className={linkClass} href={`/compare?jobSource=campus&jobId=${id}`}>Compare with {title}</Link>
+      <Link className={linkClass} href={`/compare/workspace?jobId=${id}`}>Compare alongside other jobs</Link>
+      {applicationUrl && <a className={linkClass} href={applicationUrl} target="_blank" rel="noopener noreferrer">Apply on source</a>}
+    </div>
+    <TrackApplication jobId={id} jobSource="campus" />
+  </>;
+}

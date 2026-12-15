@@ -10,11 +10,12 @@ const stages = { to_apply: "To Apply", applied: "Applied", interview: "Interview
 type Stage = keyof typeof stages;
 type Application = {
   id: string; jobTitle: string; company: string | null; sample: boolean; stage: Stage; campusName: string | null;
+  liveListing: { availability: "open" | "closed"; closingDate: string | null; applicationUrl: string | null } | null;
   resumeSelected: boolean; resume: ResumeOption | null;
 };
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 
-export function ApplicationTracker({ initial, resumes, initialSource }: { initial: Application[]; resumes: ResumeOption[]; initialSource: "all" | "practice" }) {
+export function ApplicationTracker({ initial, resumes, reviewed, initialSource }: { initial: Application[]; resumes: ResumeOption[]; reviewed: { id: string }[]; initialSource: "all" | "practice" }) {
   const router = useRouter();
   const [applications, setApplications] = useState(initial);
   const [source, setSource] = useState<"all" | "live" | "practice">(initialSource);
@@ -76,7 +77,7 @@ export function ApplicationTracker({ initial, resumes, initialSource }: { initia
       {notice && <p role="status" className="mt-3 text-teal-800">{notice}</p>}
       {error && <p role="alert" className="mt-3 text-red-800">{error}</p>}
       {shown.length === 0 && <p className="mt-5">
-        {applications.length === 0 ? "Track a saved or sample job from Jobs or Compare." : source === "all" ? "No applications at this stage." : "No applications match these filters."}
+        {applications.length === 0 ? "Track a job from Live Jobs, Jobs, or Compare." : source === "all" ? "No applications at this stage." : "No applications match these filters."}
       </p>}
       <ul className="mt-5 space-y-4">
         {shown.map((item) => (
@@ -85,6 +86,12 @@ export function ApplicationTracker({ initial, resumes, initialSource }: { initia
             <p className="text-sm text-slate-700">
               {[item.company, item.sample ? "Sample job · demo entry" : item.campusName ? `Campus · ${item.campusName}` : "Private job description"].filter(Boolean).join(" · ")}
             </p>
+            {item.campusName && <p className="mt-2 text-sm">
+              {item.liveListing ? `Listing ${item.liveListing.availability}` : "Current listing unavailable"}
+              {item.liveListing?.closingDate && ` · Closes ${item.liveListing.closingDate.slice(0, 10)} UTC`}
+            </p>}
+            {item.liveListing?.applicationUrl && <a className={linkClass} href={item.liveListing.applicationUrl}
+              target="_blank" rel="noopener noreferrer">Apply on source</a>}
             <fieldset disabled={Boolean(pending)} aria-busy={pending === item.id} className="mt-3 grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="block font-medium" htmlFor={`stage-${item.id}`}>Stage</label>
@@ -99,12 +106,15 @@ export function ApplicationTracker({ initial, resumes, initialSource }: { initia
                   onChange={(event) => void change(item.id, { resumeId: event.target.value || null })}>
                   {item.resumeSelected && !item.resume && <option value="unavailable" disabled>Resume unavailable</option>}
                   <option value="">No resume selected</option>
-                  {resumes.map(({ id, fileName, createdAt }) => <option key={id} value={id}>
-                    {fileName} · {date.format(new Date(createdAt))} UTC
+                  {resumes.filter(({ id }) => !item.campusName || id === item.resume?.id || reviewed.some((resume) => resume.id === id))
+                    .map(({ id, fileName, createdAt, sourceResumeId }) => <option key={id} value={id}>
+                    {fileName}{sourceResumeId ? " · Draft profile revision" : ""} · {date.format(new Date(createdAt))} UTC
                   </option>)}
                 </select>
               </div>
             </fieldset>
+            {item.campusName && item.stage === "to_apply" && <button type="button" className={`${linkClass} mr-4`}
+              disabled={Boolean(pending)} onClick={() => void change(item.id, { stage: "applied" })}>Mark as Applied</button>}
             <button type="button" disabled={Boolean(pending)} className="mt-4 font-semibold text-red-800 hover:underline"
               onClick={() => void change(item.id)}>Delete application</button>
           </li>

@@ -46,6 +46,17 @@ export class CampusJobsController {
     return { listings: rows.slice(0, size), next: rows.length > size ? rows[size - 1].id : null };
   }
 
+  @Get("live-jobs/:id")
+  @Header("Cache-Control", "private, no-store")
+  async listing(@Req() request: SessionRequest, @Param("id") id: string) {
+    if (!z.uuid().safeParse(id).success) throw missingJob();
+    const job = await this.db.campusJob.findUnique({
+      where: { id, ...campusJobWhere(request.candidate.id) }, select: campusFields,
+    });
+    if (!job) throw missingJob();
+    return job;
+  }
+
   @Get("placement/cells/:cellId/jobs")
   @Header("Cache-Control", "private, no-store")
   manage(@Req() request: SessionRequest, @Param("cellId") cellId: string) {

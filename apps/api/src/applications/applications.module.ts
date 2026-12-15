@@ -10,12 +10,12 @@ import { SessionGuard } from "../accounts/session.service.js";
 import type { SessionRequest } from "../accounts/session.service.js";
 import { DatabaseModule, DatabaseService } from "../database/database.module.js";
 import { Prisma } from "../generated/prisma/client.js";
-import { campusJobWhere } from "../placement/access.js";
+import { campusJobWhere, utcDay } from "../placement/access.js";
 import { ApplicationStage } from "../generated/prisma/enums.js";
 
 const select = {
   id: true, jobTitle: true, company: true, sample: true, campusName: true, stage: true,
-  resumeSelected: true, resume: { select: { id: true, fileName: true, createdAt: true } },
+  campusJobId: true, resumeSelected: true, resume: { select: { id: true, fileName: true, createdAt: true, sourceResumeId: true } },
   createdAt: true, updatedAt: true,
 } as const;
 const createInput = z.strictObject({
@@ -34,8 +34,34 @@ function applicationId(value: string) {
   return value;
 }
 
-async function requireResume(db: Prisma.TransactionClient, id: string | null | undefined, userId: string) {
-  if (id && !await db.resume.findUnique({ where: { id, userId }, select: { id: true } })) throw resumeMissing();
+async function requireResume(db: Prisma.TransactionClient, id: string | null | undefined, userId: string, reviewed: boolean) {
+  if (id && !await db.resume.findUnique({
+    where: { id, userId, ...(reviewed && { analysis: { is: { OR: [
+      { extraction: { not: Prisma.AnyNull } }, { edits: { not: Prisma.AnyNull } },
+    ] } } }) },
+    select: { id: true },
+  })) throw resumeMissing();
+}
+
+type TrackedApplication = Prisma.ApplicationGetPayload<{ select: typeof select }>;
+
+async function currentListings(db: Prisma.TransactionClient, userId: string, applications: TrackedApplication[]) {
+  const ids = applications.flatMap(({ campusJobId }) => campusJobId ? [campusJobId] : []);
+  const jobs = ids.length ? await db.campusJob.findMany({
+    where: { id: { in: ids }, status: { in: ["published", "closed", "archived"] }, cell: campusJobWhere(userId).cell },
+    select: { id: true, status: true, closingDate: true, applicationUrl: true },
+  }) : [];
+  const byId = new Map(jobs.map((job) => [job.id, job]));
+  const today = utcDay();
+  return applications.map(({ campusJobId, ...application }) => {
+    const job = campusJobId ? byId.get(campusJobId) : undefined;
+    if (!job) return { ...application, liveListing: null };
+    const open = job.status === "published" && (!job.closingDate || job.closingDate >= today);
+    return { ...application, liveListing: {
+      id: job.id, availability: open ? "open" : "closed",
+      closingDate: job.closingDate, applicationUrl: open ? job.applicationUrl : null,
+    } };
+  });
 }
 
 @Controller("applications")
@@ -46,9 +72,10 @@ class ApplicationsController {
   @Get()
   @Header("Cache-Control", "private, no-store")
   list(@Req() request: SessionRequest) {
-    return this.db.application.findMany({
-      where: { userId: request.candidate.id }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], select,
-    });
+    const userId = request.candidate.id;
+    return this.db.$transaction(async (tx) => currentListings(tx, userId, await tx.application.findMany({
+      where: { userId }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], select,
+    })), { isolationLevel: "RepeatableRead" });
   }
 
   @Post()
@@ -85,10 +112,10 @@ class ApplicationsController {
           if (!job) throw new NotFoundException("Job not found.");
           const sample = jobSource === "sample" || ("practice" in job && job.practice === true);
           const campusName = campus?.cell.name ?? null;
-          await requireResume(transaction, resumeId, userId);
+          await requireResume(transaction, resumeId, userId, Boolean(campus));
           return transaction.application.create({
             data: { userId, jobTitle: job.title, company: job.company, sample, campusName, requestId, requestFingerprint,
-              resumeId, resumeSelected: Boolean(resumeId) },
+              campusJobId: campus ? jobId : undefined, resumeId, resumeSelected: Boolean(resumeId) },
             select: { id: true },
           });
         }, { isolationLevel: "RepeatableRead" });
@@ -113,13 +140,16 @@ class ApplicationsController {
     const where = { id: applicationId(id), userId };
     try {
       return await this.db.$transaction(async (transaction) => {
-        if (!await transaction.application.findUnique({ where, select: { id: true } })) throw applicationMissing();
-        await requireResume(transaction, resumeId, userId);
-        return transaction.application.update({
+        const application = await transaction.application.findUnique({ where, select: { campusName: true } });
+        if (!application) throw applicationMissing();
+        await requireResume(transaction, resumeId, userId, Boolean(application.campusName));
+        const updated = await transaction.application.update({
           where,
           data: { stage, ...(resumeId === undefined ? {} : { resumeId, resumeSelected: Boolean(resumeId) }) },
           select,
         });
+        const [result] = await currentListings(transaction, userId, [updated]);
+        return result;
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
