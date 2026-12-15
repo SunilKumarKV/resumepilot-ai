@@ -118,6 +118,16 @@ test("campus jobs and shared summaries stay scoped, and revocation, deletion and
   assert.equal((await send(outsider, "PATCH", `${otherBase}/jobs/${jobId}/status`, { status: "published" })).status, 404);
   assert.deepEqual(await (await send(student, "GET", "/campus-jobs")).json(), []);
   assert.equal((await send(coordinator, "PATCH", statusPath, { status: "published" })).status, 200);
+  const live = await (await send(student, "GET", "/live-jobs")).json();
+  assert.equal(live.listings[0].id, jobId);
+  assert.deepEqual((await (await send(outsider, "GET", "/live-jobs")).json()).listings, []);
+  const expired = await db.campusJob.create({ data: {
+    cellId, title: "Expired listing", description: "Synthetic", status: "published", closingDate: new Date("2020-01-01"),
+  } });
+  assert.deepEqual((await (await send(student, "GET", "/live-jobs")).json()).listings.map(({ id }) => id), [jobId]);
+  assert.equal((await send(coordinator, "PATCH", `${base}/jobs/${expired.id}/status`, { status: "published" })).status, 400);
+  await send(coordinator, "GET", `${base}/jobs`);
+  assert.equal((await db.campusJob.findUnique({ where: { id: expired.id } })).status, "closed");
   const listings = await send(student, "GET", "/campus-jobs");
   assert.equal(listings.headers.get("cache-control"), "private, no-store");
   assert.equal((await listings.json())[0].cell.name, "Synthetic College");
@@ -179,7 +189,7 @@ test("campus jobs and shared summaries stay scoped, and revocation, deletion and
   assert.equal((await send(coordinator, "GET", `${ownerPath}/pdf`)).status, 404);
   assert.equal((await send(coordinator, "GET", `/resumes/${resume.id}`)).status, 404);
 
-  assert.equal((await send(coordinator, "PATCH", statusPath, { status: "archived" })).status, 200);
+  assert.equal((await send(coordinator, "PATCH", statusPath, { status: "closed" })).status, 200);
   assert.deepEqual(await (await send(student, "GET", "/campus-jobs")).json(), []);
   assert.equal((await send(student, "POST", "/compare", selection)).status, 404);
   const retained = await (await send(student, "GET", ownerPath)).json();
@@ -202,4 +212,39 @@ test("campus jobs and shared summaries stay scoped, and revocation, deletion and
   assert.equal((await send(student, "PUT", grantPath)).status, 204);
   assert.equal((await send(student, "DELETE", ownerPath)).status, 204);
   assert.equal((await send(coordinator, "GET", sharedPath)).status, 404);
+});
+
+test("live discovery pages only open campus listings and retains supplied metadata", async (t) => {
+  const { db, candidate, cell, send } = await start(t);
+  const coordinator = await candidate();
+  const student = await candidate();
+  const cellId = await cell(coordinator);
+  await db.placementMembership.create({ data: { cellId, userId: student.id, role: "student" } });
+  const path = `/placement/cells/${cellId}/jobs`;
+  const fields = {
+    title: "Synthetic Developer", description: "Synthetic details", company: "Example Studio", location: "Bengaluru",
+    workMode: "Hybrid", employmentType: "Internship", postingDate: "2025-12-01",
+    applicationUrl: "https://careers.example.test/jobs/123", minimumExperienceYears: 0,
+  };
+  assert.equal((await send(coordinator, "POST", path, { ...fields, applicationUrl: "javascript:alert(1)" })).status, 400);
+  assert.equal((await send(coordinator, "POST", path, { ...fields, closingDate: "2025-11-30" })).status, 400);
+  const response = await send(coordinator, "POST", path, fields);
+  assert.equal(response.status, 201);
+  const job = await response.json();
+  assert.equal(job.minimumExperienceYears, 0);
+  assert.equal(job.closingDate, null);
+  assert.equal(job.postingDate, "2025-12-01T00:00:00.000Z");
+  assert.equal(job.applicationUrl, fields.applicationUrl);
+  assert.equal(job.workMode, "Hybrid");
+  assert.equal(job.employmentType, "Internship");
+  assert.equal((await send(coordinator, "PATCH", `${path}/${job.id}/status`, { status: "published" })).status, 200);
+  await db.campusJob.createMany({ data: Array.from({ length: 12 }, (_, i) => ({
+    cellId, title: `Synthetic role ${i}`, description: "Synthetic", status: "published",
+  })) });
+  const first = await (await send(student, "GET", "/live-jobs")).json();
+  const second = await (await send(student, "GET", `/live-jobs?after=${first.next}`)).json();
+  assert.equal(first.listings.length, 12);
+  assert.equal(second.listings.length, 1);
+  assert.equal(second.next, null);
+  assert.equal(new Set([...first.listings, ...second.listings].map(({ id }) => id)).size, 13);
 });

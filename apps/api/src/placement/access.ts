@@ -10,9 +10,14 @@ export function placementId(value: string) {
   return value;
 }
 
+export function utcDay(now = new Date()) {
+  return new Date(`${now.toISOString().slice(0, 10)}T00:00:00Z`);
+}
+
 export function campusJobWhere(userId: string) {
   return {
     status: "published" as const,
+    OR: [{ closingDate: null }, { closingDate: { gte: utcDay() } }],
     cell: { memberships: { some: { userId, role: "student" as const } } },
   };
 }

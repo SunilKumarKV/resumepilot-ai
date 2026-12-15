@@ -8,15 +8,17 @@ import type { CampusJob, Membership } from "./placement-api";
 
 export const metadata: Metadata = { title: "Placement Cell" };
 
-export default async function PlacementPage() {
+export default async function PlacementPage({ searchParams }: { searchParams: Promise<{ after?: string }> }) {
+  const { after } = await searchParams;
+  const cursor = typeof after === "string" ? `?after=${encodeURIComponent(after)}` : "";
   const [memberships, listings] = await Promise.all([
-    placementRequest("/placement/memberships"), placementRequest("/campus-jobs"),
+    placementRequest("/placement/memberships"), placementRequest(`/live-jobs${cursor}`),
   ]);
   if (!memberships?.ok || !listings?.ok) return (
     <AccountLayout title="Placement Cell"><RetryPanel message="Placement information could not be loaded." /></AccountLayout>
   );
   const cells: Membership[] = await memberships.json();
-  const jobs: CampusJob[] = await listings.json();
+  const { listings: jobs, next }: { listings: CampusJob[]; next: string | null } = await listings.json();
 
   return (
     <AccountLayout title="Placement Cell" wide>
@@ -29,13 +31,16 @@ export default async function PlacementPage() {
           </li>)}
         </ul>
       ) : <p>Ask your placement coordinator for an invitation to join your campus.</p>}
-      <h2 className="mt-6 text-xl font-semibold">Published campus jobs</h2>
+      <h2 id="live-jobs" className="mt-6 text-xl font-semibold">Live Jobs</h2>
       {!jobs.length && <p className="mt-2">No published campus jobs are available to you. <Link href="/jobs" className={linkClass}>Paste a job description</Link> to compare.</p>}
       <ul className="mt-3 space-y-3">
-        {jobs.map(({ id, title, cell, description, company, requiredSkills, preferredSkills, minimumExperienceYears }) => (
+        {jobs.map(({ id, title, cell, description, company, requiredSkills, preferredSkills, minimumExperienceYears, location, workMode, employmentType, postingDate, closingDate, applicationUrl }) => (
           <li key={id} className="rounded-lg border border-stone-300 p-4">
-            <p className="text-sm text-slate-700">{cell.name}{company && ` · ${company}`}</p>
+            <p className="text-sm text-slate-700">{cell.name} · {company || "Company unspecified"}</p>
             <h3 className="text-lg font-semibold">{title}</h3>
+            <p className="text-sm">{[location, workMode, employmentType].filter(Boolean).join(" · ") || "Location and work details unspecified"}</p>
+            <p className="text-sm">{postingDate && `Posted ${postingDate.slice(0, 10)}`}{postingDate && closingDate && " · "}
+              {closingDate && `Closes ${closingDate.slice(0, 10)} UTC`}</p>
             <details className="my-2">
               <summary className="cursor-pointer font-medium">View job requirements</summary>
               <p className="mt-2 whitespace-pre-wrap wrap-anywhere">{description}</p>
@@ -44,9 +49,16 @@ export default async function PlacementPage() {
               <p>Minimum experience: {minimumExperienceYears === null ? "Unspecified" : `${minimumExperienceYears} years`}</p>
             </details>
             <Link className={linkClass} href={`/compare?jobSource=campus&jobId=${id}`}>Compare with {title}</Link>
+            {applicationUrl && <a className={`${linkClass} ml-4`} href={applicationUrl} target="_blank" rel="noopener noreferrer">
+              Apply on source
+            </a>}
           </li>
         ))}
       </ul>
+      <nav aria-label="Live jobs pages" className="mt-3 flex gap-4">
+        {cursor && <Link className={linkClass} href="/placement#live-jobs">First page</Link>}
+        {next && <Link className={linkClass} href={`/placement?after=${next}#live-jobs`}>Next page</Link>}
+      </nav>
     </AccountLayout>
   );
 }

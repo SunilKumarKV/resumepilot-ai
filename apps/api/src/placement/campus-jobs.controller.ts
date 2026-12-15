@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Get, Header, Inject, NotFoundException, Param, Patch, Post, Put, Req, UseGuards,
+  BadRequestException, Body, Controller, Get, Header, Inject, NotFoundException, Param, Patch, Post, Put, Query, Req, UseGuards,
 } from "@nestjs/common";
 import { z } from "zod";
 import { OriginGuard } from "../accounts/origin.guard.js";
@@ -7,12 +7,15 @@ import { SessionGuard } from "../accounts/session.service.js";
 import type { SessionRequest } from "../accounts/session.service.js";
 import { validate } from "../accounts/validation.js";
 import { DatabaseService } from "../database/database.module.js";
-import { jobInput } from "../jobs/job-input.js";
+import { campusJobInput } from "../jobs/job-input.js";
 import { detailFields } from "../jobs/jobs.module.js";
-import { asCoordinator, campusJobWhere, placementId } from "./access.js";
+import { asCoordinator, campusJobWhere, placementId, utcDay } from "./access.js";
 
-const campusFields = { ...detailFields, status: true, cell: { select: { id: true, name: true } } } as const;
-const statusInput = z.strictObject({ status: z.enum(["published", "archived"]) });
+const campusFields = {
+  ...detailFields, status: true, workMode: true, employmentType: true, applicationUrl: true,
+  postingDate: true, closingDate: true, cell: { select: { id: true, name: true } } } as const;
+const statusInput = z.strictObject({ status: z.enum(["published", "closed", "archived"]) });
+const pageInput = z.strictObject({ after: z.uuid().optional() });
 const missingJob = () => new NotFoundException("Campus listing not found.");
 
 @Controller()
@@ -29,12 +32,29 @@ export class CampusJobsController {
     });
   }
 
+  @Get("live-jobs")
+  @Header("Cache-Control", "private, no-store")
+  async discover(@Req() request: SessionRequest, @Query() query: unknown) {
+    const { after } = validate(pageInput, query);
+    const size = 12;
+    const rows = await this.db.campusJob.findMany({
+      where: { ...campusJobWhere(request.candidate.id), ...(after && { id: { gt: after } }) },
+      orderBy: { id: "asc" }, take: size + 1, select: campusFields,
+    });
+    return { listings: rows.slice(0, size), next: rows.length > size ? rows[size - 1].id : null };
+  }
+
   @Get("placement/cells/:cellId/jobs")
   @Header("Cache-Control", "private, no-store")
   manage(@Req() request: SessionRequest, @Param("cellId") cellId: string) {
-    return asCoordinator(this.db, cellId, request.candidate.id, (tx) => tx.campusJob.findMany({
-      where: { cellId }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], select: campusFields,
-    }));
+    return asCoordinator(this.db, cellId, request.candidate.id, async (tx) => {
+      await tx.campusJob.updateMany({
+        where: { cellId, status: "published", closingDate: { lt: utcDay() } }, data: { status: "closed" },
+      });
+      return tx.campusJob.findMany({
+        where: { cellId }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], select: campusFields,
+      });
+    });
   }
 
   @Post("placement/cells/:cellId/jobs")
@@ -42,7 +62,7 @@ export class CampusJobsController {
   @Header("Cache-Control", "private, no-store")
   create(@Req() request: SessionRequest, @Param("cellId") cellId: string, @Body() body: unknown) {
     return asCoordinator(this.db, cellId, request.candidate.id, (tx) => tx.campusJob.create({
-      data: { ...validate(jobInput, body), cellId }, select: campusFields,
+      data: { ...validate(campusJobInput, body), cellId }, select: campusFields,
     }));
   }
 
@@ -52,7 +72,7 @@ export class CampusJobsController {
   update(@Req() request: SessionRequest, @Param("cellId") cellId: string, @Param("id") id: string, @Body() body: unknown) {
     return asCoordinator(this.db, cellId, request.candidate.id, async (tx) => {
       const [job] = await tx.campusJob.updateManyAndReturn({
-        where: { id: placementId(id), cellId }, data: validate(jobInput, body), select: campusFields,
+        where: { id: placementId(id), cellId }, data: validate(campusJobInput, body), select: campusFields,
       });
       if (!job) throw missingJob();
       return job;
@@ -64,8 +84,15 @@ export class CampusJobsController {
   @Header("Cache-Control", "private, no-store")
   setStatus(@Req() request: SessionRequest, @Param("cellId") cellId: string, @Param("id") id: string, @Body() body: unknown) {
     return asCoordinator(this.db, cellId, request.candidate.id, async (tx) => {
+      const { status } = validate(statusInput, body);
+      const where = { id: placementId(id), cellId };
+      const current = await tx.campusJob.findUnique({ where, select: { closingDate: true } });
+      if (!current) throw missingJob();
+      if (status === "published" && current.closingDate && current.closingDate < utcDay()) {
+        throw new BadRequestException("Set a current closing date before publishing.");
+      }
       const [job] = await tx.campusJob.updateManyAndReturn({
-        where: { id: placementId(id), cellId }, data: validate(statusInput, body), select: campusFields,
+        where, data: { status }, select: campusFields,
       });
       if (!job) throw missingJob();
       return job;

@@ -45,7 +45,7 @@ export default async function JobsPage() {
         <p className="mt-1 text-sm text-[#40594b]">{campusJobs === null ? "The campus catalog could not be loaded." : campusJobs.length > 0
           ? "Your placement cell has published listings you can compare with your resume."
           : "No published campus listings are available to you. You can paste a job description below."}</p>
-        <Link href="/placement" className="mt-2 inline-block font-semibold text-teal-800 underline underline-offset-4">Campus jobs</Link>
+        <Link href="/placement#live-jobs" className="mt-2 inline-block font-semibold text-teal-800 underline underline-offset-4">Browse live jobs</Link>
       </section>
       <Link href="/compare" className="mb-5 inline-block font-semibold text-teal-800 underline underline-offset-4">Compare a resume and job</Link>
       <JobsWorkspace initialJobs={saved} samples={samples} />

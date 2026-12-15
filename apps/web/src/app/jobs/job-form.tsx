@@ -15,6 +15,17 @@ export type JobFields = {
   minimumExperienceYears: number | null;
   experienceNote: string | null;
 };
+export type CampusFields = {
+  workMode: string | null; employmentType: string | null; applicationUrl: string | null;
+  postingDate: string | null; closingDate: string | null;
+};
+const campusInputs = [
+  ["workMode", "Work mode", "text"],
+  ["employmentType", "Employment type", "text"],
+  ["applicationUrl", "Application URL", "url"],
+  ["postingDate", "Posting date", "date"],
+  ["closingDate", "Closing date (UTC)", "date"],
+] as const;
 export type Job = JobFields & { id: string; updatedAt: string; practice?: boolean };
 export type JobListing = Pick<Job, "id" | "title" | "company" | "location" | "minimumExperienceYears" | "practice">;
 
@@ -35,11 +46,12 @@ type FormValues = {
   experienceNote: string;
 };
 
-export function JobForm({ job, saving, error, onSave, onClose }: {
+export function JobForm({ job, campus, saving, error, onSave, onClose }: {
   job?: Job;
+  campus?: Partial<CampusFields>;
   saving: boolean;
   error: FormError | null;
-  onSave: (fields: JobFields) => Promise<void>;
+  onSave: (fields: JobFields & Partial<CampusFields>) => Promise<void>;
   onClose: () => void;
 }) {
   const [values, setValues] = useState<FormValues>({
@@ -52,6 +64,10 @@ export function JobForm({ job, saving, error, onSave, onClose }: {
     minimumExperienceYears: job?.minimumExperienceYears?.toString() ?? "",
     experienceNote: job?.experienceNote ?? "",
   });
+  const [details, setDetails] = useState(() =>
+    Object.fromEntries(campusInputs.map(([key, , type]) => [key, type === "date" ? campus?.[key]?.slice(0, 10) ?? "" : campus?.[key] ?? ""])),
+  );
+
   function change(field: keyof FormValues, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
   }
@@ -61,6 +77,7 @@ export function JobForm({ job, saving, error, onSave, onClose }: {
     const split = (value: string) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     void onSave({
       ...values,
+      ...(campus && Object.fromEntries(campusInputs.map(([key]) => [key, details[key] || null]))),
       company: values.company || null,
       location: values.location || null,
       requiredSkills: split(values.requiredSkills),
@@ -124,6 +141,16 @@ export function JobForm({ job, saving, error, onSave, onClose }: {
             <FieldError name="experienceNote" error={error?.fields?.experienceNote} />
           </div>
         </div>
+        {campus && <div className="space-y-3 md:col-span-2">
+          {campusInputs.map(([key, label, type]) => <div key={key}>
+            <label htmlFor={key} className="font-medium">{label}</label>
+            <input id={key} type={type} className={inputClass} value={details[key]}
+              maxLength={key === "applicationUrl" ? 2048 : 80}
+              onChange={(event) => setDetails({ ...details, [key]: event.target.value })}
+              {...fieldFeedback(key, error)} />
+            <FieldError name={key} error={error?.fields?.[key]} />
+          </div>)}
+        </div>}
       </fieldset>
       {error && <p role="alert" className="mt-4 text-sm font-medium text-red-800">{error.message}</p>}
       <div className="mt-4 flex gap-4">
