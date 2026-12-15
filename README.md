@@ -320,3 +320,47 @@ revision. The revision copies the reviewed evidence and stores approved wording
 separately, so wording alone leaves the match score unchanged. The source
 upload, readiness diagnostic and earlier reports remain available. Deleting the
 source resume also removes its tailored drafts and their associated reports.
+
+### Saved Live Jobs searches and in-app alerts
+
+On **Placement Cell → Live Jobs**, run a search, then enter a name and select
+**Save current search**. Each saved search can be reopened, renamed, updated
+with the currently applied filters, or deleted. Results always use current
+listing data and placement-cell membership.
+
+Digest frequency starts at Off. Choose Daily or Weekly and an IANA timezone such
+as `Asia/Kolkata`. The first check is at 09:00 local time the following day or
+seven days later, respectively. The baseline is captured when alerts are
+enabled or filters change. Subsequent checks identify newly matching open jobs.
+Overlapping searches and worker retries produce one in-app item per candidate
+and job. Turning off a search removes that search as a reason to show an alert.
+
+Deadline reminders are a separate, unchecked option in saved-search settings.
+With at least one reminder opt-in, the worker checks tracked open jobs whose
+deadline is today or within the next three UTC calendar days. A job gets one
+reminder per deadline date. Open **Job alerts** from Live Jobs to find eligible
+matches and reminders. The inbox checks current opt-ins and job access before
+showing alerts. Alert records contain listing references, with no resume text
+or score evidence.
+
+Apply migrations and build the API before running the worker:
+
+```sh
+pnpm --filter @resumepilot/api db:deploy
+pnpm --filter @resumepilot/api build
+pnpm --filter @resumepilot/api alerts:run
+```
+
+Set `DATABASE_URL` as a scheduler secret and run the same `alerts:run` command
+every 15 minutes from the built monorepo. The command exits nonzero on failed
+checks. The next invocation retries due work. The web and API services can run
+independently of the worker. Only in-app delivery is configured.
+
+To demo, use the synthetic campus workflow, save a search, enable a digest, and
+publish another matching job. When the digest is due, run the worker, open the
+alert, and select **Track Job**. In Applications choose a reviewed resume
+version. **Apply on source** opens the employer's site while **Mark as Applied**
+updates the stage. New campus tracker entries retain their original title and
+company after closure and show current status and deadline while access lasts.
+Older tracker entries preserve their snapshots because they have no reliable
+listing identifier to link back to the catalog.

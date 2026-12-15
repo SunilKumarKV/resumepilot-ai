@@ -6,6 +6,8 @@ import { NestFactory } from "@nestjs/core";
 import { AppModule } from "../dist/app.module.js";
 import { FakeResumeProvider } from "../dist/analysis/providers.js";
 import { emptyExtraction } from "../dist/analysis/schema.js";
+import { nextDigest } from "../dist/job-alerts/schedule.js";
+import { runJobAlerts } from "../dist/job-alerts/worker.js";
 import { DatabaseService } from "../dist/database/database.module.js";
 
 async function start(t) {
@@ -389,4 +391,103 @@ test("shortlists visible jobs, ranks tied resumes and saves grounded wording sep
   provider.mock.mockImplementation(async () => ({ bullets: [] }));
   assert.equal((await post(draftPath, draftInput)).status, 503);
   assert.equal(await db.resume.count({ where: { userId: student.id } }), 3);
+});
+
+test("job digests schedule 9 a.m. in the chosen timezone across daylight-saving changes", () => {
+  const friday = new Date("2026-03-06T14:00:00Z");
+  assert.equal(nextDigest(friday, "weekly", "America/New_York").toISOString(), "2026-03-13T13:00:00.000Z");
+  assert.equal(nextDigest(friday, "daily", "Asia/Kolkata").toISOString(), "2026-03-07T03:30:00.000Z");
+  assert.equal(nextDigest(new Date("2026-10-31T18:00:00Z"), "daily", "America/New_York").toISOString(), "2026-11-01T14:00:00.000Z");
+});
+
+test("saved searches round-trip filters and alert only for new visible matches and opted-in deadlines", async (t) => {
+  const { db, candidate, cell, send } = await start(t);
+  const student = await candidate();
+  const outsider = await candidate();
+  const cellId = await cell(outsider);
+  const otherCell = await cell(student);
+  await db.placementMembership.create({ data: { cellId, userId: student.id, role: "student" } });
+  const searches = "/saved-job-searches";
+  const inbox = async (user = student) => (await send(user, "GET", "/job-notifications")).json();
+  const filters = { q: "  SQL  ", workMode: "Remote; Hybrid", location: "  Bengaluru ", experience: "entry" };
+  const makeJob = (title, details = {}) => db.campusJob.create({ data: {
+    cellId, title, description: "Synthetic", status: "published", requiredSkills: ["SQL"],
+    location: "Bengaluru", workMode: "Remote", minimumExperienceYears: 0, ...details,
+  } });
+  const baseline = await makeJob("Baseline posting");
+  const closed = await makeJob("Closed posting", { status: "closed" });
+  await makeJob("Inaccessible posting", { cellId: otherCell });
+  const created = await send(student, "POST", searches, { name: "SQL roles", filters });
+  assert.equal(created.status, 201);
+  const first = await created.json();
+  assert.deepEqual(first.filters, { q: "SQL", workMode: ["Remote", "Hybrid"], location: ["Bengaluru"], experience: "entry" });
+  assert.equal(first.frequency, null);
+  assert.equal(first.deadlineReminders, false);
+  assert.deepEqual(await inbox(), []);
+  assert.deepEqual(await (await send(outsider, "GET", searches)).json(), []);
+  assert.equal((await send(outsider, "PATCH", `${searches}/${first.id}`, { name: "Other" })).status, 404);
+  assert.equal((await send(outsider, "DELETE", `${searches}/${first.id}`)).status, 404);
+  assert.equal((await send(student, "POST", searches, { name: "Invalid", filters: { campus: otherCell } })).status, 400);
+  assert.equal((await send(student, "PATCH", `${searches}/${first.id}`, { timezone: "Mars/Olympus" })).status, 400);
+  assert.equal((await send(student, "PATCH", `${searches}/${first.id}`, { frequency: "daily" }, "https://another.example.test")).status, 403);
+  const second = await (await send(student, "POST", searches, { name: "Overlap", filters: { q: "SQL" } })).json();
+  for (const search of [first, second]) {
+    const enabled = await send(student, "PATCH", `${searches}/${search.id}`, {
+      name: `${search.name} daily`, frequency: "daily", timezone: "Asia/Kolkata",
+    });
+    assert.equal(enabled.status, 200);
+    assert.match((await enabled.json()).nextCheckAt, /T03:30:00\.000Z$/);
+    const stored = await db.savedJobSearch.findUniqueOrThrow({ where: { id: search.id } });
+    assert.deepEqual(stored.matchedJobIds, [baseline.id]);
+  }
+  const soon = new Date();
+  soon.setUTCHours(0, 0, 0, 0);
+  soon.setUTCDate(soon.getUTCDate() + 2);
+  const fresh = await makeJob("New matching job", { applicationUrl: "https://careers.example.test/job", closingDate: soon });
+  const ignored = await makeJob("Wrong location", { location: "Other", requiredSkills: [] });
+  const discovered = await send(student, "GET", "/live-jobs?q=SQL&workMode=Remote%3BHybrid&location=Bengaluru&experience=entry");
+  assert.deepEqual((await discovered.json()).listings.map(({ id }) => id).sort(), [baseline.id, fresh.id].sort());
+  assert.equal((await send(outsider, "GET", `/live-jobs/${fresh.id}`)).status, 404);
+  assert.equal((await send(student, "GET", `/live-jobs/${closed.id}`)).status, 404);
+
+  await db.savedJobSearch.updateMany({ where: { userId: student.id }, data: { nextCheckAt: new Date(Date.now() - 60_000) } });
+  const results = await Promise.all([runJobAlerts(db), runJobAlerts(db)]);
+  assert.ok(results.every(({ errors }) => errors === 0));
+  assert.equal(results.reduce((total, { digests }) => total + digests, 0), 1);
+  assert.deepEqual((await inbox()).map(({ job, kind }) => [job.id, kind]), [[fresh.id, "match"]]);
+  assert.deepEqual(await inbox(outsider), []);
+
+  await send(student, "PATCH", `${searches}/${first.id}`, { frequency: null, deadlineReminders: true });
+  assert.equal((await inbox()).length, 1);
+  await send(student, "PATCH", `${searches}/${second.id}`, { filters: { workMode: "On-site" } });
+  assert.deepEqual(await inbox(), []);
+  assert.equal((await (await send(student, "GET", searches)).json()).find(({ id }) => id === second.id).filters.workMode[0], "On-site");
+
+  assert.equal((await send(student, "POST", "/applications", {
+    jobId: fresh.id, jobSource: "campus", requestId: randomUUID(),
+  })).status, 200);
+  const [tracked] = await (await send(student, "GET", "/applications")).json();
+  assert.equal(tracked.stage, "to_apply");
+  assert.equal(tracked.liveListing.applicationUrl, "https://careers.example.test/job");
+  const unreviewed = await db.resume.create({ data: {
+    userId: student.id, fileName: "Unreviewed.pdf", fileSize: 100, extractedText: "Synthetic",
+  } });
+  assert.equal((await send(student, "PATCH", `/applications/${tracked.id}`, { resumeId: unreviewed.id })).status, 404);
+  assert.equal((await runJobAlerts(db)).deadlines, 1);
+  assert.equal((await runJobAlerts(db)).deadlines, 0);
+  assert.deepEqual((await inbox()).map(({ kind }) => kind), ["deadline"]);
+
+  await db.campusJob.update({ where: { id: fresh.id }, data: { status: "closed" } });
+  assert.deepEqual(await inbox(), []);
+  const [historical] = await (await send(student, "GET", "/applications")).json();
+  assert.equal(historical.liveListing.availability, "closed");
+  assert.equal(historical.liveListing.applicationUrl, null);
+  assert.equal(historical.jobTitle, "New matching job");
+  await db.campusJob.update({ where: { id: fresh.id }, data: { status: "published" } });
+  assert.deepEqual((await inbox()).map(({ kind }) => kind), ["deadline"]);
+  await db.placementMembership.delete({ where: { cellId_userId: { cellId, userId: student.id } } });
+  assert.equal((await send(student, "GET", `/live-jobs/${ignored.id}`)).status, 404);
+  assert.deepEqual(await inbox(), []);
+  assert.equal((await (await send(student, "GET", "/applications")).json())[0].liveListing, null);
+  assert.equal((await send(student, "DELETE", `${searches}/${first.id}`)).status, 204);
 });

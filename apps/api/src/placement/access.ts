@@ -14,10 +14,10 @@ export function utcDay(now = new Date()) {
   return new Date(`${now.toISOString().slice(0, 10)}T00:00:00Z`);
 }
 
-export function campusJobWhere(userId: string) {
+export function campusJobWhere(userId: string, now = new Date()) {
   return {
     status: "published" as const,
-    OR: [{ closingDate: null }, { closingDate: { gte: utcDay() } }],
+    OR: [{ closingDate: null }, { closingDate: { gte: utcDay(now) } }],
     cell: { memberships: { some: { userId, role: "student" as const } } },
   };
 }

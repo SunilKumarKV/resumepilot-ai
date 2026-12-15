@@ -4,6 +4,8 @@ import { RetryPanel } from "../../components/retry-panel";
 import { AccountLayout } from "../../components/account-layout";
 import { linkClass } from "../../components/form-feedback";
 import { LiveFilters, readFilters } from "./live-filters";
+import { LiveJobCard } from "./live-job-card";
+import { SavedSearches } from "./saved-searches";
 import { placementRequest } from "./placement-api";
 import type { CampusJob, Membership } from "./placement-api";
 
@@ -16,8 +18,8 @@ export default async function PlacementPage({ searchParams }: { searchParams: Pr
   const cursor = typeof query.after === "string" ? query.after : undefined;
   const first = params.toString();
   if (cursor) params.set("after", cursor);
-  const [memberships, listings] = await Promise.all([
-    placementRequest("/placement/memberships"), placementRequest(`/live-jobs?${params}`),
+  const [memberships, listings, searches] = await Promise.all([
+    placementRequest("/placement/memberships"), placementRequest(`/live-jobs?${params}`), placementRequest("/saved-job-searches"),
   ]);
   if (!memberships?.ok || (!listings?.ok && listings?.status !== 400)) return (
     <AccountLayout title="Placement Cell"><RetryPanel message="Placement information could not be loaded." /></AccountLayout>
@@ -37,31 +39,15 @@ export default async function PlacementPage({ searchParams }: { searchParams: Pr
         </ul>
       ) : <p>Ask your placement coordinator for an invitation to join your campus.</p>}
       <h2 id="live-jobs" className="mt-6 text-xl font-semibold">Live Jobs</h2>
-      <form action="/placement#live-jobs"><LiveFilters filters={filters} /></form>
+      <form key={first} action="/placement#live-jobs"><LiveFilters filters={filters} /></form>
       <Link className={`${linkClass} mt-3 inline-block`} href="/recommendations/live">Live recommendations</Link>
       {!listings.ok && <p role="alert">Check the filter values and try again.</p>}
       {listings.ok && !jobs.length && <p className="mt-2">No published campus jobs are available to you. <Link href="/jobs" className={linkClass}>Paste a job description</Link> to compare.</p>}
+      {searches?.ok ? <SavedSearches initial={await searches.json()} filters={filters} />
+        : <RetryPanel message="Saved searches could not be loaded." />}
       <ul className="mt-3 space-y-3">
-        {jobs.map(({ id, title, cell, description, company, requiredSkills, preferredSkills, minimumExperienceYears, location, workMode, employmentType, postingDate, closingDate, applicationUrl }) => (
-          <li key={id} className="rounded-lg border border-stone-300 p-4">
-            <p className="text-sm text-slate-700">{cell.name} · {company || "Company unspecified"}</p>
-            <h3 className="text-lg font-semibold">{title}</h3>
-            <p className="text-sm">{[location, workMode, employmentType].filter(Boolean).join(" · ") || "Location and work details unspecified"}</p>
-            <p className="text-sm">{postingDate && `Posted ${postingDate.slice(0, 10)}`}{postingDate && closingDate && " · "}
-              {closingDate && `Closes ${closingDate.slice(0, 10)} UTC`}</p>
-            <details className="my-2">
-              <summary className="cursor-pointer font-medium">View job requirements</summary>
-              <p className="mt-2 whitespace-pre-wrap wrap-anywhere">{description}</p>
-              <p className="mt-2">Required: {requiredSkills.join(", ") || "Unspecified"}</p>
-              <p>Preferred: {preferredSkills.join(", ") || "Unspecified"}</p>
-              <p>Minimum experience: {minimumExperienceYears === null ? "Unspecified" : `${minimumExperienceYears} years`}</p>
-            </details>
-            <Link className={linkClass} href={`/compare?jobSource=campus&jobId=${id}`}>Compare with {title}</Link>
-            <Link className={`${linkClass} ml-4`} href={`/compare/workspace?jobId=${id}`}>Compare alongside other jobs</Link>
-            {applicationUrl && <a className={`${linkClass} ml-4`} href={applicationUrl} target="_blank" rel="noopener noreferrer">
-              Apply on source
-            </a>}
-          </li>
+        {jobs.map((job) => (
+          <li key={job.id} className="rounded-lg border border-stone-300 p-4"><LiveJobCard job={job} /></li>
         ))}
       </ul>
       <nav aria-label="Live jobs pages" className="mt-3 flex gap-4">

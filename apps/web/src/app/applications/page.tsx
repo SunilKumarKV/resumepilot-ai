@@ -14,16 +14,16 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   const session = jar.get("__Host-resumepilot_session") ?? jar.get("resumepilot_session");
   if (!session) redirect("/login");
 
-  const [applications, resumes] = await Promise.all(["/applications", "/resumes"].map((path) =>
+  const [applications, resumes, reviewed] = await Promise.all(["/applications", "/resumes", "/live-recommendations/options"].map((path) =>
     fetch(`${apiOrigin()}${path}`, {
       headers: { Cookie: `${session.name}=${session.value}` }, cache: "no-store",
     }).catch(() => null),
   ));
-  if (applications?.status === 401 || resumes?.status === 401) redirect("/login");
+  if (applications?.status === 401 || resumes?.status === 401 || reviewed?.status === 401) redirect("/login");
   return (
     <AccountLayout title="Applications" wide>
-      {applications?.ok && resumes?.ok
-        ? <ApplicationTracker initial={await applications.json()} resumes={await resumes.json()} initialSource={source === "practice" ? "practice" : "all"} />
+      {applications?.ok && resumes?.ok && reviewed?.ok
+        ? <ApplicationTracker initial={await applications.json()} resumes={await resumes.json()} reviewed={(await reviewed.json()).resumes} initialSource={source === "practice" ? "practice" : "all"} />
         : <RetryPanel message="Applications could not be loaded." />}
     </AccountLayout>
   );

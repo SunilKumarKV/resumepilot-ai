@@ -28,6 +28,8 @@ model User {
   profile      CareerProfile?
 
   placementMemberships PlacementMembership[]
+  savedJobSearches      SavedJobSearch[]
+  jobNotifications      JobNotification[]
 
   @@map("users")
 }
@@ -187,6 +189,8 @@ model Application {
   jobTitle           String           @map("job_title") @db.VarChar(120)
   company            String?          @db.VarChar(120)
   sample             Boolean
+  campusJobId        String?          @map("campus_job_id") @db.Uuid
+  campusJob          CampusJob?       @relation(fields: [campusJobId], references: [id], onDelete: SetNull)
   campusName         String?          @map("campus_name") @db.VarChar(120)
   stage              ApplicationStage @default(to_apply)
   resumeId           String?          @map("resume_id") @db.Uuid
@@ -199,6 +203,7 @@ model Application {
   @@unique([userId, requestId])
   @@index([userId, updatedAt, id])
   @@index([resumeId])
+  @@index([campusJobId])
   @@map("applications")
 }
 
@@ -281,6 +286,9 @@ model CampusJob {
   cell                   PlacementCell   @relation(fields: [cellId], references: [id], onDelete: Cascade)
 
   @@index([cellId, status, updatedAt])
+  applications Application[]
+  notifications JobNotification[]
+
   @@map("campus_jobs")
 }
 
@@ -295,4 +303,43 @@ model ReportSharingGrant {
   @@id([reportId, cellId])
   @@index([cellId, studentId])
   @@map("report_sharing_grants")
+}
+
+enum JobDigestFrequency {
+  daily
+  weekly
+}
+
+model SavedJobSearch {
+  id                String              @id @default(uuid()) @db.Uuid
+  userId            String              @map("user_id") @db.Uuid
+  name              String              @db.VarChar(80)
+  filters           Json
+  frequency         JobDigestFrequency?
+  timezone          String              @default("UTC") @db.VarChar(80)
+  deadlineReminders Boolean             @default(false) @map("deadline_reminders")
+  nextCheckAt       DateTime?           @map("next_check_at")
+  matchedJobIds     String[]            @default([]) @map("matched_job_ids") @db.Uuid
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt, id])
+  @@index([nextCheckAt])
+  @@map("saved_job_searches")
+}
+
+model JobNotification {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  jobId       String    @map("job_id") @db.Uuid
+  eventKey    String    @map("event_key") @db.VarChar(24)
+  searchIds   String[]  @default([]) @map("search_ids") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at")
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job         CampusJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, jobId, eventKey])
+  @@index([userId, createdAt, id])
+  @@index([jobId])
+  @@map("job_notifications")
 }

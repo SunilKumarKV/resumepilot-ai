@@ -1,3 +1,4 @@
+import { TrackApplication } from "../../../components/track-application";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountLayout } from "../../../components/account-layout";
@@ -73,6 +74,7 @@ export default async function LiveRecommendationsPage({ searchParams }: {
             <Link className={linkClass} href={`/compare?${new URLSearchParams({ jobId: job.id, jobSource: "campus", resumeId })}`}>Compare {job.title}</Link>
             <Link className={`${linkClass} ml-3`} href={`/compare/workspace?${new URLSearchParams({ jobId: job.id, resumeId })}`}>Compare alongside other jobs</Link>
             {job.applicationUrl && <a className={`${linkClass} ml-3`} href={job.applicationUrl} target="_blank" rel="noopener noreferrer">Apply on source</a>}
+            <TrackApplication jobId={job.id} jobSource="campus" />
           </li>)}
         </ul>
         <nav aria-label="Recommendation pages" className="mt-4 flex gap-4">
