@@ -1,3 +1,4 @@
+import { redirectExpiredSession } from "../../lib/expired-session";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { apiOrigin } from "../../../api-origin";
@@ -13,7 +14,7 @@ export async function comparisonOptions() {
   const [resumes, jobs, samples, campusJobs] = await Promise.all(
     ["/resumes", "/jobs", "/job-catalog", "/campus-jobs"].map((path) => fetch(`${origin}${path}`, options).catch(() => null)),
   );
-  if ([resumes, jobs, samples, campusJobs].some((response) => response?.status === 401)) redirect("/login");
+  if ([resumes, jobs, samples, campusJobs].some((response) => response?.status === 401)) await redirectExpiredSession();
   if (!resumes?.ok || !jobs?.ok || !samples?.ok || !campusJobs?.ok) return null;
 
   return {

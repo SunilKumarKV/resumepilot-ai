@@ -1,3 +1,4 @@
+import { redirectExpiredSession } from "../../lib/expired-session";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -22,7 +23,7 @@ export default async function ResumesPage({ searchParams }: { searchParams: Prom
     cache: "no-store" as const,
   };
   const response = await fetch(`${origin}/resumes`, options).catch(() => null);
-  if (response?.status === 401) redirect("/login");
+  if (response?.status === 401) await redirectExpiredSession();
   if (!response?.ok) {
     return (
       <AccountLayout title="Resumes">
@@ -34,7 +35,7 @@ export default async function ResumesPage({ searchParams }: { searchParams: Prom
   const resumes: ResumeMetadata[] = await response.json();
   const selected = resumes.find(({ id }) => id === resumeId);
   const detail = selected ? await fetch(`${origin}/resumes/${selected.id}`, options).catch(() => null) : null;
-  if (detail?.status === 401) redirect("/login");
+  if (detail?.status === 401) await redirectExpiredSession();
   const preview: ResumeDetail | null = detail?.ok ? await detail.json() : null;
   return (
     <AccountLayout title="Resumes">

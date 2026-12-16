@@ -1,6 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+
+import { expireSession } from "../../lib/session-feedback";
+
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { buttonClass, inputClass, linkClass } from "../../components/form-feedback";
@@ -25,7 +28,6 @@ export function ProjectCoach({ project, resumeId, provider, saving, onSave, onCl
   onSave: (projectId: string | undefined, title: string, text: string) => Promise<string | null>;
   onClose: () => void;
 }) {
-  const router = useRouter();
   const [target, setTarget] = useState(project?.id);
   const [values, setValues] = useState({
     title: project?.name ?? "", problem: "", tools: "", contribution: "", result: "", measurement: "",
@@ -62,7 +64,7 @@ export function ProjectCoach({ project, resumeId, provider, saving, onSave, onCl
           teamWork: mode === "team" ? teamWork : undefined,
         }),
       });
-      if (response.status === 401) router.replace("/login");
+      if (response.status === 401) expireSession();
       else if (!response.ok) {
         const failure = await response.json().catch(() => null);
         setError(typeof failure?.message === "string" ? failure.message : "Drafts could not be generated. Try again.");
@@ -84,15 +86,16 @@ export function ProjectCoach({ project, resumeId, provider, saving, onSave, onCl
     if (id) {
       setTarget(id);
       setNotice("Candidate-approved bullet saved.");
+      toast.success("Project bullet added.");
     }
   }
 
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text.trim());
-      setNotice("Bullet copied.");
+      toast.success("Bullet copied.");
     } catch {
-      setNotice("Clipboard is unavailable. Select the draft text to copy it.");
+      toast.error("Clipboard is unavailable. Select the draft text to copy it.");
     }
   }
 

@@ -1,3 +1,4 @@
+import { EmptyState } from "../../../components/ui/empty-state";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -29,7 +30,7 @@ export default async function CoordinatorPage({ params }: { params: Promise<{ ce
       <Link className={linkClass} href="/placement">Back to Placement Cell</Link>
       <section className="mt-6 space-y-3" aria-labelledby="shared-title">
         <h2 id="shared-title" className="text-xl font-semibold">Reports shared with this cell</h2>
-        {!shared.length && <p>No reports have been shared.</p>}
+        {!shared.length && <EmptyState message="No students have shared reports with this cell." action={{ label: "View student memberships", href: "#student-memberships" }} />}
         <ul className="space-y-2">
           {shared.map(({ id, jobTitle, score }) => <li key={id}>
             <Link className={linkClass} prefetch={false} href={`/placement/${cell.id}/reports/${id}`}>Open shared report for {jobTitle}</Link>

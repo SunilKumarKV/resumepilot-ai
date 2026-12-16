@@ -1,5 +1,9 @@
 "use client";
 
+import { toast } from "sonner";
+
+import { expireSession } from "../../../lib/session-feedback";
+
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "../../../components/ui/button";
@@ -10,20 +14,19 @@ export function DeleteReport({ id }: { id: string }) {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState("");
 
   async function remove() {
     setDeleting(true);
-    setError("");
     try {
       const response = await fetch(`/api/saved-analyses/${id}`, { method: "DELETE" });
-      if (response.status === 401) router.replace("/login");
+      if (response.status === 401) expireSession();
       else if (response.ok) {
+        toast.success("Report deleted.");
         router.replace("/dashboard");
         router.refresh();
-      } else setError((await readError(response)).message);
+      } else toast.error((await readError(response)).message);
     } catch {
-      setError("The report could not be deleted. Try again.");
+      toast.error("The report could not be deleted. Try again.");
     } finally {
       setDeleting(false);
     }
@@ -42,7 +45,6 @@ export function DeleteReport({ id }: { id: string }) {
           </Button>
           <Button variant="secondary" disabled={deleting} onClick={() => setConfirming(false)}>Cancel</Button>
         </div>
-        {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
       </Dialog>
     </div>
   );

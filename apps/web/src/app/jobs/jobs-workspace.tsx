@@ -1,9 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { expireSession } from "../../lib/session-feedback";
+
+import { useOptimistic, useState, useTransition } from "react";
 import { buttonClass, linkClass, readError } from "../../components/form-feedback";
 import type { FormError } from "../../components/form-feedback";
+import { toast } from "sonner";
+import { EmptyState } from "../../components/ui/empty-state";
 import { TrackApplication } from "../../components/track-application";
 import { experienceLabel, JobForm } from "./job-form";
 import type { Job, JobFields, JobListing } from "./job-form";
@@ -11,10 +14,11 @@ import type { Job, JobFields, JobListing } from "./job-form";
 type View = { type: "new" } | { type: "edit"; job: Job } | { type: "samples" } | { type: "sample"; job: Job };
 
 export function JobsWorkspace({ initialJobs, samples }: { initialJobs: JobListing[]; samples: JobListing[] }) {
-  const router = useRouter();
   const [jobs, setJobs] = useState(initialJobs);
+  const [shownJobs, hideJob] = useOptimistic(jobs, (items, id: string) => items.filter((item) => item.id !== id));
+  const [deleting, startDelete] = useTransition();
   const [view, setView] = useState<View | null>(null);
-  const [pending, setPending] = useState<"load" | "save" | "copy" | "delete" | null>(null);
+  const [pending, setPending] = useState<"load" | "save" | "copy" | null>(null);
   const [error, setError] = useState<FormError | null>(null);
   const [notice, setNotice] = useState("");
 
@@ -31,14 +35,16 @@ export function JobsWorkspace({ initialJobs, samples }: { initialJobs: JobListin
     try {
       await action();
     } catch {
-      setError({ message: "The request could not be completed. Try again." });
+      const message = "The request could not be completed. Try again.";
+      setError({ message });
+      if (operation !== "load") toast.error(message);
     } finally {
       setPending(null);
     }
   }
 
   async function checked(response: Response): Promise<boolean> {
-    if (response.status === 401) router.replace("/login");
+    if (response.status === 401) expireSession();
     else if (!response.ok) setError(await readError(response));
     return response.ok;
   }
@@ -56,6 +62,7 @@ export function JobsWorkspace({ initialJobs, samples }: { initialJobs: JobListin
     setJobs((current) => [job, ...current.filter(({ id }) => id !== job.id)]);
     setView({ type: "edit", job });
     setNotice(message);
+    toast.success(message);
   }
 
   async function save(fields: JobFields) {
@@ -74,21 +81,31 @@ export function JobsWorkspace({ initialJobs, samples }: { initialJobs: JobListin
     await run("copy", async () => {
       const response = await fetch(`/api/job-catalog/${id}/copy`, { method: "POST" });
       if (await checked(response)) saved(await response.json(), "Private copy created. You can edit it below.");
+      else if (response.status !== 401) toast.error("The job description could not be copied.");
     });
   }
 
-  async function remove(id: string) {
+  function remove(id: string) {
     if (!window.confirm("Delete this saved job description?")) return;
-    await run("delete", async () => {
-      const response = await fetch(`/api/jobs/${id}`, { method: "DELETE" });
-      if (!await checked(response)) return;
-      setJobs((current) => current.filter((job) => job.id !== id));
-      if (view?.type === "edit" && view.job.id === id) setView(null);
-      setNotice("Job description deleted.");
+    startDelete(async () => {
+      hideJob(id);
+      try {
+        const response = await fetch(`/api/jobs/${id}`, { method: "DELETE" });
+        if (response.status === 401) return expireSession();
+        if (!response.ok) {
+          toast.error((await readError(response)).message);
+          return;
+        }
+        setJobs((current) => current.filter((job) => job.id !== id));
+        if (view?.type === "edit" && view.job.id === id) setView(null);
+        toast.success("Job description deleted.");
+      } catch {
+        toast.error("The job description could not be deleted. Try again.");
+      }
     });
   }
 
-  const busy = pending !== null;
+  const busy = pending !== null || deleting;
   const editing = view?.type === "new" || view?.type === "edit";
   return (
     <>
@@ -151,9 +168,9 @@ export function JobsWorkspace({ initialJobs, samples }: { initialJobs: JobListin
 
       <section aria-labelledby="saved-title" className="mt-8 border-t border-border pt-5">
         <h2 id="saved-title" className="text-xl font-semibold">Saved job descriptions</h2>
-        {jobs.length === 0 && <p className="mt-2 text-sm text-ink-muted">Paste a job description to compare it with your resume.</p>}
+        {shownJobs.length === 0 && <EmptyState message="You have no saved job descriptions." action={{ label: "Paste a description", onClick: () => show({ type: "new" }) }} />}
         <ul className="mt-3 divide-y divide-border">
-          {jobs.map((job) => (
+          {shownJobs.map((job) => (
             <li key={job.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0">
                 <button type="button" disabled={busy} className={`${linkClass} text-left wrap-anywhere`}

@@ -1,12 +1,13 @@
 "use client";
 
+import { toast } from "sonner";
+
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { expireSession } from "../lib/session-feedback";
 import { useRef, useState } from "react";
 import { buttonClass, linkClass, readError } from "./form-feedback";
 
 export function TrackApplication({ jobId, jobSource }: { jobId: string; jobSource: "private" | "sample" | "campus" }) {
-  const router = useRouter();
   const requestId = useRef<string | null>(null);
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
@@ -24,9 +25,12 @@ export function TrackApplication({ jobId, jobSource }: { jobId: string; jobSourc
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ jobId, jobSource, requestId: requestId.current }),
       });
-      if (response.status === 401) router.replace("/login");
+      if (response.status === 401) expireSession();
       else if (!response.ok) setError((await readError(response)).message);
-      else setId((await response.json()).id);
+      else {
+        setId((await response.json()).id);
+        toast.success("Job added to Applications.");
+      }
     } catch {
       setError("The application could not be tracked. Try again.");
     } finally {

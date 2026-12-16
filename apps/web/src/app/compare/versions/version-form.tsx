@@ -1,7 +1,8 @@
 "use client";
 
+import { expireSession } from "../../../lib/session-feedback";
+
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { buttonClass, inputClass, linkClass, readError } from "../../../components/form-feedback";
@@ -88,7 +89,6 @@ function Changes({ comparison }: { comparison: Comparison }) {
 export function VersionForm({ resumes, jobs, samples, campusJobs }: {
   resumes: ResumeOption[]; jobs: JobOption[]; samples: JobOption[]; campusJobs: CampusJobOption[];
 }) {
-  const router = useRouter();
   const [beforeId, setBeforeId] = useState("");
   const [afterId, setAfterId] = useState("");
   const [job, setJob] = useState("");
@@ -116,7 +116,7 @@ export function VersionForm({ resumes, jobs, samples, campusJobs }: {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ beforeId, afterId, jobSource, jobId }),
       });
-      if (response.status === 401) router.replace("/login");
+      if (response.status === 401) expireSession();
       else if (response.status === 422) {
         const data = await response.json();
         if (data.code === "resume_profile_missing") setMissing(data.missing);

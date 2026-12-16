@@ -1,8 +1,12 @@
 "use client";
 
+import { toast } from "sonner";
+
+import { expireSession } from "../../lib/session-feedback";
+
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { ProgressStages } from "../../components/ui/progress-stages";
 import { buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
 
 import { ProjectCoach } from "./project-coach";
@@ -30,8 +34,9 @@ type Analysis = {
 };
 type Editor = { section: Section; original?: ProfileEntry; name: string; details: string };
 
+const analysisStages = ["Preparing resume text", "Finding skills"] as const;
+
 export function AnalysisPanel({ resumeId }: { resumeId: string }) {
-  const router = useRouter();
   const path = `/api/resumes/${resumeId}/analysis`;
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [reload, setReload] = useState(0);
@@ -47,7 +52,7 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
     async function load() {
       try {
         const response = await fetch(path, { cache: "no-store", signal: controller.signal });
-        if (response.status === 401) router.replace("/login");
+        if (response.status === 401) expireSession();
         else if (!response.ok) setError((await readError(response)).message);
         else setAnalysis(await response.json());
       } catch {
@@ -56,7 +61,7 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
     }
     void load();
     return () => controller.abort();
-  }, [path, reload, router]);
+  }, [path, reload]);
 
   async function save(method: "POST" | "PATCH", data: unknown): Promise<boolean> {
     setPending(method === "POST" ? "analysis" : "edit");
@@ -70,7 +75,7 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
         body: JSON.stringify(data),
       });
       if (response.status === 401) {
-        router.replace("/login");
+        expireSession();
         return false;
       }
       if (!response.ok) {
@@ -78,11 +83,13 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
         const { message } = response.status === 503 || response.status === 504
           ? await response.json().catch(() => ({ message: "Analysis is unavailable. Try again." }))
           : await readError(response);
-        setError(message);
+        setError(typeof message === "string" ? message : "Analysis could not be completed.");
+        toast.error("Resume analysis could not be updated.");
         return false;
       }
       setAnalysis(await response.json());
       setNotice(method === "POST" ? "Analysis ready for review." : "Correction saved.");
+      toast.success(method === "POST" ? "Resume analyzed." : "Resume profile updated.");
       return true;
     } catch {
       if (method === "POST") setRetryAnalysis(true);
@@ -181,6 +188,7 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
           </button>
         </>
       )}
+      {pending === "analysis" && <ProgressStages stages={analysisStages} />}
       {notice && <p role="status" className="mt-3 text-sm font-medium text-link">{notice}</p>}
       {error && (
         <div className="mt-3">

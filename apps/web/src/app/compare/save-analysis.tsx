@@ -1,7 +1,10 @@
 "use client";
 
+import { toast } from "sonner";
+
+import { expireSession } from "../../lib/session-feedback";
+
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { buttonClass, linkClass, readError } from "../../components/form-feedback";
 import type { MatchResult } from "../../components/match-result";
@@ -12,7 +15,6 @@ export function SaveAnalysis({ result, onChanged }: {
   result: Comparison;
   onChanged: (comparison: Comparison, message: string) => void;
 }) {
-  const router = useRouter();
   const request = useRef<string | null>(null);
   const inFlight = useRef(false);
   const [saving, setSaving] = useState(false);
@@ -35,19 +37,20 @@ export function SaveAnalysis({ result, onChanged }: {
         }),
       });
       if (response.status === 401) {
-        router.replace("/login");
+        expireSession();
       } else if (response.status === 409) {
         const conflict = await response.json();
         if (conflict.code === "comparison_changed") onChanged(conflict.comparison, conflict.message);
-        else setError(conflict.message);
+        else setError("The comparison has changed. Compare again before saving.");
       } else if (!response.ok) {
         setError((await readError(response)).message);
       } else {
         const saved = await response.json();
         setReport(saved.id);
+        toast.success("Match report saved.");
       }
     } catch {
-      setError("The report could not be saved. Try again.");
+      toast.error("The report could not be saved. Try again.");
     } finally {
       inFlight.current = false;
       setSaving(false);

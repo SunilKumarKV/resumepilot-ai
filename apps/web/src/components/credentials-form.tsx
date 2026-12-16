@@ -10,7 +10,7 @@ import { Field } from "./ui/field";
 import { Input } from "./ui/input";
 import type { FormError } from "./form-feedback";
 
-export function CredentialsForm({ mode, startResume = false }: { mode: "register" | "login"; startResume?: boolean }) {
+export function CredentialsForm({ mode, startResume = false, returnTo }: { mode: "register" | "login"; startResume?: boolean; returnTo?: string }) {
   const register = mode === "register";
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -35,7 +35,7 @@ export function CredentialsForm({ mode, startResume = false }: { mode: "register
         setPending(false);
         return;
       }
-      router.replace(register ? `/login?registered=1${startResume ? "&next=resumes" : ""}` : startResume ? "/resumes" : "/profile");
+      router.replace(register ? `/login?registered=1${startResume ? "&next=resumes" : ""}` : returnTo ?? (startResume ? "/resumes" : "/profile"));
       router.refresh();
     } catch {
       setError({ message: "The server could not be reached. Try again." });

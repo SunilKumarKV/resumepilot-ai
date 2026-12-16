@@ -1,3 +1,4 @@
+import { EmptyState } from "../../../components/ui/empty-state";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountLayout } from "../../../components/account-layout";
@@ -20,7 +21,7 @@ export default async function JobAlertsPage() {
   return <AccountLayout title="Job alerts">
     <Link className={linkClass} href="/placement#live-jobs">Live Jobs and saved searches</Link>
     {!alerts ? <RetryPanel message="Job alerts could not be loaded." /> :
-      !alerts.length ? <p className="mt-4">No job alerts yet. Enable an in-app digest or deadline reminders in a saved search.</p> :
+      !alerts.length ? <EmptyState message="There are no job alerts yet." action={{ label: "Manage saved searches", href: "/placement#saved-search-title" }} /> :
         <ul className="mt-4 space-y-3">
           {alerts.map(({ id, kind, createdAt, job }) => <li key={id} className="rounded-lg border border-border p-4">
             <h2 className="font-semibold">{kind === "match" ? "New saved search match" : "Application deadline approaching"}</h2>

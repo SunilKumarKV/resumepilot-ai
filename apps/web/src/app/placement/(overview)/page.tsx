@@ -1,13 +1,14 @@
+import { EmptyState } from "../../../components/ui/empty-state";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { RetryPanel } from "../../components/retry-panel";
-import { AccountLayout } from "../../components/account-layout";
-import { linkClass } from "../../components/form-feedback";
-import { LiveFilters, readFilters } from "./live-filters";
-import { LiveJobCard } from "./live-job-card";
-import { SavedSearches } from "./saved-searches";
-import { placementRequest } from "./placement-api";
-import type { CampusJob, Membership } from "./placement-api";
+import { RetryPanel } from "../../../components/retry-panel";
+import { AccountLayout } from "../../../components/account-layout";
+import { linkClass } from "../../../components/form-feedback";
+import { LiveFilters, readFilters } from "../live-filters";
+import { LiveJobCard } from "../live-job-card";
+import { SavedSearches } from "../saved-searches";
+import { placementRequest } from "../placement-api";
+import type { CampusJob, Membership } from "../placement-api";
 
 export const metadata: Metadata = { title: "Placement Cell" };
 
@@ -37,12 +38,12 @@ export default async function PlacementPage({ searchParams }: { searchParams: Pr
               : <p>{cell.name} · Student member</p>}
           </li>)}
         </ul>
-      ) : <p>Ask your placement coordinator for an invitation to join your campus.</p>}
+      ) : <EmptyState message="Ask your placement coordinator for an invitation to join your campus." action={{ label: "Open Live Jobs", href: "#live-jobs" }} />}
       <h2 id="live-jobs" className="mt-6 text-xl font-semibold">Live Jobs</h2>
       <form key={first} action="/placement#live-jobs"><LiveFilters filters={filters} /></form>
       <Link className={`${linkClass} mt-3 inline-block`} href="/recommendations/live">Live recommendations</Link>
       {!listings.ok && <p role="alert">Check the filter values and try again.</p>}
-      {listings.ok && !jobs.length && <p className="mt-2">No published campus jobs are available to you. <Link href="/jobs" className={linkClass}>Paste a job description</Link> to compare.</p>}
+      {listings.ok && !jobs.length && <EmptyState message="No published campus jobs are available to you." action={{ label: "Paste a job description", href: "/jobs" }} />}
       {searches?.ok ? <SavedSearches initial={await searches.json()} filters={filters} />
         : <RetryPanel message="Saved searches could not be loaded." />}
       <ul className="mt-3 space-y-3">
