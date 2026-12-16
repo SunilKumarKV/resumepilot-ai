@@ -44,7 +44,7 @@ test("publishes, invites, compares, shares a scoped summary, then revokes coordi
     await coordinator.getByLabel("Application URL").fill("https://careers.example.test/campus-dev");
     await coordinator.getByRole("button", { name: "Save job description" }).click();
     await coordinator.getByRole("button", { name: "Publish", exact: true }).click();
-    await expect(coordinator.getByRole("status")).toHaveText("Campus listing published.");
+    await expect(coordinator.getByRole("status").filter({ hasText: "Campus listing published." })).toBeVisible();
 
     await coordinator.getByLabel("Student email").fill(studentEmail);
     await coordinator.getByRole("button", { name: "Create invitation" }).click();

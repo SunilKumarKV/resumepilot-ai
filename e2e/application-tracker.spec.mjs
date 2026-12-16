@@ -41,7 +41,7 @@ test("tracks a sample job, updates the resume and stage, and downloads the saved
   await page.getByRole("link", { name: "Open Applications" }).click();
   await expect(page.getByText(/Sample job · demo entry/)).toBeVisible();
   await page.getByRole("combobox", { name: "Resume version", exact: true }).selectOption(id);
-  await expect(page.getByRole("status")).toHaveText("Application updated.");
+  await expect(page.getByRole("status").filter({ hasText: "Application updated." })).toBeVisible();
   await page.getByRole("combobox", { name: "Stage", exact: true }).selectOption("interview");
   await expect(page.getByText("Application updated.", { exact: true })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Stage", exact: true })).toHaveValue("interview");
@@ -59,10 +59,10 @@ test("tracks a sample job, updates the resume and stage, and downloads the saved
   await page.keyboard.press("Space");
   await expect(page.getByRole("region", { name: "Applied", exact: true }).getByRole("heading", { name: "Junior Developer" })).toBeVisible();
   await expect(page.getByText("Application updated.", { exact: true })).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole("combobox", { name: "Stage", exact: true })).toHaveValue("applied");
   await page.getByRole("combobox", { name: "Filter by stage", exact: true }).selectOption("closed");
   await expect(page.getByText("No applications at this stage.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Stage", exact: true })).toHaveValue("applied");
 
   await page.goto("/compare");
   await page.getByLabel("Resume", { exact: true }).selectOption(id);
