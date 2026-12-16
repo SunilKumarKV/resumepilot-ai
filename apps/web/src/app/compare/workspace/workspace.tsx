@@ -1,6 +1,8 @@
 "use client";
 
 import { toast } from "sonner";
+import { InlineDiff } from "../../../components/ui/inline-diff";
+import { Button } from "../../../components/ui/button";
 import { EmptyState } from "../../../components/ui/empty-state";
 
 import { expireSession } from "../../../lib/session-feedback";
@@ -95,16 +97,18 @@ function Tailoring({ selection }: { selection: Selection }) {
       setRerun(undefined);
     })}>Generate draft</button>
     {gaps.length > 0 && <p className="mt-3">Top gap · {gaps[0].requirement}. {gaps[0].reason} {gaps[0].nextStep}</p>}
-    {suggestions.map((item, index) => <fieldset key={`${item.kind}:${item.factId}`} disabled={pending || Boolean(saved)} className="mt-3 rounded-lg border border-border p-3">
+    {suggestions.length > 0 && !saved && <Button className="mt-3" variant="secondary" disabled={pending}
+      onClick={() => setSuggestions((items) => items.map((item) => ({ ...item, accepted: true })))}>Accept all suggestions</Button>}
+    {!saved && suggestions.map((item, index) => <fieldset key={`${item.kind}:${item.factId}`} disabled={pending || Boolean(saved)} className="mt-3 rounded-lg border border-border p-3">
       <legend className="font-semibold">{item.kind === "summary" ? "Draft summary" : "Draft bullet"}</legend>
-      <p>Original and supporting fact · {item.original}</p>
+      <InlineDiff original={item.original} suggested={item.text} />
       <label className="block">Draft wording
         <textarea className={inputClass} value={item.text} maxLength={500} onChange={(event) =>
           setSuggestions((items) => items.map((suggestion, i) => i === index ? { ...suggestion, text: event.target.value } : suggestion))} />
       </label>
       <label className="mr-4 inline-block"><input type="checkbox" checked={item.accepted} onChange={(event) =>
         setSuggestions((items) => items.map((suggestion, i) => i === index ? { ...suggestion, accepted: event.target.checked } : suggestion))} /> Accept wording</label>
-      <button type="button" className={linkClass} onClick={() => setSuggestions((items) => items.filter((_, i) => i !== index))}>Discard suggestion</button>
+      <button type="button" className={linkClass} onClick={() => setSuggestions((items) => items.filter((_, i) => i !== index))}>Reject suggestion</button>
     </fieldset>)}
     {suggestions.length > 0 && !saved && <button className={`${buttonClass} mt-3`} type="button"
       disabled={pending || !suggestions.some((item) => item.accepted) || suggestions.some((item) => item.accepted && !item.text.trim())}
