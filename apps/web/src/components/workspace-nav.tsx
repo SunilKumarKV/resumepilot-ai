@@ -1,7 +1,8 @@
 "use client";
 
 import { Ellipsis, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import Link, { useLinkStatus } from "next/link";
+import { useLinkStatus } from "next/link";
+import { WorkspaceLink } from "./workspace-link";
 import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { currentDestination, destinations, mainDestinations, moreDestinations, type Destination } from "../lib/workspace-destinations";
@@ -46,7 +47,7 @@ function DestinationLink({ item, current, collapsed, mobile = false, onClick }: 
   item: Destination; current: boolean; collapsed?: boolean; mobile?: boolean; onClick?: () => void;
 }) {
   const Icon = item.icon;
-  const link = <Link href={item.href} aria-current={current ? "page" : undefined} aria-label={item.label}
+  const link = <WorkspaceLink href={item.href} aria-current={current ? "page" : undefined} aria-label={item.label}
     onClick={onClick} className={cn(
       "flex min-h-11 min-w-0 items-center gap-2 rounded-lg font-semibold",
       mobile ? "flex-col justify-center gap-1 py-1 text-[0.6875rem]" : "px-3 py-2 text-sm",
@@ -56,7 +57,7 @@ function DestinationLink({ item, current, collapsed, mobile = false, onClick }: 
     <Icon aria-hidden="true" className="size-4 shrink-0" />
     {!collapsed && item.label}
     <NavigationStatus />
-  </Link>;
+  </WorkspaceLink>;
   return collapsed ? <Tooltip text={item.label}>{link}</Tooltip> : link;
 }
 

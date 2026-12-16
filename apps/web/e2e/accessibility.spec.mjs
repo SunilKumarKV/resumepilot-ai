@@ -136,3 +136,27 @@ test("semantic text and control tokens meet WCAG contrast in both themes", async
   });
   expect(failures).toEqual([]);
 });
+
+test("animates workspace navigation only when motion is allowed", async ({ page, baseURL }) => {
+  await page.addInitScript(() => {
+    const start = document.startViewTransition?.bind(document);
+    if (!start) return;
+    document.startViewTransition = (update) => {
+      document.documentElement.dataset.transitionUsed = "true";
+      return start(update);
+    };
+  });
+  await signIn(page, baseURL);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const navigation = page.getByRole("navigation", { name: "Workspace", exact: true });
+  await navigation.getByRole("link", { name: "Jobs", exact: true }).click();
+  await expect(page).toHaveURL(/\/jobs$/);
+  await expect(page.locator("html")).toHaveAttribute("data-transition-used", "true");
+  await expect(page.locator("html")).not.toHaveAttribute("data-workspace-transition", "");
+  await page.evaluate(() => delete document.documentElement.dataset.transitionUsed);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await navigation.getByRole("link", { name: "Compare", exact: true }).click();
+  await expect(page).toHaveURL(/\/compare$/);
+  await expect(page.locator("html")).not.toHaveAttribute("data-transition-used", "true");
+});

@@ -160,3 +160,18 @@
   [data-print-report] :is(h2, h3, h4, summary, dt) { break-after: avoid; }
   [data-print-report] :is(p, li, dd) { orphans: 3; widows: 3; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-workspace-transition] { view-transition-name: none; }
+  :root[data-workspace-transition] [data-workspace-content] { view-transition-name: workspace-content; }
+
+  ::view-transition-group(workspace-content) {
+    animation: none;
+  }
+
+  ::view-transition-old(workspace-content),
+  ::view-transition-new(workspace-content) {
+    animation-duration: var(--motion-normal);
+    animation-timing-function: var(--motion-ease);
+  }
+}
