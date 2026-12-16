@@ -1,3 +1,4 @@
+import { redirectExpiredSession } from "../../lib/expired-session";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { apiOrigin } from "../../../api-origin";
@@ -11,7 +12,7 @@ export async function dashboardRequest(path: string) {
     headers: { Cookie: `${session.name}=${session.value}` },
     cache: "no-store",
   }).catch(() => null);
-  if (response?.status === 401) redirect("/login");
+  if (response?.status === 401) await redirectExpiredSession();
   return response;
 }
 

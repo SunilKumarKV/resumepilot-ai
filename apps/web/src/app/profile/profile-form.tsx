@@ -1,5 +1,9 @@
 "use client";
 
+import { toast } from "sonner";
+
+import { expireSession } from "../../lib/session-feedback";
+
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
@@ -53,7 +57,7 @@ export function ProfileForm({ profile }: { profile: CareerProfile }) {
         }),
       });
       if (response.status === 401) {
-        router.replace("/login");
+        expireSession();
       } else if (!response.ok) {
         setError(await readError(response));
       } else {
@@ -61,6 +65,7 @@ export function ProfileForm({ profile }: { profile: CareerProfile }) {
         setDisplayName(updated.displayName);
         setTargetRoles(updated.targetRoles.join("\n"));
         setSaved(true);
+        toast.success("Career profile updated.");
       }
     } catch {
       setError({ message: "The server could not be reached. Your edits are still in the form." });

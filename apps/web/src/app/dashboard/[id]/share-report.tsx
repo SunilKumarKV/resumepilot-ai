@@ -1,6 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { EmptyState } from "../../../components/ui/empty-state";
+
+import { expireSession } from "../../../lib/session-feedback";
+
 import { useState } from "react";
 import { buttonClass, readError } from "../../../components/form-feedback";
 import { SharedReportSummary } from "../../placement/shared-summary";
@@ -10,7 +14,6 @@ type Destination = { id: string; name: string; shared: boolean };
 type SharePreview = { preview: SharedSummary; cells: Destination[] };
 
 export function ShareReport({ id }: { id: string }) {
-  const router = useRouter();
   const [data, setData] = useState<SharePreview | null>(null);
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -21,11 +24,13 @@ export function ShareReport({ id }: { id: string }) {
   async function request(path: string, method = "GET") {
     const response = await fetch(path, { method, cache: "no-store" });
     if (response.status === 401) {
-      router.replace("/login");
+      expireSession();
       return null;
     }
     if (!response.ok) {
-      setError((await readError(response)).message);
+      const { message } = await readError(response);
+      setError(message);
+      if (method !== "GET") toast.error(message);
       return null;
     }
     return response;
@@ -65,6 +70,7 @@ export function ShareReport({ id }: { id: string }) {
         ...current, cells: current.cells.map((entry) => entry.id === cell.id ? { ...entry, shared: !cell.shared } : entry),
       }));
       setNotice(cell.shared ? `Access revoked for ${cell.name}.` : `Shared with ${cell.name}.`);
+      toast.success(cell.shared ? "Report sharing revoked." : "Report shared.");
     });
   }
 
@@ -89,7 +95,7 @@ export function ShareReport({ id }: { id: string }) {
             </li>)}
           </ul>
         </div>
-      ) : <p>Join a placement cell as a student to share this report.</p>)}
+      ) : <EmptyState message="Join a placement cell as a student to share this report." action={{ label: "Open Placement Cell", href: "/placement" }} />)}
     </section>
   );
 }

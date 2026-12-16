@@ -1,5 +1,9 @@
 "use client";
 
+import { EmptyState } from "../../components/ui/empty-state";
+
+import { expireSession } from "../../lib/session-feedback";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -44,7 +48,7 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
           cache: "no-store", signal: controller.signal,
         });
         if (response.status === 401) {
-          router.replace("/login");
+          expireSession();
           return;
         }
         if (!response.ok) throw new Error("Profile unavailable");
@@ -83,7 +87,7 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ resumeId, jobId, jobSource, projectIds, provider: profile.provider }),
       });
-      if (response.status === 401) router.replace("/login");
+      if (response.status === 401) expireSession();
       else if (response.status === 504) setError("Generation took too long. Retry Generate Questions with the same selections.");
       else if (response.status >= 500) setError("Practice questions are unavailable. Retry Generate Questions in a moment.");
       else if (!response.ok) setError((await readError(response)).message);
@@ -117,7 +121,7 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
                 <option value="">Select a reviewed resume</option>
                 {resumes.map(({ id, fileName }) => <option key={id} value={id}>{fileName}</option>)}
               </select>
-              {!resumes.length && <Link className={linkClass} href="/resumes">Upload a resume</Link>}
+              {!resumes.length && <EmptyState message="A reviewed resume is needed for interview practice." action={{ label: "Upload a resume", href: "/resumes" }} />}
             </div>
             <div>
               <label className="font-medium" htmlFor="practice-job">Job</label>
@@ -132,7 +136,7 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
                   {campusJobs.map(({ id, title, cell }) => <option key={id} value={`campus:${id}`}>{title} · {cell.name}</option>)}
                 </optgroup>}
               </select>
-              {!jobs.length && !samples.length && !campusJobs.length && <Link className={linkClass} href="/jobs">Add a job description</Link>}
+              {!jobs.length && !samples.length && !campusJobs.length && <EmptyState message="Add a job to start interview practice." action={{ label: "Add a job description", href: "/jobs" }} />}
             </div>
           </div>
           {loadingProfile && <p role="status">Loading resume profile…</p>}

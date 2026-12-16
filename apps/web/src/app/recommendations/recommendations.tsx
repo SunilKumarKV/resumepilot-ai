@@ -1,7 +1,10 @@
 "use client";
 
+import { EmptyState } from "../../components/ui/empty-state";
+
+import { expireSession } from "../../lib/session-feedback";
+
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { inputClass, linkClass, readError } from "../../components/form-feedback";
 import { GapList } from "../../components/gap-list";
@@ -26,7 +29,6 @@ type State =
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 
 export function Recommendations({ resumes }: { resumes: ResumeOption[] }) {
-  const router = useRouter();
   const active = useRef<AbortController | null>(null);
   const [resumeId, setResumeId] = useState("");
   const [state, setState] = useState<State>({ type: "idle" });
@@ -51,7 +53,7 @@ export function Recommendations({ resumes }: { resumes: ResumeOption[] }) {
       });
 
       if (response.status === 401) {
-        if (!controller.signal.aborted) router.replace("/login");
+        if (!controller.signal.aborted) expireSession();
         return;
       }
 
@@ -76,9 +78,7 @@ export function Recommendations({ resumes }: { resumes: ResumeOption[] }) {
 
   if (!resumes.length) {
     return (
-      <p className="text-ink-muted">
-        Upload a resume to see recommendations. <Link href="/resumes" className={linkClass}>Upload a resume</Link>
-      </p>
+      <EmptyState message="Upload a resume to see recommendations." action={{ label: "Upload a resume", href: "/resumes" }} />
     );
   }
 
@@ -97,13 +97,10 @@ export function Recommendations({ resumes }: { resumes: ResumeOption[] }) {
 
       {state.type === "loading" && <p role="status" className="mt-5">Ranking sample jobs…</p>}
       {state.type === "profile_missing" && (
-        <p role="status" className="mt-5">
-          This resume has no structured profile yet.{" "}
-          <Link href={`/resumes?resumeId=${resumeId}#resume-analysis`} className={linkClass}>Open resume analysis</Link>
-        </p>
+        <EmptyState message="This resume has no structured profile yet." action={{ label: "Open resume analysis", href: `/resumes?resumeId=${resumeId}#resume-analysis` }} />
       )}
       {state.type === "no_scorable_jobs" && (
-        <p role="status" className="mt-5">The sample catalog has no jobs with enough requirements to score.</p>
+        <EmptyState message="The sample catalog has no jobs with enough requirements to score." action={{ label: "Browse jobs", href: "/jobs" }} />
       )}
       {state.type === "error" && (
         <div className="mt-5">

@@ -1,7 +1,11 @@
 "use client";
 
+import { EmptyState } from "../../components/ui/empty-state";
+
+import { expireSession } from "../../lib/session-feedback";
+
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { ProgressStages } from "../../components/ui/progress-stages";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
@@ -29,11 +33,12 @@ function fetchComparison(resumeId: string, jobChoice: string, signal?: AbortSign
   }).catch(() => null);
 }
 
+const compareStages = ["Reading job requirements", "Scoring match"] as const;
+
 export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResumeId, initialJobChoice }: {
   resumes: ResumeOption[]; jobs: JobOption[]; samples: JobOption[]; campusJobs: CampusJobOption[];
   initialResumeId: string; initialJobChoice: string;
 }) {
-  const router = useRouter();
   const [resumeId, setResumeId] = useState(initialResumeId);
   const [jobChoice, setJobChoice] = useState(initialJobChoice);
   const [loading, setLoading] = useState(Boolean(initialResumeId && initialJobChoice));
@@ -45,7 +50,7 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
       if (signal?.aborted) return;
       if (!response) throw new Error("Comparison request failed");
       if (response.status === 401) {
-        if (!signal?.aborted) router.replace("/login");
+        if (!signal?.aborted) expireSession();
       } else if (!response.ok) {
         const errorMessage = (await readError(response)).message;
         if (!signal?.aborted) setError(errorMessage);
@@ -58,7 +63,7 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [router]);
+  }, []);
 
   useEffect(() => {
     if (!initialResumeId || !initialJobChoice) return;
@@ -98,7 +103,7 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
                 {resume.fileName}{resume.sourceResumeId ? " · Draft profile revision" : ""} · {date.format(new Date(resume.createdAt))}
               </option>)}
             </select>
-            {resumes.length === 0 && <Link className={linkClass} href="/resumes">Upload a resume</Link>}
+            {resumes.length === 0 && <EmptyState message="Upload a resume to start comparing." action={{ label: "Upload a resume", href: "/resumes" }} />}
           </div>
           <div>
             <label className="font-medium" htmlFor="compare-job">Job</label>
@@ -115,7 +120,7 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
                 {campusJobs.map(({ id, title, cell }) => <option value={`campus:${id}`} key={id}>{title} · {cell.name}</option>)}
               </optgroup>}
             </select>
-            {jobs.length === 0 && samples.length === 0 && campusJobs.length === 0 && <Link className={linkClass} href="/jobs">Add a job description</Link>}
+            {jobs.length === 0 && samples.length === 0 && campusJobs.length === 0 && <EmptyState message="Add a job before comparing." action={{ label: "Add a job description", href: "/jobs" }} />}
           </div>
         </fieldset>
         <button className={`${buttonClass} mt-4`} disabled={loading || !jobChoice || !resumeId} type="submit">
@@ -128,6 +133,7 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
             })}`}>Start Interview Practice</Link>
         )}
       </form>
+      {loading && <ProgressStages stages={compareStages} />}
       {applicationUrl && <a href={applicationUrl} target="_blank" rel="noopener noreferrer" className={`${linkClass} mt-3 inline-block`}>
         Apply on source
       </a>}

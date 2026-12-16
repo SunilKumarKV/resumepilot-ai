@@ -1,9 +1,15 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { expireSession } from "../../lib/session-feedback";
+
+import { useOptimistic, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
+import { Upload } from "lucide-react";
+import { EmptyState } from "../../components/ui/empty-state";
+import { Button } from "../../components/ui/button";
+import { uploadResume } from "../../lib/upload-resume";
 import type { FormEvent } from "react";
-import { buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
+import { linkClass, readError } from "../../components/form-feedback";
 import { AnalysisPanel } from "./analysis-panel";
 import { ReadabilityPanel } from "./readability-panel";
 import { ReadinessComparison } from "./readiness-comparison";
@@ -11,7 +17,7 @@ import type { Readiness } from "./readability-panel";
 
 export type ResumeMetadata = { id: string; fileName: string; fileSize: number; createdAt: string; sourceResumeId?: string | null };
 export type ResumeDetail = ResumeMetadata & { extractedText: string; readiness: Readiness; tailoring?: { jobTitle: string; suggestions: { kind: string; original: string; text: string }[] } | null };
-type Operation = "upload" | "preview" | "delete";
+type Operation = "upload" | "preview";
 
 const maxFileSize = 5 * 1024 * 1024;
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
@@ -20,61 +26,83 @@ const size = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 export function ResumeLibrary({ initialResumes, initialPreview = null }: {
   initialResumes: ResumeMetadata[]; initialPreview?: ResumeDetail | null;
 }) {
-  const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
   const [resumes, setResumes] = useState(initialResumes);
+  const [optimisticResumes, hideResume] = useOptimistic(resumes, (items, id: string) => items.filter((item) => item.id !== id));
+  const [deleting, startDelete] = useTransition();
+  const [file, setFile] = useState<File | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [extracting, setExtracting] = useState(false);
   const [preview, setPreview] = useState<ResumeDetail | null>(initialPreview);
   const [confirmation, setConfirmation] = useState<ResumeMetadata | null>(null);
   const [operation, setOperation] = useState<Operation | null>(null);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
 
   async function run(operation: Operation, action: () => Promise<void>) {
     setOperation(operation);
     setError("");
-    setNotice("");
     try {
       await action();
     } catch {
-      setError("The request could not be completed. Try again.");
+      const message = operation === "upload" ? "Upload interrupted. Try again." : "The request could not be completed. Try again.";
+      setError(message);
+      if (operation !== "preview") toast.error(message);
     } finally {
       setOperation(null);
     }
   }
 
-  async function checkResponse(response: Response): Promise<boolean> {
+  async function checkResponse(response: Response, uploading = false): Promise<boolean> {
     if (response.status === 401) {
-      router.replace("/login");
+      expireSession();
       return false;
     }
     if (!response.ok) {
       const { message } = await readError(response);
-      setError(response.status === 413 ? "Choose a PDF no larger than 5 MiB." : message);
+      const feedback = response.status === 413 ? "Choose a PDF no larger than 5 MiB." : message;
+      setError(feedback);
+      if (uploading) toast.error(feedback);
       return false;
     }
     return true;
   }
 
+  function validateFile(selected?: File, count = 1) {
+    if (!selected || count !== 1 || !/\.pdf$/i.test(selected.name) ||
+      (selected.type && selected.type !== "application/pdf" && selected.type !== "application/octet-stream")) {
+      return "Choose one PDF file.";
+    }
+    if (selected.size === 0 || selected.size > maxFileSize) return "Choose a non-empty PDF no larger than 5 MiB.";
+    return "";
+  }
+
+  function choose(files: FileList | null) {
+    const selected = files?.[0];
+    const message = selected ? validateFile(selected, files?.length) : "";
+    setError(message);
+    setFile(message ? null : selected ?? null);
+  }
+
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const file = fileInput.current?.files?.[0];
-    if (!file) return;
-    if (file.size > maxFileSize) {
-      setNotice("");
-      setError("Choose a PDF no larger than 5 MiB.");
+    if (busy) return;
+    const selected = file ?? fileInput.current?.files?.[0];
+    const message = validateFile(selected);
+    if (message || !selected) {
+      setError(message);
       return;
     }
-
+    setProgress(null);
+    setExtracting(false);
     await run("upload", async () => {
-      const body = new FormData();
-      body.set("file", file);
-      const response = await fetch("/api/resumes", { method: "POST", body });
-      if (!await checkResponse(response)) return;
-
+      const response = await uploadResume(selected, setProgress, () => setExtracting(true));
+      if (!await checkResponse(response, true)) return;
       const resume: ResumeMetadata = await response.json();
       setResumes((current) => [resume, ...current]);
+      setFile(null);
       if (fileInput.current) fileInput.current.value = "";
-      setNotice("Resume uploaded.");
+      toast.success("Resume uploaded.");
     });
   }
 
@@ -85,45 +113,72 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
     });
   }
 
-  async function remove(id: string) {
-    await run("delete", async () => {
-      const response = await fetch(`/api/resumes/${id}`, { method: "DELETE" });
-      if (!await checkResponse(response)) return;
-
-      setResumes((current) => current.filter((resume) => resume.id !== id));
-      setPreview((current) => current?.id === id ? null : current);
-      setConfirmation(null);
-      setNotice("Resume deleted.");
+  function remove(id: string) {
+    setConfirmation(null);
+    startDelete(async () => {
+      hideResume(id);
+      try {
+        const response = await fetch(`/api/resumes/${id}`, { method: "DELETE" });
+        if (response.status === 401) return expireSession();
+        if (!response.ok) {
+          toast.error((await readError(response)).message);
+          return;
+        }
+        setResumes((current) => current.filter((resume) => resume.id !== id));
+        setPreview((current) => current?.id === id ? null : current);
+        toast.success("Resume deleted.");
+      } catch {
+        toast.error("The resume could not be deleted. Try again.");
+      }
     });
   }
 
-  const busy = operation !== null;
+  const busy = operation !== null || deleting;
   return (
     <>
       <form onSubmit={upload} aria-busy={operation === "upload"} className="space-y-3">
-        <div>
-          <label htmlFor="resume-file" className="font-medium">Resume PDF</label>
-          <input id="resume-file" type="file" accept=".pdf,application/pdf" required
-            disabled={busy || Boolean(confirmation)} ref={fileInput} className={inputClass} aria-describedby="resume-file-hint" />
-          <p id="resume-file-hint" className="mt-1 text-sm text-ink-muted">Use a text-based PDF up to 5 MiB.</p>
+        <div id="resume-file" className={`space-y-2 rounded-xl border-2 border-dashed p-4 ${dragOver ? "border-focus bg-tint" : "border-border-strong bg-surface-muted"}`}
+          onDragOver={(event) => { event.preventDefault(); if (!busy && !confirmation) setDragOver(true); }}
+          onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragOver(false); }}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragOver(false);
+            if (!busy && !confirmation) {
+              if (fileInput.current) fileInput.current.value = "";
+              choose(event.dataTransfer.files);
+            }
+          }}>
+          <label htmlFor="resume-file-input" className="block font-semibold">Resume PDF</label>
+          <input id="resume-file-input" type="file" accept=".pdf,application/pdf" tabIndex={-1}
+            disabled={busy || Boolean(confirmation)} ref={fileInput} className="sr-only"
+            aria-describedby={error ? "resume-file-hint resume-file-error" : "resume-file-hint"} aria-invalid={Boolean(error)}
+            onChange={(event) => choose(event.currentTarget.files)} />
+          <p id="resume-file-hint" className="text-sm text-ink-muted">Drop a text-based PDF up to 5 MiB, or choose it from your device.</p>
+          <Button variant="secondary" onClick={() => fileInput.current?.click()} disabled={busy || Boolean(confirmation)}>
+            <Upload aria-hidden="true" className="size-4" /> Choose PDF
+          </Button>
+          {file && <p className="wrap-anywhere text-sm" role="status">{file.name} · {size.format(file.size / 1024)} KiB</p>}
+          {error && <p id="resume-file-error" role="alert" className="text-sm font-medium text-danger">{error}</p>}
         </div>
-        <button type="submit" className={buttonClass} disabled={busy || Boolean(confirmation)}>
-          {operation === "upload" ? "Uploading and extracting…" : "Upload PDF"}
-        </button>
+        <Button type="submit" disabled={busy || Boolean(confirmation)}>Upload PDF</Button>
+        {operation === "upload" && <div>
+          <p role="status" className="text-sm">{extracting ? "Extracting text from the PDF…" : "Uploading PDF…"}</p>
+          <progress className="w-full accent-brand" max={1} value={extracting ? undefined : progress ?? undefined}
+            aria-label={extracting ? "Extracting text" : "Upload progress"} />
+        </div>}
       </form>
 
       <div aria-live="polite" className="mt-4 text-sm font-medium text-link">
-        {operation === "preview" ? "Loading preview…" : notice}
+        {operation === "preview" ? "Loading preview…" : ""}
       </div>
-      {error && <p role="alert" className="mt-4 text-sm font-medium text-danger">{error}</p>}
 
       <section aria-labelledby="resume-library-title" className="mt-8">
         <h2 id="resume-library-title" className="text-xl font-semibold">Uploaded resumes</h2>
-        {resumes.length === 0 ? (
-          <p className="mt-2 text-sm text-ink-muted">No resumes uploaded yet.</p>
+        {optimisticResumes.length === 0 ? (
+          <EmptyState message="No resumes uploaded yet." action={{ label: "Select a resume PDF", onClick: () => fileInput.current?.click() }} />
         ) : (
           <ul className="mt-3 divide-y divide-border">
-            {resumes.map((resume) => (
+            {optimisticResumes.map((resume) => (
               <li key={resume.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="wrap-anywhere font-medium">{resume.fileName}{resume.sourceResumeId ? " · Draft profile revision" : ""}</p>
@@ -149,7 +204,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
           <div className="mt-3 flex gap-4">
             <button type="button" className="rounded-lg bg-danger px-3 py-2 font-semibold text-on-danger disabled:opacity-60"
               disabled={busy} onClick={() => void remove(confirmation.id)}>
-              {operation === "delete" ? "Deleting…" : "Delete resume"}
+              Delete resume
             </button>
             <button type="button" className={linkClass} disabled={busy} onClick={() => setConfirmation(null)}>Cancel</button>
           </div>

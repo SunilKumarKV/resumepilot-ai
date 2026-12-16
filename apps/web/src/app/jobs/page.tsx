@@ -1,3 +1,4 @@
+import { redirectExpiredSession } from "../../lib/expired-session";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -26,7 +27,7 @@ export default async function JobsPage() {
     fetch(`${origin}/campus-jobs`, options).catch(() => null),
   ]);
 
-  if (jobs?.status === 401 || catalog?.status === 401 || campus?.status === 401) redirect("/login");
+  if (jobs?.status === 401 || catalog?.status === 401 || campus?.status === 401) await redirectExpiredSession();
   if (!jobs?.ok || !catalog?.ok) {
     return (
       <AccountLayout title="Jobs" wide>

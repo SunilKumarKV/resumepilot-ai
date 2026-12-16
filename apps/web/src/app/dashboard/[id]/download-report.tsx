@@ -1,11 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { expireSession } from "../../../lib/session-feedback";
+
 import { useState } from "react";
 import { buttonClass } from "../../../components/form-feedback";
 
 export function DownloadReport({ id }: { id: string }) {
-  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -15,7 +15,7 @@ export function DownloadReport({ id }: { id: string }) {
     try {
       const response = await fetch(`/api/saved-analyses/${id}/pdf`, { cache: "no-store" });
       if (response.status === 401) {
-        router.replace("/login");
+        expireSession();
         return;
       }
       if (!response.ok || !response.headers.get("Content-Type")?.startsWith("application/pdf")) {

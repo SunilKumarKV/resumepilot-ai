@@ -1,5 +1,10 @@
 "use client";
 
+import { toast } from "sonner";
+import { EmptyState } from "../../../components/ui/empty-state";
+
+import { expireSession } from "../../../lib/session-feedback";
+
 import Link from "next/link";
 import { useState } from "react";
 import type { FormEvent } from "react";
@@ -27,9 +32,12 @@ async function api<T>(path: string, data?: object): Promise<T> {
   const response = await fetch(`/api/${path}`, data === undefined ? undefined : {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
   });
-  if (response.status === 401) throw new Error("Your session expired. Sign in to continue.");
+  if (response.status === 401) {
+    expireSession();
+    throw new Error("Sign in again to continue.");
+  }
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(typeof body?.message === "string" ? body.message : "The request failed. Try again.");
+  if (!response.ok || body === null) throw new Error(response.status < 500 && typeof body?.message === "string" ? body.message : "The request failed. Try again.");
   return body as T;
 }
 
@@ -106,6 +114,7 @@ function Tailoring({ selection }: { selection: Selection }) {
           suggestions: suggestions.filter(({ accepted }) => accepted).map(({ kind, factId, text }) => ({ kind, factId, text })),
         });
         setSaved(id);
+        toast.success("Draft profile saved.");
       })}>Save draft profile revision</button>}
     {saved && <div className="mt-3 flex flex-wrap items-center gap-3">
       <p role="status">Saved candidate-approved draft.</p>
@@ -167,7 +176,7 @@ export function ComparisonWorkspace({ resumes, jobs, samples, campusJobs, initia
 
   const versionLabel = ({ fileName, createdAt, sourceResumeId }: ResumeOption) => `${fileName}${sourceResumeId ? " · Draft profile revision" : ""} · ${new Date(createdAt).toLocaleString("en-IN", { timeZone: "UTC" })} UTC`;
   return <div className="mt-4">
-    {!resumes.length && <p><Link className={linkClass} href="/resumes">Review a resume</Link> to compare jobs or tailor a draft.</p>}
+    {!resumes.length && <EmptyState message="Review a resume to compare jobs or tailor a draft." action={{ label: "Review a resume", href: "/resumes" }} />}
     <form onSubmit={submit} className="space-y-4">
       <fieldset disabled={pending} className="space-y-3">
         <label className="block font-semibold">Comparison mode

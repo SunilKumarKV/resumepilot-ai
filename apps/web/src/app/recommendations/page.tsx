@@ -1,3 +1,4 @@
+import { redirectExpiredSession } from "../../lib/expired-session";
 import Link from "next/link";
 import { linkClass } from "../../components/form-feedback";
 import type { Metadata } from "next";
@@ -19,7 +20,7 @@ export default async function RecommendationsPage() {
     headers: { Cookie: `${session.name}=${session.value}` },
     cache: "no-store",
   }).catch(() => null);
-  if (response?.status === 401) redirect("/login");
+  if (response?.status === 401) await redirectExpiredSession();
   if (!response?.ok) {
     return (
       <AccountLayout title="Recommendations" wide>

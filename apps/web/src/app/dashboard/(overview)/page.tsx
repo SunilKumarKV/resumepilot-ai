@@ -1,12 +1,13 @@
+import { EmptyState } from "../../../components/ui/empty-state";
 import { ArrowUpRight } from "lucide-react";
-import { buttonStyles } from "../../components/ui/styles";
+import { buttonStyles } from "../../../components/ui/styles";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { RetryPanel } from "../../components/retry-panel";
-import { AccountLayout } from "../../components/account-layout";
-import { linkClass } from "../../components/form-feedback";
-import { dashboardRequest, historyRequest, reportDate } from "./history-api";
-import type { ReportSummary } from "./history-api";
+import { RetryPanel } from "../../../components/retry-panel";
+import { AccountLayout } from "../../../components/account-layout";
+import { linkClass } from "../../../components/form-feedback";
+import { dashboardRequest, historyRequest, reportDate } from "../history-api";
+import type { ReportSummary } from "../history-api";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -86,7 +87,7 @@ function Overview({ summary }: { summary: Summary }) {
       </dl>
       <section aria-labelledby="recent-activity" className="mt-7">
         <h2 id="recent-activity" className="text-xl font-semibold tracking-tight">Recent activity</h2>
-        {summary.activity.length === 0 ? <p className="mt-2 text-sm text-ink-muted">Uploads and live application updates will appear here.</p> :
+        {summary.activity.length === 0 ? <EmptyState message="Uploads and live application updates will appear here." action={{ label: "Open resumes", href: "/resumes" }} /> :
           <ul className="mt-2 divide-y divide-border">
             {summary.activity.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
@@ -108,7 +109,7 @@ function Overview({ summary }: { summary: Summary }) {
 function SavedReports({ page, hasCursor }: {
   page: { reports: ReportSummary[]; nextCursor: string | null }; hasCursor: boolean;
 }) {
-  if (!page.reports.length && !hasCursor) return <p className="mt-2 text-sm text-ink-muted">Save a comparison to see it here.</p>;
+  if (!page.reports.length && !hasCursor) return <EmptyState message="Save a comparison to see it here." action={{ label: "Compare a resume", href: "/compare" }} />;
 
   return (
     <>
@@ -131,10 +132,10 @@ function SavedReports({ page, hasCursor }: {
             </li>
           ))}
         </ul>
-      ) : <p className="mt-3">No older reports.</p>}
+      ) : <EmptyState message="There are no older reports." action={{ label: "Newest reports", href: "/dashboard" }} />}
       {(hasCursor || page.nextCursor) && (
         <nav aria-label="Saved analysis pages" className="mt-5 flex gap-4">
-          {hasCursor && <Link className={linkClass} href="/dashboard">Newest reports</Link>}
+          {hasCursor && page.reports.length > 0 && <Link className={linkClass} href="/dashboard">Newest reports</Link>}
           {page.nextCursor && <Link className={linkClass} href={`/dashboard?cursor=${encodeURIComponent(page.nextCursor)}`}>Older reports</Link>}
         </nav>
       )}

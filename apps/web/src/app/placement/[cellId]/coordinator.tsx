@@ -1,6 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { EmptyState } from "../../../components/ui/empty-state";
+
+import { expireSession } from "../../../lib/session-feedback";
+
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { buttonClass, inputClass, linkClass, readError } from "../../../components/form-feedback";
@@ -16,7 +20,6 @@ const inviteDate = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyl
 export function CoordinatorWorkspace({ cellId, initialJobs, initialInvites, initialStudents, loadedAt }: {
   cellId: string; initialJobs: CampusJob[]; initialInvites: Invitation[]; initialStudents: Student[]; loadedAt: string;
 }) {
-  const router = useRouter();
   const [jobs, setJobs] = useState(initialJobs);
   const [invites, setInvites] = useState(initialInvites);
   const [students, setStudents] = useState(initialStudents);
@@ -36,7 +39,7 @@ export function CoordinatorWorkspace({ cellId, initialJobs, initialInvites, init
       const response = await fetch(`${base}${path}`, {
         method, ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
       });
-      if (response.status === 401) router.replace("/login");
+      if (response.status === 401) expireSession();
       else if (!response.ok) setError(await readError(response));
       else return response;
     } catch {
@@ -55,6 +58,7 @@ export function CoordinatorWorkspace({ cellId, initialJobs, initialInvites, init
     setJobs((current) => [job, ...current.filter(({ id }) => id !== job.id)]);
     setEditor(null);
     setNotice("Campus listing saved.");
+    toast.success("Listing details saved.");
   }
 
   async function changeStatus(job: CampusJob, status: "published" | "closed" | "archived") {
@@ -74,6 +78,7 @@ export function CoordinatorWorkspace({ cellId, initialJobs, initialInvites, init
     setInvite({ id: created.id, link: `${window.location.origin}/placement/join#token=${token}` });
     setEmail("");
     setNotice("Invitation created.");
+    toast.success("Invitation link ready.");
   }
 
   async function revoke(id: string) {
@@ -81,6 +86,7 @@ export function CoordinatorWorkspace({ cellId, initialJobs, initialInvites, init
     setInvites((current) => current.map((item) => item.id === id ? { ...item, revokedAt: new Date().toISOString() } : item));
     setInvite((current) => current?.id === id ? null : current);
     setNotice("Invitation revoked.");
+    toast.success("Invitation access removed.");
   }
 
   async function removeStudent(student: Student) {
@@ -88,6 +94,7 @@ export function CoordinatorWorkspace({ cellId, initialJobs, initialInvites, init
     if (!await run(`/students/${student.id}`, "DELETE")) return;
     setStudents((current) => current.filter(({ id }) => id !== student.id));
     setNotice("Student membership removed.");
+    toast.success("Student removed from the cell.");
   }
 
   return (
@@ -101,7 +108,7 @@ export function CoordinatorWorkspace({ cellId, initialJobs, initialInvites, init
         </button>
         {editor && <JobForm key={editor === "new" ? editor : editor.id} job={editor === "new" ? undefined : editor}
           campus={editor === "new" ? {} : editor} saving={pending} error={error?.fields ? error : null} onSave={updateJob} onClose={() => setEditor(null)} />}
-        {!jobs.length && <p>No campus listings yet.</p>}
+        {!jobs.length && !editor && <EmptyState message="This cell has no campus listings." action={{ label: "Create a listing", onClick: () => setEditor("new") }} />}
         <ul className="space-y-2">
           {jobs.map((job) => <li key={job.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-strong p-3">
             <span>{job.title} · {job.status}</span>
@@ -128,8 +135,17 @@ export function CoordinatorWorkspace({ cellId, initialJobs, initialInvites, init
         {invite && <div className="rounded-lg border border-border-strong p-3">
           <label htmlFor="invitation-link" className="font-medium">Invitation link</label>
           <input id="invitation-link" className={inputClass} readOnly value={invite.link} onFocus={(event) => event.target.select()} />
-          <p className="mt-1 text-sm">Copy the link now and send it privately to the invited student. It expires in 48 hours.</p>
+          <p className="mt-1 text-sm">Send the link privately to the invited student. It expires in 48 hours.</p>
+          <button type="button" className={`${buttonClass} mt-2`} onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(invite.link);
+              toast.success("Invitation link copied.");
+            } catch {
+              toast.error("Could not copy the link. Select the invitation link to copy it.");
+            }
+          }}>Copy invitation link</button>
         </div>}
+        {!invites.length && <EmptyState message="There are no student invitations." action={{ label: "Invite a student", href: "#student-email" }} />}
         <ul className="space-y-2">
           {invites.map((item) => {
             const expired = item.expiresAt <= loadedAt;
@@ -143,7 +159,7 @@ export function CoordinatorWorkspace({ cellId, initialJobs, initialInvites, init
       </section>
       <section className="mt-6 space-y-3" aria-labelledby="student-memberships">
         <h2 id="student-memberships" className="text-xl font-semibold">Student memberships</h2>
-        {!students.length && <p>No students have joined yet.</p>}
+        {!students.length && <EmptyState message="No students have joined yet." action={{ label: "Invite a student", href: "#student-email" }} />}
         <ul className="space-y-2">
           {students.map((student) => <li key={student.id} className="flex flex-wrap justify-between gap-2">
             <span>{student.displayName}</span>

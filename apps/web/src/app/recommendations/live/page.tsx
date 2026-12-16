@@ -1,3 +1,4 @@
+import { EmptyState } from "../../../components/ui/empty-state";
 import { TrackApplication } from "../../../components/track-application";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -47,7 +48,7 @@ export default async function LiveRecommendationsPage({ searchParams }: {
     <AccountLayout title="Live recommendations" wide>
       <p className="text-sm text-ink-muted">Your saved preferences fill the initial search. Changes here apply only to this search.</p>
       <Link href="/recommendations" className={linkClass}>Practice recommendations</Link>
-      {!resumes.length && <p className="mt-4">No reviewed resume is available. <Link className={linkClass} href="/resumes">Review a resume</Link> to see live recommendations.</p>}
+      {!resumes.length && <EmptyState message="No reviewed resume is available." action={{ label: "Review a resume", href: "/resumes" }} />}
       {resumes.length > 0 && <form action="/recommendations/live" className="mt-4">
         <label className="font-medium">Reviewed resume
           <select name="resumeId" required className={inputClass} defaultValue={resumeId}>
@@ -61,10 +62,10 @@ export default async function LiveRecommendationsPage({ searchParams }: {
         <p role="alert" className="mt-4">Choose an available reviewed resume and check your filters.</p> :
         <RetryPanel message="Live recommendations could not be loaded." />)}
       {data && <section className="mt-5" aria-label="Ranked live jobs">
-        {!data.eligibleCount ? <p>No eligible live jobs match these filters.</p> :
-          !data.scorableCount ? <p>Eligible listings do not provide enough requirements to calculate a match.</p> :
+        {!data.eligibleCount ? <EmptyState message="No eligible live jobs match these filters." action={{ label: "Browse Live Jobs", href: "/placement#live-jobs" }} /> :
+          !data.scorableCount ? <EmptyState message="Eligible listings do not provide enough requirements to calculate a match." action={{ label: "Browse Live Jobs", href: "/placement#live-jobs" }} /> :
             <p>{data.scorableCount} scorable of {data.eligibleCount} eligible listings</p>}
-        <ul className="space-y-3">
+        {data.matches.length > 0 && <ul className="space-y-3">
           {data.matches.map((job) => <li key={job.id} className="mt-3 rounded-xl border border-border p-4">
             <h2 className="font-semibold">{job.title} · {job.score}% match</h2>
             <p>{job.source}{job.company ? ` · ${job.company}` : ""}{job.postingDate ? ` · Posted ${job.postingDate.slice(0, 10)}` : ""}</p>
@@ -76,7 +77,7 @@ export default async function LiveRecommendationsPage({ searchParams }: {
             {job.applicationUrl && <a className={`${linkClass} ml-3`} href={job.applicationUrl} target="_blank" rel="noopener noreferrer">Apply on source</a>}
             <TrackApplication jobId={job.id} jobSource="campus" />
           </li>)}
-        </ul>
+        </ul>}
         <nav aria-label="Recommendation pages" className="mt-4 flex gap-4">
           {Number(page) > 1 && <Link className={linkClass} href={`?${new URLSearchParams({ ...params, page: String(Number(page) - 1) })}`}>Previous page</Link>}
           {data.nextPage && <Link className={linkClass} href={`?${new URLSearchParams({ ...params, page: String(data.nextPage) })}`}>Next page</Link>}

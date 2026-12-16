@@ -1,8 +1,11 @@
 "use client";
 
+import { expireSession } from "../../lib/session-feedback";
+
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useOptimistic, useState, useTransition } from "react";
+import { toast } from "sonner";
+import { EmptyState } from "../../components/ui/empty-state";
 import { inputClass, linkClass, readError } from "../../components/form-feedback";
 import type { ResumeOption } from "../compare/comparison-form";
 
@@ -16,42 +19,51 @@ type Application = {
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 
 export function ApplicationTracker({ initial, resumes, reviewed, initialSource }: { initial: Application[]; resumes: ResumeOption[]; reviewed: { id: string }[]; initialSource: "all" | "practice" }) {
-  const router = useRouter();
   const [applications, setApplications] = useState(initial);
+  const [visibleApplications, previewStage] = useOptimistic(applications, (items, update: { id: string; stage: Stage }) =>
+    items.map((item) => item.id === update.id ? { ...item, stage: update.stage } : item));
+  const [changing, startChange] = useTransition();
   const [source, setSource] = useState<"all" | "live" | "practice">(initialSource);
   const [filter, setFilter] = useState<Stage | "all">("all");
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  async function change(id: string, patch?: { stage?: Stage; resumeId?: string | null }) {
-    if (pending) return;
+  function change(id: string, patch?: { stage?: Stage; resumeId?: string | null }) {
+    if (pending || changing) return;
     if (!patch && !window.confirm("Delete this application from your tracker?")) return;
     setPending(id);
     setError("");
     setNotice("");
-    try {
-      const response = await fetch(`/api/applications/${id}`, patch ? {
-        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch),
-      } : { method: "DELETE" });
-      if (response.status === 401) router.replace("/login");
-      else if (!response.ok) setError((await readError(response)).message);
-      else if (patch) {
-        const updated: Application = await response.json();
-        setApplications((current) => current.map((item) => item.id === id ? updated : item));
-        setNotice("Application updated.");
-      } else {
-        setApplications((current) => current.filter((item) => item.id !== id));
-        setNotice("Application deleted.");
+    startChange(async () => {
+      if (patch?.stage) previewStage({ id, stage: patch.stage });
+      try {
+        const response = await fetch(`/api/applications/${id}`, patch ? {
+          method: "PATCH", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch),
+        } : { method: "DELETE" });
+        if (response.status === 401) expireSession();
+        else if (!response.ok) {
+          const { message } = await readError(response);
+          setError(message);
+          toast.error(message);
+        } else if (patch) {
+          const updated: Application = await response.json();
+          setApplications((current) => current.map((item) => item.id === id ? updated : item));
+          setNotice("Application updated.");
+          toast.success(patch.stage ? "Application stage saved." : "Resume selection saved.");
+        } else {
+          setApplications((current) => current.filter((item) => item.id !== id));
+          toast.success("Application deleted.");
+        }
+      } catch {
+        toast.error("The application could not be changed. Try again.");
+      } finally {
+        setPending("");
       }
-    } catch {
-      setError("The application could not be changed. Try again.");
-    } finally {
-      setPending("");
-    }
+    });
   }
 
-  const shown = applications.filter(({ stage, sample }) => (filter === "all" || stage === filter) &&
+  const shown = visibleApplications.filter(({ stage, sample }) => (filter === "all" || stage === filter) &&
     (source === "all" || (source === "practice" ? sample : !sample)));
   return (
     <>
@@ -76,9 +88,11 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
       </div>
       {notice && <p role="status" className="mt-3 text-link">{notice}</p>}
       {error && <p role="alert" className="mt-3 text-danger">{error}</p>}
-      {shown.length === 0 && <p className="mt-5">
-        {applications.length === 0 ? "Track a job from Live Jobs, Jobs, or Compare." : source === "all" ? "No applications at this stage." : "No applications match these filters."}
-      </p>}
+      {shown.length === 0 && <EmptyState
+        message={applications.length === 0 ? "Track a job to see it here." : source === "all" ? "No applications at this stage." : "No applications match these filters."}
+        action={applications.length === 0 ? { label: "Browse jobs", href: "/jobs" } : {
+          label: "Clear filters", onClick: () => { setFilter("all"); setSource("all"); },
+        }} />}
       <ul className="mt-5 space-y-4">
         {shown.map((item) => (
           <li key={item.id} id={`application-${item.id}`} className="rounded-lg border border-border-strong p-4 target:border-link">
@@ -92,7 +106,7 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
             </p>}
             {item.liveListing?.applicationUrl && <a className={linkClass} href={item.liveListing.applicationUrl}
               target="_blank" rel="noopener noreferrer">Apply on source</a>}
-            <fieldset disabled={Boolean(pending)} aria-busy={pending === item.id} className="mt-3 grid gap-4 sm:grid-cols-2">
+            <fieldset disabled={Boolean(pending) || changing} aria-busy={pending === item.id} className="mt-3 grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="block font-medium" htmlFor={`stage-${item.id}`}>Stage</label>
                 <select className={inputClass} id={`stage-${item.id}`} value={item.stage}
@@ -114,8 +128,8 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
               </div>
             </fieldset>
             {item.campusName && item.stage === "to_apply" && <button type="button" className={`${linkClass} mr-4`}
-              disabled={Boolean(pending)} onClick={() => void change(item.id, { stage: "applied" })}>Mark as Applied</button>}
-            <button type="button" disabled={Boolean(pending)} className="mt-4 font-semibold text-danger hover:underline"
+              disabled={Boolean(pending) || changing} onClick={() => void change(item.id, { stage: "applied" })}>Mark as Applied</button>}
+            <button type="button" disabled={Boolean(pending) || changing} className="mt-4 font-semibold text-danger hover:underline"
               onClick={() => void change(item.id)}>Delete application</button>
           </li>
         ))}

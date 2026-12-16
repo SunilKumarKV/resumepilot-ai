@@ -1,3 +1,4 @@
+import { redirectExpiredSession } from "../../lib/expired-session";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -19,7 +20,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
       headers: { Cookie: `${session.name}=${session.value}` }, cache: "no-store",
     }).catch(() => null),
   ));
-  if (applications?.status === 401 || resumes?.status === 401 || reviewed?.status === 401) redirect("/login");
+  if (applications?.status === 401 || resumes?.status === 401 || reviewed?.status === 401) await redirectExpiredSession();
   return (
     <AccountLayout title="Applications" wide>
       {applications?.ok && resumes?.ok && reviewed?.ok
