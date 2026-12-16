@@ -4,7 +4,7 @@ import { expireSession } from "../../lib/session-feedback";
 
 import Link from "next/link";
 import { useEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
-import { DndContext, KeyboardSensor, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type Announcements, type KeyboardCoordinateGetter } from "@dnd-kit/core";
+import { DndContext, KeyboardSensor, PointerSensor, rectIntersection, useDraggable, useDroppable, useSensor, useSensors, type Announcements, type KeyboardCoordinateGetter } from "@dnd-kit/core";
 import { GripVertical } from "lucide-react";
 import { rememberResume } from "../../lib/resume-card-state";
 import { toast } from "sonner";
@@ -22,21 +22,6 @@ type Application = {
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 
 const stageEntries = Object.entries(stages) as [Stage, string][];
-
-const moveByStage: KeyboardCoordinateGetter = (event, { context, currentCoordinates }) => {
-  const step = event.code === "ArrowRight" ? 1 : event.code === "ArrowLeft" ? -1 : 0;
-  if (!step) return;
-  event.preventDefault();
-  const { over, active, collisionRect, droppableRects } = context;
-  const from = stageEntries.findIndex(([stage]) => stage === (over?.id ?? active?.data.current?.stage));
-  const target = stageEntries[from + step];
-  const rect = target && droppableRects.get(target[0]);
-  if (from < 0 || !rect || !collisionRect) return;
-  return {
-    x: currentCoordinates.x + rect.left + (rect.width - collisionRect.width) / 2 - collisionRect.left,
-    y: currentCoordinates.y + rect.top + (rect.height - collisionRect.height) / 2 - collisionRect.top,
-  };
-};
 
 const announcements: Announcements = {
   onDragStart: ({ active }) => `Picked up ${active.data.current?.title}. Use Left or Right to choose a stage.`,
@@ -83,6 +68,24 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  const keyboardStage = useRef<Stage>(undefined);
+  const moveByStage: KeyboardCoordinateGetter = (event, { context, currentCoordinates }) => {
+    const step = event.code === "ArrowRight" ? 1 : event.code === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const { active, collisionRect, droppableRects } = context;
+    const from = stageEntries.findIndex(([stage]) => stage === (keyboardStage.current ?? active?.data.current?.stage));
+    const target = stageEntries[from + step];
+    const rect = target && droppableRects.get(target[0]);
+    if (from < 0 || !target) return;
+    keyboardStage.current = target[0];
+    if (!rect || !collisionRect) return { x: currentCoordinates.x + step, y: currentCoordinates.y };
+    return {
+      x: currentCoordinates.x + rect.left + (rect.width - collisionRect.width) / 2 - collisionRect.left,
+      y: currentCoordinates.y + rect.top + (rect.height - collisionRect.height) / 2 - collisionRect.top,
+    };
+  };
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -164,13 +167,17 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
           label: "Clear filters", onClick: () => { setFilter("all"); setSource("all"); },
         }} />}
       {shown.length > 0 && <p id="move-application-help" className="mt-3 text-sm text-ink-muted">Move a job with its Stage menu.<span className="hidden xl:inline"> On the full board, press Space on the move button, use Left or Right, then press Space to drop or Escape to cancel.</span></p>}
-      {shown.length > 0 && <div className="application-board"><DndContext sensors={sensors} accessibility={{
+      {shown.length > 0 && <div className="application-board"><DndContext sensors={sensors} collisionDetection={(event) =>
+        !event.pointerCoordinates && keyboardStage.current ? [{ id: keyboardStage.current }] : rectIntersection(event)
+      } accessibility={{
         announcements,
         screenReaderInstructions: { draggable: "Press Space to pick up, Left or Right to choose a stage, Space to drop, or Escape to cancel." },
-      }} onDragEnd={({ active, over }) => {
+      }} onDragCancel={() => { keyboardStage.current = undefined; }} onDragEnd={({ active, over }) => {
+        const targetStage = keyboardStage.current ?? over?.id;
+        keyboardStage.current = undefined;
         const item = shown.find(({ id }) => id === active.id);
-        if (item && over && stageEntries.some(([stage]) => stage === over.id) && over.id !== item.stage) {
-          change(item.id, { stage: over.id as Stage });
+        if (item && stageEntries.some(([stage]) => stage === targetStage) && targetStage !== item.stage) {
+          change(item.id, { stage: targetStage as Stage });
         }
       }}>
         <div className="mt-5 grid items-start gap-3 xl:grid-cols-4">
