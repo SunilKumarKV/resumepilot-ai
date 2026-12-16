@@ -4,6 +4,7 @@ import { themeColors, themeInit } from "../lib/theme";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
+import { FeedbackProvider } from "../components/feedback-provider";
 import { publicSite, siteDescription, siteName } from "../../site-config";
 
 const { origin } = publicSite();
@@ -27,7 +28,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
   return (
     <html lang="en" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: themeInit }} /></head>
-      <body className="bg-canvas font-sans text-ink antialiased">{children}</body>
+      <body className="bg-canvas font-sans text-ink antialiased"><FeedbackProvider />{children}</body>
     </html>
   );
 }
