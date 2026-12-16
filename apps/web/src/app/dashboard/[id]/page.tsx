@@ -46,7 +46,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   });
   return (
     <AccountLayout title="Saved analysis" wide>
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-ink-muted">
         {report.practice ? "Practice comparison · " : report.jobSource === "campus" ? "Campus listing · " : "Private job description · "}
         Saved <time dateTime={report.createdAt}>{reportDate.format(new Date(report.createdAt))} UTC</time>
       </p>
@@ -54,12 +54,12 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         <Link className={linkClass} href="/dashboard">Back to dashboard</Link>
         {report.canRunAgain ? (
           <Link href={`/compare?${comparison}`} className={buttonClass}>Run Again</Link>
-        ) : <span className="text-sm text-slate-600">The original job is unavailable. The saved requirements are below.</span>}
+        ) : <span className="text-sm text-ink-muted">The original job is unavailable. The saved requirements are below.</span>}
       </div>
       <DownloadReport id={report.id} />
       <ShareReport id={report.id} />
       <MatchResultView result={report.snapshot.result} />
-      <section className="mt-5 rounded-lg border border-stone-200 p-4">
+      <section className="mt-5 rounded-lg border border-border p-4">
         <h2 className="font-semibold">Saved job requirements</h2>
         <dl className="mt-2 space-y-2 text-sm">
           <div><dt className="font-medium">Required skills</dt><dd>{requirements.requiredSkills.join(", ") || "Unspecified"}</dd></div>

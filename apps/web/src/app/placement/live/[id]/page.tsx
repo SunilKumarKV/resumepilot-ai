@@ -15,7 +15,7 @@ export default async function LiveJobPage({ params }: { params: Promise<{ id: st
   if (response?.status === 404) notFound();
   return <AccountLayout title="Live job">
     <Link className={linkClass} href="/placement#live-jobs">Back to Live Jobs</Link>
-    {response?.ok ? <article className="mt-4 rounded-xl border border-stone-300 p-4"><LiveJobCard job={await response.json()} /></article>
+    {response?.ok ? <article className="mt-4 rounded-xl border border-border-strong p-4"><LiveJobCard job={await response.json()} /></article>
       : <RetryPanel message="The listing could not be loaded." />}
   </AccountLayout>;
 }

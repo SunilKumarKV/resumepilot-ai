@@ -22,11 +22,11 @@ export default async function JobAlertsPage() {
     {!alerts ? <RetryPanel message="Job alerts could not be loaded." /> :
       !alerts.length ? <p className="mt-4">No job alerts yet. Enable an in-app digest or deadline reminders in a saved search.</p> :
         <ul className="mt-4 space-y-3">
-          {alerts.map(({ id, kind, createdAt, job }) => <li key={id} className="rounded-lg border border-stone-200 p-4">
+          {alerts.map(({ id, kind, createdAt, job }) => <li key={id} className="rounded-lg border border-border p-4">
             <h2 className="font-semibold">{kind === "match" ? "New saved search match" : "Application deadline approaching"}</h2>
             <Link className={linkClass} href={`/placement/live/${job.id}`}>{job.title}</Link>
             <p>{job.cell.name}{job.closingDate && ` · Closes ${job.closingDate.slice(0, 10)} UTC`}</p>
-            <time className="text-sm text-slate-600" dateTime={createdAt}>{createdAt.slice(0, 10)} UTC</time>
+            <time className="text-sm text-ink-muted" dateTime={createdAt}>{createdAt.slice(0, 10)} UTC</time>
           </li>)}
         </ul>}
   </AccountLayout>;

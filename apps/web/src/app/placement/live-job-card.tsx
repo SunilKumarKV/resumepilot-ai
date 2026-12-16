@@ -7,7 +7,7 @@ export function LiveJobCard({ job }: { job: CampusJob }) {
   const { id, title, cell, description, company, requiredSkills, preferredSkills, minimumExperienceYears,
     location, workMode, employmentType, postingDate, closingDate, applicationUrl } = job;
   return <>
-    <p className="text-sm text-slate-700">{cell.name} · {company || "Company unspecified"}</p>
+    <p className="text-sm text-ink-muted">{cell.name} · {company || "Company unspecified"}</p>
     <h3 className="text-lg font-semibold">{title}</h3>
     <p className="text-sm">{[location, workMode, employmentType].filter(Boolean).join(" · ") || "Location and work details unspecified"}</p>
     <p className="text-sm">{postingDate && `Posted ${postingDate.slice(0, 10)}`}{postingDate && closingDate && " · "}

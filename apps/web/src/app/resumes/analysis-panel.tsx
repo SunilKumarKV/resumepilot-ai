@@ -160,15 +160,15 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
   }
 
   return (
-    <section className="mt-8 border-t border-stone-200 pt-6" aria-labelledby="analysis-title">
+    <section className="mt-8 border-t border-border pt-6" aria-labelledby="analysis-title">
       <h2 id="analysis-title" className="text-xl font-semibold">Resume analysis</h2>
       {analysis.provider === "disabled" ? (
-        <p id="analysis-transfer" className="mt-2 text-sm text-slate-700">
+        <p id="analysis-transfer" className="mt-2 text-sm text-ink-muted">
           Analysis is unavailable. You can still review and edit your saved profile.
         </p>
       ) : (
         <>
-          <p id="analysis-transfer" className="mt-2 text-sm text-slate-700">
+          <p id="analysis-transfer" className="mt-2 text-sm text-ink-muted">
             {analysis.provider === "gemini"
               ? "Analyze Resume sends up to 20,000 characters of your resume text to Google Gemini. Common contact fields, emails, phone numbers, and links are filtered, but other personal details may remain."
               : "Analyze Resume uses a local demo provider. No resume text is sent to an external provider."}
@@ -181,10 +181,10 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
           </button>
         </>
       )}
-      {notice && <p role="status" className="mt-3 text-sm font-medium text-teal-800">{notice}</p>}
+      {notice && <p role="status" className="mt-3 text-sm font-medium text-link">{notice}</p>}
       {error && (
         <div className="mt-3">
-          <p role="alert" className="text-sm font-medium text-red-800">{error}</p>
+          <p role="alert" className="text-sm font-medium text-danger">{error}</p>
           <button type="button" className={linkClass} disabled={pending !== null} onClick={refreshProfile}>
             Reload saved profile
           </button>
@@ -194,17 +194,17 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
         {sections.map((section) => (
           <section key={section} aria-label={labels[section]}>
             <h3 className="font-semibold">{labels[section]}</h3>
-            {analysis.profile[section].length === 0 && <p className="mt-1 text-sm text-slate-600">No entries.</p>}
+            {analysis.profile[section].length === 0 && <p className="mt-1 text-sm text-ink-muted">No entries.</p>}
             <ul className="mt-2 space-y-3">
               {analysis.profile[section].map((entry) => (
-                <li key={entry.id} className="rounded-lg border border-stone-200 p-3 wrap-anywhere">
+                <li key={entry.id} className="rounded-lg border border-border p-3 wrap-anywhere">
                   <p className="font-medium">{entry.name}</p>
-                  {entry.details && <p className="text-sm text-slate-700">{entry.details}</p>}
-                  <p className="mt-1 text-sm text-slate-600">
+                  {entry.details && <p className="text-sm text-ink-muted">{entry.details}</p>}
+                  <p className="mt-1 text-sm text-ink-muted">
                     {entry.origin === "ai" ? "AI-extracted" : "Candidate-supplied"}
                   </p>
                   {entry.origin === "ai" && (
-                    <blockquote aria-label="Source excerpt" className="mt-2 border-l-2 border-teal-700 pl-3 text-sm whitespace-pre-wrap">
+                    <blockquote aria-label="Source excerpt" className="mt-2 border-l-2 border-link pl-3 text-sm whitespace-pre-wrap">
                       {entry.sourceExcerpt}
                     </blockquote>
                   )}
@@ -221,7 +221,7 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
                       disabled={pending !== null || Boolean(editor) || Boolean(coach)} onClick={() => setEditor({
                         section, original: entry, name: entry.name, details: entry.details ?? "",
                       })}>Edit</button>
-                    <button type="button" className="text-red-800 hover:underline" aria-label={`Remove ${entry.name}`}
+                    <button type="button" className="text-danger hover:underline" aria-label={`Remove ${entry.name}`}
                       disabled={pending !== null || Boolean(editor) || Boolean(coach)} onClick={() => void change(section, entry)}>
                       Remove
                     </button>
@@ -243,7 +243,7 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
                   </button>
             )}
             {editor?.section === section ? (
-              <form onSubmit={submit} className="mt-3 space-y-3 rounded-lg border border-stone-200 p-3">
+              <form onSubmit={submit} className="mt-3 space-y-3 rounded-lg border border-border p-3">
                 <div>
                   <label className="text-sm font-medium" htmlFor="entry-name">Entry name</label>
                   <input id="entry-name" className={inputClass} maxLength={120} required value={editor.name}

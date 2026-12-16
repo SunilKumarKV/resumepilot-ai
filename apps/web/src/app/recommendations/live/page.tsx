@@ -45,7 +45,7 @@ export default async function LiveRecommendationsPage({ searchParams }: {
 
   return (
     <AccountLayout title="Live recommendations" wide>
-      <p className="text-sm text-slate-600">Your saved preferences fill the initial search. Changes here apply only to this search.</p>
+      <p className="text-sm text-ink-muted">Your saved preferences fill the initial search. Changes here apply only to this search.</p>
       <Link href="/recommendations" className={linkClass}>Practice recommendations</Link>
       {!resumes.length && <p className="mt-4">No reviewed resume is available. <Link className={linkClass} href="/resumes">Review a resume</Link> to see live recommendations.</p>}
       {resumes.length > 0 && <form action="/recommendations/live" className="mt-4">
@@ -65,7 +65,7 @@ export default async function LiveRecommendationsPage({ searchParams }: {
           !data.scorableCount ? <p>Eligible listings do not provide enough requirements to calculate a match.</p> :
             <p>{data.scorableCount} scorable of {data.eligibleCount} eligible listings</p>}
         <ul className="space-y-3">
-          {data.matches.map((job) => <li key={job.id} className="mt-3 rounded-xl border border-stone-200 p-4">
+          {data.matches.map((job) => <li key={job.id} className="mt-3 rounded-xl border border-border p-4">
             <h2 className="font-semibold">{job.title} · {job.score}% match</h2>
             <p>{job.source}{job.company ? ` · ${job.company}` : ""}{job.postingDate ? ` · Posted ${job.postingDate.slice(0, 10)}` : ""}</p>
             <p>Matched requirements: {job.strongestMatches.join(", ") || "None evidenced"}</p>

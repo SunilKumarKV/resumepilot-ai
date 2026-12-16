@@ -40,14 +40,14 @@ export default async function JobsPage() {
   const campusJobs: JobListing[] | null = campus?.ok ? await campus.json() : null;
   return (
     <AccountLayout title="Jobs" wide>
-      <section aria-labelledby="campus-catalog" className="mb-5 rounded-xl border border-[#dbe4d8] bg-[#f7f9f4] p-4">
+      <section aria-labelledby="campus-catalog" className="mb-5 rounded-xl border border-border bg-surface-muted p-4">
         <h2 id="campus-catalog" className="font-semibold">Published campus jobs</h2>
-        <p className="mt-1 text-sm text-[#40594b]">{campusJobs === null ? "The campus catalog could not be loaded." : campusJobs.length > 0
+        <p className="mt-1 text-sm text-ink-muted">{campusJobs === null ? "The campus catalog could not be loaded." : campusJobs.length > 0
           ? "Your placement cell has published listings you can compare with your resume."
           : "No published campus listings are available to you. You can paste a job description below."}</p>
-        <Link href="/placement#live-jobs" className="mt-2 inline-block font-semibold text-teal-800 underline underline-offset-4">Browse live jobs</Link>
+        <Link href="/placement#live-jobs" className="mt-2 inline-block font-semibold text-link underline underline-offset-4">Browse live jobs</Link>
       </section>
-      <Link href="/compare" className="mb-5 inline-block font-semibold text-teal-800 underline underline-offset-4">Compare a resume and job</Link>
+      <Link href="/compare" className="mb-5 inline-block font-semibold text-link underline underline-offset-4">Compare a resume and job</Link>
       <JobsWorkspace initialJobs={saved} samples={samples} />
     </AccountLayout>
   );

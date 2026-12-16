@@ -1,13 +1,70 @@
 @import "tailwindcss";
 
-@theme {
-  --font-sans: "Avenir Next", Avenir, system-ui, sans-serif;
+:root {
+  color-scheme: light dark;
+  --canvas: light-dark(#f4f6f0, #101a16);
+  --surface: light-dark(#ffffff, #182620);
+  --surface-muted: light-dark(#edf2ea, #20332a);
+  --surface-hover: light-dark(#e5ede2, #2b4136);
+  --tint: light-dark(#dfead9, #293e32);
+  --border: light-dark(#d3ded2, #40584b);
+  --border-strong: light-dark(#829888, #829e8c);
+  --field-border: light-dark(#647e6e, #8ba896);
+  --ink: light-dark(#173329, #e3efe7);
+  --ink-strong: light-dark(#10261e, #f0faf3);
+  --ink-muted: light-dark(#425b4f, #afc8b8);
+  --brand: light-dark(#173b2e, #a1e0ba);
+  --brand-hover: light-dark(#245440, #b9efcd);
+  --on-brand: light-dark(#ffffff, #132a1e);
+  --accent: light-dark(#ddefa1, #dbea9c);
+  --accent-hover: light-dark(#ecf8c1, #eff8be);
+  --on-accent: light-dark(#173b2e, #243015);
+  --link: light-dark(#12664f, #8cddbd);
+  --focus: light-dark(#127052, #a5e9c9);
+  --danger: light-dark(#992326, #ffaba9);
+  --danger-surface: light-dark(#fbeaec, #49272a);
+  --on-danger: light-dark(#ffffff, #361216);
+  --scrim: light-dark(#10261e99, #000000b3);
+  --warning: light-dark(#804603, #ffca8c);
+}
+
+:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), monospace;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-hover: var(--surface-hover);
+  --color-tint: var(--tint);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-field-border: var(--field-border);
+  --color-ink: var(--ink);
+  --color-ink-strong: var(--ink-strong);
+  --color-ink-muted: var(--ink-muted);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-on-brand: var(--on-brand);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-link: var(--link);
+  --color-focus: var(--focus);
+  --color-danger: var(--danger);
+  --color-danger-surface: var(--danger-surface);
+  --color-on-danger: var(--on-danger);
+  --color-scrim: var(--scrim);
+  --color-warning: var(--warning);
 }
 
 @layer base {
   :where(a, button, input, select, textarea, summary):focus-visible {
-    outline: 3px solid #127052;
+    outline: 3px solid var(--focus);
     outline-offset: 3px;
+    box-shadow: 0 0 0 3px var(--canvas);
   }
 
   :where([aria-current="page"]) {
@@ -15,7 +72,5 @@
     text-underline-offset: 3px;
   }
 
-  html {
-    scroll-padding-top: 1rem;
-  }
+  html { scroll-padding-top: 1rem; }
 }

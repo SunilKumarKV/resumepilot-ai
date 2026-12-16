@@ -43,9 +43,9 @@ export function DownloadReport({ id }: { id: string }) {
         <button type="button" className={buttonClass} disabled={pending} onClick={() => void download()}>
           {pending ? "Preparing PDF…" : "Download PDF"}
         </button>
-        <p className="text-sm text-slate-700">The PDF includes saved evidence excerpts from your resume.</p>
+        <p className="text-sm text-ink-muted">The PDF includes saved evidence excerpts from your resume.</p>
       </div>
-      {error && <p role="alert" className="mt-2 text-sm text-red-800">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
     </div>
   );
 }

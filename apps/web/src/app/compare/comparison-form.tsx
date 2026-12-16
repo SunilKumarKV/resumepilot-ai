@@ -134,7 +134,7 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
       {jobId && (source === "sample" || source === "private" || source === "campus") && (
         <TrackApplication key={jobChoice} jobId={jobId} jobSource={source} />
       )}
-      {error && <p role="alert" className="mt-4 text-sm font-medium text-red-800">{error}</p>}
+      {error && <p role="alert" className="mt-4 text-sm font-medium text-danger">{error}</p>}
       {result && (
         <>
           <Link className={linkClass} href={`/compare/workspace?${new URLSearchParams({

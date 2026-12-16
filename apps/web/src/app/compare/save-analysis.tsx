@@ -65,7 +65,7 @@ export function SaveAnalysis({ result, onChanged }: {
           {saving ? "Saving analysis…" : "Save Analysis"}
         </button>
       )}
-      {error && <p role="alert" className="mt-2 text-sm font-medium text-red-800">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm font-medium text-danger">{error}</p>}
     </div>
   );
 }

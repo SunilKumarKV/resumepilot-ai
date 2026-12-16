@@ -97,7 +97,7 @@ export function ProjectCoach({ project, resumeId, provider, saving, onSave, onCl
   }
 
   return (
-    <section aria-label="Project Coach" className="mt-4 space-y-4 rounded-lg border border-teal-200 p-4">
+    <section aria-label="Project Coach" className="mt-4 space-y-4 rounded-lg border border-border-strong p-4">
       <div className="flex items-center justify-between gap-3">
         <h4 className="font-semibold">Fresher Project Coach</h4>
         <button type="button" onClick={onClose} disabled={busy} className={linkClass}>Close Project Coach</button>
@@ -128,7 +128,7 @@ export function ProjectCoach({ project, resumeId, provider, saving, onSave, onCl
                 onChange={(event) => { changeFacts(); setTeamWork(event.target.value); }} />
             </div>
           )}
-          <p className="text-sm text-slate-700">
+          <p className="text-sm text-ink-muted">
             {provider === "gemini"
               ? "Generate Bullets sends the confirmed drafting fields to Google Gemini. Keep personal contact details out of these fields."
               : provider === "fake" ? "The demo provider drafts locally." : "Project drafting is unavailable."}
@@ -142,13 +142,13 @@ export function ProjectCoach({ project, resumeId, provider, saving, onSave, onCl
           </button>
         </fieldset>
       </form>
-      {error && <p role="alert" className="text-sm font-medium text-red-800">{error}</p>}
+      {error && <p role="alert" className="text-sm font-medium text-danger">{error}</p>}
       {drafts.length > 0 && (
         <div className="space-y-3">
           <h5 className="font-semibold">Review draft wording</h5>
           <p className="text-sm">Keep only claims you can verify before saving a bullet.</p>
           {drafts.map((draft, index) => (
-            <div className="space-y-2 rounded-lg border border-stone-200 p-3" key={index}>
+            <div className="space-y-2 rounded-lg border border-border p-3" key={index}>
               <label htmlFor={`coach-draft-${index}`} className="text-sm font-medium">Draft bullet {index + 1}</label>
               <textarea id={`coach-draft-${index}`} className={inputClass} rows={3} maxLength={350} disabled={busy}
                 value={draft.text} onChange={(event) => setDrafts((current) => current.map((entry, position) =>
@@ -168,7 +168,7 @@ export function ProjectCoach({ project, resumeId, provider, saving, onSave, onCl
           ))}
         </div>
       )}
-      {notice && <p role="status" className="text-sm font-medium text-teal-800">{notice}</p>}
+      {notice && <p role="status" className="text-sm font-medium text-link">{notice}</p>}
     </section>
   );
 }

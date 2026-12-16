@@ -20,7 +20,7 @@ export function SharedReportSummary({ summary }: { summary: SharedSummary }) {
       <div>
         <h2 className="text-lg font-semibold">{summary.jobTitle}</h2>
         <p>{summary.score === null ? "Insufficient job requirements" : `Resume-to-job match · ${summary.score}%`}</p>
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-ink-muted">
           Saved {reportDate.format(new Date(summary.reportDate))} UTC · Scoring version {summary.scoringVersion}
         </p>
       </div>

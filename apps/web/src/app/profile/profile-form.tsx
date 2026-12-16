@@ -104,7 +104,7 @@ export function ProfileForm({ profile }: { profile: CareerProfile }) {
             <textarea id="targetRoles" name="targetRoles" className={inputClass} rows={4} maxLength={1000}
               value={targetRoles} onChange={(event) => { setSaved(false); setTargetRoles(event.target.value); }}
               {...fieldFeedback("targetRoles", error, "roles-hint")} />
-            <p id="roles-hint" className="mt-1 text-sm text-slate-600">Enter up to eight roles, one per line.</p>
+            <p id="roles-hint" className="mt-1 text-sm text-ink-muted">Enter up to eight roles, one per line.</p>
             <FieldError name="targetRoles" error={error?.fields?.targetRoles} />
           </div>
           <div>
@@ -126,14 +126,14 @@ export function ProfileForm({ profile }: { profile: CareerProfile }) {
               <FieldError name={key} error={error?.fields?.[key]} />
             </div>
           ))}
-          <p className="text-sm text-slate-600">Enter up to eight preferences per field, one per line. These fill in your live recommendation filters.</p>
+          <p className="text-sm text-ink-muted">Enter up to eight preferences per field, one per line. These fill in your live recommendation filters.</p>
           <button className={buttonClass} type="submit">{pending === "save" ? "Saving…" : "Save profile"}</button>
         </fieldset>
       </form>
-      {saved && <p role="status" className="mt-4 text-sm font-medium text-teal-800">Profile saved.</p>}
-      {error && <p role="alert" className="mt-4 text-sm font-medium text-red-800">{error.message}</p>}
+      {saved && <p role="status" className="mt-4 text-sm font-medium text-link">Profile saved.</p>}
+      {error && <p role="alert" className="mt-4 text-sm font-medium text-danger">{error.message}</p>}
       <button type="button" onClick={logout} disabled={pending !== null}
-        className="mt-8 font-semibold text-teal-800 underline underline-offset-4 disabled:opacity-60">
+        className="mt-8 font-semibold text-link underline underline-offset-4 disabled:opacity-60">
         {pending === "logout" ? "Signing out…" : "Sign out"}
       </button>
     </>

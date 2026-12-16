@@ -54,6 +54,8 @@ test("publishes only public metadata and keeps the mobile landing page keyboard 
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("combobox", { name: "Color theme" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Analyze your resume" })).toBeFocused();
   if (screenshots && await page.locator("figure img").evaluate((img) => img.complete && img.naturalWidth > 0)) {
     await page.getByRole("heading", { level: 1 }).click();

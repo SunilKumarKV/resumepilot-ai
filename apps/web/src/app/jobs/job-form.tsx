@@ -121,7 +121,7 @@ export function JobForm({ job, campus, saving, error, onSave, onClose }: {
               <textarea id={field} rows={3} className={inputClass}
                 value={values[field]} onChange={(event) => change(field, event.target.value)}
                 {...fieldFeedback(field, error, `${field}-hint`)} />
-              <p id={`${field}-hint`} className="mt-1 text-sm text-slate-600">One skill per line.</p>
+              <p id={`${field}-hint`} className="mt-1 text-sm text-ink-muted">One skill per line.</p>
               <FieldError name={field} error={error?.fields?.[field]} />
             </div>
           ))}
@@ -130,7 +130,7 @@ export function JobForm({ job, campus, saving, error, onSave, onClose }: {
             <input id="minimumExperienceYears" className={inputClass} type="number" min={0} max={50} step="any"
               value={values.minimumExperienceYears} onChange={(event) => change("minimumExperienceYears", event.target.value)}
               {...fieldFeedback("minimumExperienceYears", error, "experience-hint")} />
-            <p id="experience-hint" className="mt-1 text-sm text-slate-600">Leave blank if unspecified. Enter 0 for an explicit entry-level requirement.</p>
+            <p id="experience-hint" className="mt-1 text-sm text-ink-muted">Leave blank if unspecified. Enter 0 for an explicit entry-level requirement.</p>
             <FieldError name="minimumExperienceYears" error={error?.fields?.minimumExperienceYears} />
           </div>
           <div>
@@ -152,7 +152,7 @@ export function JobForm({ job, campus, saving, error, onSave, onClose }: {
           </div>)}
         </div>}
       </fieldset>
-      {error && <p role="alert" className="mt-4 text-sm font-medium text-red-800">{error.message}</p>}
+      {error && <p role="alert" className="mt-4 text-sm font-medium text-danger">{error.message}</p>}
       <div className="mt-4 flex gap-4">
         <button type="submit" disabled={saving} className={buttonClass}>{saving ? "Saving…" : "Save job description"}</button>
         <button type="button" disabled={saving} className={linkClass} onClick={onClose}>Close editor</button>
