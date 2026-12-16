@@ -7,6 +7,7 @@ import { RetryPanel } from "../../../components/retry-panel";
 import { AccountLayout } from "../../../components/account-layout";
 import { linkClass } from "../../../components/form-feedback";
 import { dashboardRequest, historyRequest, reportDate } from "../history-api";
+import { OnboardingChecklist } from "./onboarding-checklist";
 import { ScoreHistory } from "./score-history";
 import type { ReportSummary } from "../history-api";
 
@@ -37,14 +38,22 @@ function nextStep(next: NextAction) {
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ cursor?: string }> }) {
   const { cursor } = await searchParams;
   const pageCursor = typeof cursor === "string" ? cursor : undefined;
-  const [summary, history] = await Promise.all([
+  const [summary, history, identity, profile] = await Promise.all([
     dashboardRequest("/dashboard/summary"),
     historyRequest(pageCursor ? `?cursor=${encodeURIComponent(pageCursor)}` : ""),
+    dashboardRequest("/auth/me"),
+    dashboardRequest("/profile"),
   ]);
+  const overview: Summary | null = summary?.ok ? await summary.json() : null;
+  const account: { id: string } | null = identity?.ok ? await identity.json() : null;
+  const career: { targetRoles: string[]; experience: string | null } | null = profile?.ok ? await profile.json() : null;
   const savedPage = history?.ok ? await history.json() as { reports: ReportSummary[]; nextCursor: string | null } : null;
   return (
     <AccountLayout title="Dashboard" wide>
-      {summary?.ok ? <Overview summary={await summary.json()} /> :
+      {overview && account && career && <OnboardingChecklist accountId={account.id}
+        resumeUploaded={overview.counts.resumes > 0} profileComplete={career.targetRoles.length > 0 && career.experience !== null}
+        savedAnalysis={overview.counts.savedAnalyses > 0} />}
+      {overview ? <Overview summary={overview} /> :
         <RetryPanel message="Your dashboard summary could not be loaded." />}
       {savedPage && <ScoreHistory reports={savedPage.reports} />}
       <section aria-labelledby="saved-analyses-title" className="mt-7 border-t border-border pt-5">
