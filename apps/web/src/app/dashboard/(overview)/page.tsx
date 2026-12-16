@@ -8,7 +8,7 @@ import { AccountLayout } from "../../../components/account-layout";
 import { linkClass } from "../../../components/form-feedback";
 import { dashboardRequest, historyRequest, reportDate } from "../history-api";
 import { OnboardingChecklist } from "./onboarding-checklist";
-import { ScoreHistory } from "./score-history";
+import { Suspense } from "react";
 import type { ReportSummary } from "../history-api";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -38,34 +38,56 @@ function nextStep(next: NextAction) {
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ cursor?: string }> }) {
   const { cursor } = await searchParams;
   const pageCursor = typeof cursor === "string" ? cursor : undefined;
-  const [summary, history, identity, profile] = await Promise.all([
-    dashboardRequest("/dashboard/summary"),
-    historyRequest(pageCursor ? `?cursor=${encodeURIComponent(pageCursor)}` : ""),
-    dashboardRequest("/auth/me"),
-    dashboardRequest("/profile"),
-  ]);
+  const summary = await dashboardRequest("/dashboard/summary");
   const overview: Summary | null = summary?.ok ? await summary.json() : null;
-  const account: { id: string } | null = identity?.ok ? await identity.json() : null;
-  const career: { targetRoles: string[]; experience: string | null } | null = profile?.ok ? await profile.json() : null;
-  const savedPage = history?.ok ? await history.json() as { reports: ReportSummary[]; nextCursor: string | null } : null;
+  const identity = dashboardRequest("/auth/me");
+  const profile = dashboardRequest("/profile");
+  const history = historyRequest(pageCursor ? `?cursor=${encodeURIComponent(pageCursor)}` : "");
+
   return (
     <AccountLayout title="Dashboard" wide>
-      {overview && account && career && <OnboardingChecklist accountId={account.id}
-        resumeUploaded={overview.counts.resumes > 0} profileComplete={career.targetRoles.length > 0 && career.experience !== null}
-        savedAnalysis={overview.counts.savedAnalyses > 0} />}
-      {overview ? <Overview summary={overview} /> :
-        <RetryPanel message="Your dashboard summary could not be loaded." />}
-      {savedPage && <ScoreHistory reports={savedPage.reports} />}
+      <Suspense fallback={<DashboardPlaceholder label="Loading onboarding" />}>
+        <Onboarding overview={overview} identity={identity} profile={profile} />
+      </Suspense>
+      {overview ? <Overview summary={overview} /> : <RetryPanel message="Your dashboard summary could not be loaded." />}
+      <Suspense fallback={<DashboardPlaceholder label="Loading saved analyses" />}>
+        <DashboardHistory history={history} hasCursor={Boolean(pageCursor)} />
+      </Suspense>
+    </AccountLayout>
+  );
+}
+
+function DashboardPlaceholder({ label }: { label: string }) {
+  return <p role="status" className="mt-4 rounded-xl bg-surface-muted p-4 text-sm text-ink-muted">{label}…</p>;
+}
+
+async function Onboarding({ overview, identity, profile }: {
+  overview: Summary | null; identity: ReturnType<typeof dashboardRequest>; profile: ReturnType<typeof dashboardRequest>;
+}) {
+  const [accountResponse, profileResponse] = await Promise.all([identity, profile]);
+  if (!overview || !accountResponse?.ok || !profileResponse?.ok) return null;
+  const account: { id: string } = await accountResponse.json();
+  const career: { targetRoles: string[]; experience: string | null } = await profileResponse.json();
+  return <OnboardingChecklist accountId={account.id}
+    resumeUploaded={overview.counts.resumes > 0} profileComplete={career.targetRoles.length > 0 && career.experience !== null}
+    savedAnalysis={overview.counts.savedAnalyses > 0} />;
+}
+
+async function DashboardHistory({ history, hasCursor }: { history: ReturnType<typeof historyRequest>; hasCursor: boolean }) {
+  const response = await history;
+  const savedPage = response?.ok ? await response.json() as { reports: ReportSummary[]; nextCursor: string | null } : null;
+  const Chart = savedPage ? (await import("./score-history")).ScoreHistory : null;
+  return <>
+      {savedPage && Chart && <Chart reports={savedPage.reports} />}
       <section aria-labelledby="saved-analyses-title" className="mt-7 border-t border-border pt-5">
         <h2 id="saved-analyses-title" className="text-xl font-semibold tracking-tight">Saved analyses</h2>
         {savedPage
-          ? <SavedReports page={savedPage} hasCursor={Boolean(pageCursor)} />
+          ? <SavedReports page={savedPage} hasCursor={hasCursor} />
           : <p role="alert" className="mt-3">
               Saved analyses could not be loaded. <Link className={linkClass} href="/dashboard">Retry newest reports</Link>
             </p>}
       </section>
-    </AccountLayout>
-  );
+  </>;
 }
 
 function Overview({ summary }: { summary: Summary }) {

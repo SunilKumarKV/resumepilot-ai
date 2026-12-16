@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { apiOrigin } from "../../../api-origin";
 import { RetryPanel } from "../../components/retry-panel";
 import { AccountLayout } from "../../components/account-layout";
-import { ApplicationTracker } from "./tracker";
+import { ApplicationTrackerPanel } from "./tracker-panel";
 
 export const metadata: Metadata = { title: "Applications" };
 
@@ -24,7 +24,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   return (
     <AccountLayout title="Applications" wide>
       {applications?.ok && resumes?.ok && reviewed?.ok
-        ? <ApplicationTracker initial={await applications.json()} resumes={await resumes.json()} reviewed={(await reviewed.json()).resumes} initialSource={source === "practice" ? "practice" : "all"} />
+        ? <ApplicationTrackerPanel initial={await applications.json()} resumes={await resumes.json()} reviewed={(await reviewed.json()).resumes} initialSource={source === "practice" ? "practice" : "all"} />
         : <RetryPanel message="Applications could not be loaded." />}
     </AccountLayout>
   );

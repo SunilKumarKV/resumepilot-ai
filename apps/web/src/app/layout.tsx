@@ -1,4 +1,4 @@
-import "geist/css/sans.css";
+import { GeistSans } from "geist/font/sans";
 import "geist/css/mono.css";
 import { themeColors, themeInit } from "../lib/theme";
 import type { Metadata, Viewport } from "next";
@@ -26,7 +26,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={GeistSans.variable} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: themeInit }} /></head>
       <body className="bg-canvas font-sans text-ink antialiased"><FeedbackProvider />{children}</body>
     </html>

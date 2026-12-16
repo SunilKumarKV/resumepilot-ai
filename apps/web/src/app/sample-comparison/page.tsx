@@ -1,18 +1,36 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { JsonLd } from "../../components/json-ld";
+import { publicSite, siteName } from "../../../site-config";
 import { AccountLayout } from "../../components/account-layout";
 import { MatchResultView, type MatchResult } from "../../components/match-result";
 import { buttonStyles } from "../../components/ui/styles";
 import { linkClass } from "../../components/form-feedback";
 import example from "./sample-result.json";
 
+const title = "Sample resume comparison";
+const description = "See how ResumePilot compares a synthetic MCA resume with a practice job description.";
+const { origin, indexable } = publicSite();
+const url = origin ? `${origin}/sample-comparison` : undefined;
+
 export const metadata: Metadata = {
-  title: "Sample resume comparison",
-  description: "See how ResumePilot compares a synthetic MCA resume with a practice job description.",
+  title, description,
+  robots: { index: indexable, follow: indexable },
+  alternates: indexable && url ? { canonical: url } : undefined,
+  openGraph: { type: "website", title, description, siteName, url, images: ["/opengraph-image"] },
+  twitter: { card: "summary_large_image", title, description, images: ["/opengraph-image"] },
 };
 
 export default function SampleComparisonPage() {
-  return <AccountLayout title="Sample resume comparison" publicPage>
+  return <AccountLayout title={title} publicPage>
+    <JsonLd data={{
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      name: title,
+      description,
+      url,
+      isPartOf: { "@type": "WebSite", name: siteName, url: origin },
+    }} />
     <p className="mb-4 rounded-lg border border-border bg-tint p-3 text-sm font-medium text-ink-strong">
       This is sample data. The resume and job are synthetic, and the example uses a precomputed match report.
     </p>
