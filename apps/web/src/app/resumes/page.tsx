@@ -1,3 +1,4 @@
+import { buttonStyles } from "../../components/ui/styles";
 import { redirectExpiredSession } from "../../lib/expired-session";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -38,7 +39,7 @@ export default async function ResumesPage({ searchParams }: { searchParams: Prom
   if (detail?.status === 401) await redirectExpiredSession();
   const preview: ResumeDetail | null = detail?.ok ? await detail.json() : null;
   return (
-    <AccountLayout title="Resumes">
+    <AccountLayout title="Resumes" action={<Link href="#resume-file" className={buttonStyles({ size: "sm" })}>Upload resume</Link>}>
       <Link href="/compare" className="mb-5 inline-block font-semibold text-link underline underline-offset-4">Compare a resume and job</Link>
       <Link href="/recommendations" className="mb-5 ml-4 inline-block font-semibold text-link underline underline-offset-4">Recommendations</Link>
       <ResumeLibrary key={preview?.id} initialResumes={resumes} initialPreview={preview} />

@@ -1,3 +1,4 @@
+import { buttonStyles } from "../../components/ui/styles";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { RetryPanel } from "../../components/retry-panel";
@@ -28,8 +29,7 @@ export default async function ComparePage({ searchParams }: {
       : selection.jobSource === "campus" ? campusJobs.find(({ id }) => id === selection.jobId) : undefined;
   const jobChoice = selectedJob ? `${selection.jobSource}:${selectedJob.id}` : "";
   return (
-    <AccountLayout title="Compare" wide>
-      <Link href="/compare/versions" className={`${linkClass} mb-5 inline-block`}>Compare Versions</Link>
+    <AccountLayout title="Compare" wide action={<Link href="/compare/versions" className={buttonStyles({ size: "sm" })}>Compare Versions</Link>}>
       <Link href={`/compare/workspace?${new URLSearchParams({
         mode: jobChoice ? "versions" : "jobs", resumeId: selectedResume,
         jobId: selectedJob?.id ?? "", jobSource: jobChoice.split(":")[0],
