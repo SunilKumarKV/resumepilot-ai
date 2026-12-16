@@ -10,7 +10,6 @@ import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useFormValidation } from "../../components/ui/use-form-validation";
 import { FieldError, fieldFeedback, buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
-import { rememberComparison } from "../../lib/onboarding-progress";
 import { rememberResume } from "../../lib/resume-card-state";
 import { rememberComparison } from "../../lib/onboarding-progress";
 import { MatchResultView } from "../../components/match-result";
