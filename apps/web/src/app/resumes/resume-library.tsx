@@ -2,10 +2,15 @@
 
 import { expireSession } from "../../lib/session-feedback";
 
-import { useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { toast } from "sonner";
-import { Upload } from "lucide-react";
+import Link from "next/link";
+import { FileText, Ellipsis, Upload } from "lucide-react";
 import { EmptyState } from "../../components/ui/empty-state";
+import { ScoreRing } from "../../components/ui/score-ring";
+import { Input } from "../../components/ui/input";
+import { Select } from "../../components/ui/select";
+import { parseResumeCardState, rememberResume, resumeCardSnapshot, subscribeResumeCards } from "../../lib/resume-card-state";
 import { Button } from "../../components/ui/button";
 import { uploadResume } from "../../lib/upload-resume";
 import type { FormEvent } from "react";
@@ -34,6 +39,12 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
   const [dragOver, setDragOver] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [extracting, setExtracting] = useState(false);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<"recent" | "score" | "name">("recent");
+  const cards = parseResumeCardState(useSyncExternalStore(subscribeResumeCards, resumeCardSnapshot, () => "{}"));
+  useEffect(() => {
+    if (initialPreview) rememberResume(initialPreview.id, { score: initialPreview.readiness.score });
+  }, [initialPreview]);
   const [preview, setPreview] = useState<ResumeDetail | null>(initialPreview);
   const [confirmation, setConfirmation] = useState<ResumeMetadata | null>(null);
   const [operation, setOperation] = useState<Operation | null>(null);
@@ -109,7 +120,11 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
   async function open(id: string) {
     await run("preview", async () => {
       const response = await fetch(`/api/resumes/${id}`, { cache: "no-store" });
-      if (await checkResponse(response)) setPreview(await response.json());
+      if (await checkResponse(response)) {
+        const detail: ResumeDetail = await response.json();
+        rememberResume(id, { score: detail.readiness.score });
+        setPreview(detail);
+      }
     });
   }
 
@@ -134,6 +149,13 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
   }
 
   const busy = operation !== null || deleting;
+  const shown = optimisticResumes.filter(({ fileName }) => fileName.toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => {
+      const recent = b.createdAt.localeCompare(a.createdAt);
+      if (sort === "name") return a.fileName.localeCompare(b.fileName) || recent;
+      if (sort === "score") return (cards[b.id]?.score ?? -1) - (cards[a.id]?.score ?? -1) || recent;
+      return recent;
+    });
   return (
     <>
       <form onSubmit={upload} aria-busy={operation === "upload"} className="space-y-3">
@@ -174,25 +196,55 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
 
       <section aria-labelledby="resume-library-title" className="mt-8">
         <h2 id="resume-library-title" className="text-xl font-semibold">Uploaded resumes</h2>
-        {optimisticResumes.length === 0 ? (
+        {!!optimisticResumes.length && <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_10rem]">
+          <label className="text-sm font-semibold">Search resumes
+            <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+          </label>
+          <label className="text-sm font-semibold">Sort by
+            <Select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}>
+              <option value="recent">Recent uploads</option><option value="score">Readiness score</option><option value="name">Name</option>
+            </Select>
+          </label>
+        </div>}
+        {shown.length === 0 ? optimisticResumes.length === 0 ? (
           <EmptyState message="No resumes uploaded yet." action={{ label: "Select a resume PDF", onClick: () => fileInput.current?.click() }} />
-        ) : (
-          <ul className="mt-3 divide-y divide-border">
-            {optimisticResumes.map((resume) => (
-              <li key={resume.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="wrap-anywhere font-medium">{resume.fileName}{resume.sourceResumeId ? " · Draft profile revision" : ""}</p>
-                  <p className="text-sm text-ink-muted">
-                    {date.format(new Date(resume.createdAt))} · {size.format(resume.fileSize / 1024)} KiB
-                  </p>
+        ) : <EmptyState message="No resumes match your search." action={{ label: "Clear search", onClick: () => setQuery("") }} /> : (
+          <ul className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3">
+            {shown.map((resume) => {
+              const details = cards[resume.id];
+              const score = preview?.id === resume.id ? preview.readiness.score : details?.score;
+              return <li key={resume.id} className="min-w-0 space-y-3 rounded-xl border border-border bg-surface-muted p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <FileText aria-hidden="true" className="mb-2 size-5 text-link" />
+                    <h3 className="wrap-anywhere font-semibold">{resume.fileName}</h3>
+                    {resume.sourceResumeId && <p className="text-sm text-ink-muted">Draft profile revision</p>}
+                  </div>
+                  <div className="shrink-0 text-center">
+                    <ScoreRing compact score={score ?? null} label="Readiness score" />
+                    <p aria-hidden="true" className="text-xs text-ink-muted">Readiness</p>
+                  </div>
                 </div>
-                <button type="button" className={linkClass} disabled={busy || Boolean(confirmation)}
-                  aria-label={`Preview ${resume.fileName}`} onClick={() => void open(resume.id)}>Preview</button>
-                <button type="button" className="font-medium text-danger hover:underline"
-                  disabled={busy || Boolean(confirmation)} aria-label={`Delete ${resume.fileName}`}
-                  onClick={() => setConfirmation(resume)}>Delete</button>
-              </li>
-            ))}
+                <p className="text-sm text-ink-muted">{date.format(new Date(resume.createdAt))} · {size.format(resume.fileSize / 1024)} KiB</p>
+                <p className="text-sm text-ink-muted">{details?.lastUsed ? `Last used on this browser ${date.format(new Date(details.lastUsed))}` : "No use recorded on this browser"}</p>
+                {score === undefined && <p className="text-sm text-ink-muted">Open preview to see readiness.</p>}
+                <div className="flex flex-wrap items-start gap-3">
+                  <Button size="sm" variant="secondary" disabled={busy || Boolean(confirmation)}
+                    aria-label={`Preview ${resume.fileName}`} onClick={() => void open(resume.id)}>Preview</Button>
+                  <details className="relative">
+                    <summary aria-label={`Actions for ${resume.fileName}`} className="grid min-h-9 w-10 cursor-pointer list-none place-items-center rounded-lg border border-field-border">
+                      <Ellipsis aria-hidden="true" className="size-5" />
+                    </summary>
+                    <div className="absolute end-0 z-10 mt-1 grid w-36 gap-2 rounded-lg border border-border-strong bg-surface p-3 text-sm shadow-md">
+                      <Link className={linkClass} href={`/compare?resumeId=${resume.id}`}>Compare resume</Link>
+                      <button type="button" className="text-left font-semibold text-danger hover:underline"
+                        disabled={busy || Boolean(confirmation)} aria-label={`Delete ${resume.fileName}`}
+                        onClick={() => setConfirmation(resume)}>Delete</button>
+                    </div>
+                  </details>
+                </div>
+              </li>;
+            })}
           </ul>
         )}
       </section>
