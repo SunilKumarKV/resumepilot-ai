@@ -7,6 +7,8 @@ import type { FormEvent } from "react";
 import { linkClass, readError } from "./form-feedback";
 import { Button } from "./ui/button";
 import { Field } from "./ui/field";
+import { PasswordInput } from "./ui/password-input";
+import { useFormValidation } from "./ui/use-form-validation";
 import { Input } from "./ui/input";
 import type { FormError } from "./form-feedback";
 
@@ -18,9 +20,12 @@ export function CredentialsForm({ mode, startResume = false, returnTo }: { mode:
   const [password, setPassword] = useState("");
   const [error, setError] = useState<FormError | null>(null);
   const [pending, setPending] = useState(false);
+  const validation = useFormValidation(error?.fields, pending);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!validation.validate(event.currentTarget)) return;
+    validation.resetServerErrors();
     setError(null);
     setPending(true);
     try {
@@ -45,20 +50,20 @@ export function CredentialsForm({ mode, startResume = false, returnTo }: { mode:
 
   return (
     <>
-      <form onSubmit={submit} aria-busy={pending}>
+      <form {...validation.formProps} onSubmit={submit} aria-busy={pending}>
         <fieldset disabled={pending} className="space-y-5">
           {register && (
-            <Field label="Display name" error={error?.fields?.displayName}>
+            <Field label="Display name" error={validation.fields.displayName}>
               <Input id="displayName" name="displayName" autoComplete="name" required maxLength={80}
                 value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
             </Field>
           )}
-          <Field label="Email" error={error?.fields?.email}>
-            <Input id="email" name="email" type="email" autoComplete="email" required maxLength={254}
+          <Field label="Email" error={validation.fields.email}>
+            <Input id="email" name="email" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete={register ? "email" : "username"} required maxLength={254}
               value={email} onChange={(event) => setEmail(event.target.value)} />
           </Field>
-          <Field label="Password" hint={register ? "Use at least 12 characters." : undefined} error={error?.fields?.password}>
-            <Input id="password" name="password" type="password" autoComplete={register ? "new-password" : "current-password"}
+          <Field label="Password" hint={register ? "Use at least 12 characters." : undefined} error={validation.fields.password}>
+            <PasswordInput id="password" name="password" showStrength={register} autoComplete={register ? "new-password" : "current-password"}
               required minLength={register ? 12 : undefined} maxLength={128}
               value={password} onChange={(event) => setPassword(event.target.value)} />
           </Field>

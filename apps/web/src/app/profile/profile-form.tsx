@@ -6,6 +6,7 @@ import { expireSession } from "../../lib/session-feedback";
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useFormValidation } from "../../components/ui/use-form-validation";
 import type { FormEvent } from "react";
 import { buttonClass, FieldError, fieldFeedback, inputClass, readError } from "../../components/form-feedback";
 import type { FormError } from "../../components/form-feedback";
@@ -40,8 +41,13 @@ export function ProfileForm({ profile }: { profile: CareerProfile }) {
   const [error, setError] = useState<FormError | null>(null);
   const [saved, setSaved] = useState(false);
 
+  const validation = useFormValidation(error?.fields, pending === "save");
+  const fieldErrors = { message: "", fields: validation.fields };
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!validation.validate(event.currentTarget)) return;
+    validation.resetServerErrors();
     setPending("save");
     setError(null);
     setSaved(false);
@@ -95,40 +101,40 @@ export function ProfileForm({ profile }: { profile: CareerProfile }) {
 
   return (
     <>
-      <form onSubmit={save} aria-busy={pending === "save"}>
+      <form {...validation.formProps} onSubmit={save} aria-busy={pending === "save"}>
         <fieldset disabled={pending !== null} className="space-y-5">
           <div>
             <label htmlFor="displayName" className="font-medium">Display name</label>
-            <input id="displayName" name="displayName" className={inputClass} required maxLength={80}
+            <input id="displayName" name="displayName" autoComplete="name" className={inputClass} required maxLength={80}
               value={displayName} onChange={(event) => { setSaved(false); setDisplayName(event.target.value); }}
-              {...fieldFeedback("displayName", error)} />
-            <FieldError name="displayName" error={error?.fields?.displayName} />
+              {...fieldFeedback("displayName", fieldErrors)} />
+            <FieldError name="displayName" error={fieldErrors.fields.displayName} />
           </div>
           <div>
             <label htmlFor="targetRoles" className="font-medium">Target job roles</label>
             <textarea id="targetRoles" name="targetRoles" className={inputClass} rows={4} maxLength={1000}
               value={targetRoles} onChange={(event) => { setSaved(false); setTargetRoles(event.target.value); }}
-              {...fieldFeedback("targetRoles", error, "roles-hint")} />
+              {...fieldFeedback("targetRoles", fieldErrors, "roles-hint")} />
             <p id="roles-hint" className="mt-1 text-sm text-ink-muted">Enter up to eight roles, one per line.</p>
-            <FieldError name="targetRoles" error={error?.fields?.targetRoles} />
+            <FieldError name="targetRoles" error={fieldErrors.fields.targetRoles} />
           </div>
           <div>
             <label htmlFor="experience" className="font-medium">Experience level</label>
             <select id="experience" name="experience" className={inputClass} value={experience}
               onChange={(event) => { setSaved(false); setExperience(event.target.value as ExperienceLevel | ""); }}
-              {...fieldFeedback("experience", error)}>
+              {...fieldFeedback("experience", fieldErrors)}>
               <option value="">Choose an experience level</option>
               {Object.entries(experienceLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
-            <FieldError name="experience" error={error?.fields?.experience} />
+            <FieldError name="experience" error={fieldErrors.fields.experience} />
           </div>
           {preferenceFields.map(([key, label]) => (
             <div key={key}>
               <label htmlFor={key} className="font-medium">{label}</label>
               <textarea id={key} className={inputClass} rows={2} maxLength={648} value={preferences[key]}
                 onChange={(event) => { setSaved(false); setPreferences({ ...preferences, [key]: event.target.value }); }}
-                {...fieldFeedback(key, error)} />
-              <FieldError name={key} error={error?.fields?.[key]} />
+                {...fieldFeedback(key, fieldErrors)} />
+              <FieldError name={key} error={fieldErrors.fields[key]} />
             </div>
           ))}
           <p className="text-sm text-ink-muted">Enter up to eight preferences per field, one per line. These fill in your live recommendation filters.</p>

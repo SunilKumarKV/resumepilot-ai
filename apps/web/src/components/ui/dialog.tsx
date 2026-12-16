@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
+import { cycleTabFocus } from "./focus-cycle";
 import { Button } from "./button";
 
 export function Dialog({ open, onOpenChange, title, description, children, dismissible = true, placement = "center" }: {
@@ -26,6 +27,7 @@ export function Dialog({ open, onOpenChange, title, description, children, dismi
   return <dialog ref={dialog} aria-labelledby={`${id}-title`} aria-describedby={description ? `${id}-description` : undefined}
     className={cn("max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-xl border border-border bg-surface p-0 text-ink shadow-xl backdrop:bg-scrim",
       placement === "bottom" ? "mx-auto mt-auto mb-0 w-full rounded-b-none pb-[env(safe-area-inset-bottom)]" : "m-auto")}
+    onKeyDown={cycleTabFocus}
     onCancel={(event) => { event.preventDefault(); if (dismissible) onOpenChange(false); }}
     onClose={(event) => { if (open && !event.currentTarget.open) onOpenChange(false); }}
     onPointerDown={(event) => { pressedBackdrop.current = event.target === event.currentTarget; }}

@@ -1,4 +1,5 @@
-import { ArrowUpRight, BriefcaseBusiness, Check, Columns2, FileCheck, ListChecks, Upload } from "lucide-react";
+import { SkipLink } from "../components/skip-link";
+import { ArrowUpRight, Check, Columns2, Upload } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ThemeToggle } from "../components/theme-toggle";
@@ -48,8 +49,9 @@ const questions = [
 export default function Home() {
   return (
     <div className="bg-canvas">
-      <header className="sticky top-0 z-30 border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-[82rem] flex-wrap items-center justify-between gap-2 px-3 py-3 sm:px-10">
+      <SkipLink />
+      <header className="border-b border-border">
+        <div className="mx-auto flex max-w-[82rem] flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-10">
           <Brand />
           <nav aria-label="Public navigation" className="flex flex-wrap items-center gap-2 text-sm font-semibold sm:gap-4">
             <a href="#how-it-works" className="hidden hover:underline md:inline">How it works</a>
@@ -59,11 +61,11 @@ export default function Home() {
           </nav>
         </div>
       </header>
-      <main id="main-content">
-        <section className="mx-auto grid max-w-[82rem] items-center gap-8 px-4 py-12 sm:px-10 sm:py-20 lg:grid-cols-[0.9fr_1.1fr]">
-          <div className="min-w-0">
-            <p className="mb-3 text-sm font-bold text-ink-muted">For students and first-time applicants</p>
-            <h1 className="max-w-[14ch] text-[clamp(2.6rem,6vw,5rem)] leading-[1.02] font-semibold tracking-[-0.065em]">
+      <main id="main-content" tabIndex={-1}>
+        <section className="mx-auto grid max-w-[82rem] items-center gap-10 px-5 py-12 sm:px-10 sm:py-20 lg:grid-cols-[0.94fr_1.06fr] lg:gap-12">
+          <div>
+            <p className="mb-4 text-sm font-bold text-ink-muted">For students and first-time applicants</p>
+            <h1 className="max-w-[12ch] text-[clamp(3rem,6vw,5.5rem)] leading-[0.99] font-semibold tracking-[-0.065em]">
               Know what to improve before you apply.
             </h1>
             <p className="mt-5 max-w-lg text-lg leading-relaxed text-ink-muted">

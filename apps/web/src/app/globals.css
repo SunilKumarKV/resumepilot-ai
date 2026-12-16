@@ -2,13 +2,16 @@
 
 :root {
   color-scheme: light dark;
+  --motion-fast: 150ms;
+  --motion-normal: 200ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
   --canvas: light-dark(#f4f6f0, #101a16);
   --surface: light-dark(#ffffff, #182620);
   --surface-muted: light-dark(#edf2ea, #20332a);
   --surface-hover: light-dark(#e5ede2, #2b4136);
   --tint: light-dark(#dfead9, #293e32);
   --border: light-dark(#d3ded2, #40584b);
-  --border-strong: light-dark(#829888, #829e8c);
+  --border-strong: light-dark(#6f8475, #829e8c);
   --field-border: light-dark(#647e6e, #8ba896);
   --ink: light-dark(#173329, #e3efe7);
   --ink-strong: light-dark(#10261e, #f0faf3);
@@ -32,6 +35,8 @@
 :root[data-theme="light"] { color-scheme: light; }
 
 @theme inline {
+  --default-transition-duration: var(--motion-fast);
+  --default-transition-timing-function: var(--motion-ease);
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), monospace;
   --color-canvas: var(--canvas);
@@ -76,10 +81,13 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .page-enter { animation: page-enter var(--motion-normal) var(--motion-ease); }
+  @keyframes page-enter { from { opacity: 0.9; } to { opacity: 1; } }
+
   .skeleton {
     background-image: linear-gradient(100deg, transparent 25%, var(--surface-hover) 50%, transparent 75%);
     background-size: 220% 100%;
-    animation: skeleton-shimmer 1.6s ease-in-out infinite;
+    animation: skeleton-shimmer var(--motion-normal) var(--motion-ease) both;
   }
 
   @keyframes skeleton-shimmer {
@@ -89,14 +97,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-sonner-toast] {
-    animation-duration: 0s !important;
-    transition-duration: 0s !important;
+  *, *::before, *::after, [data-sonner-toast] {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .score-ring-fill { animation: reveal-score 650ms ease-out both; }
+  .score-ring-fill { animation: reveal-score var(--motion-normal) var(--motion-ease) both; }
   @keyframes reveal-score {
     from { stroke-dasharray: 0 100; }
     to { stroke-dasharray: var(--score) 100; }
@@ -104,3 +113,50 @@
 }
 
 .application-board [id^="DndLiveRegion"]:empty { display: none; }
+
+.print-only { display: none; }
+
+@media print {
+  @page { margin: 16mm; }
+
+  :root, :root[data-theme] { color-scheme: light; }
+
+  body:has([data-print-report]) {
+    color: var(--ink);
+    background: var(--surface);
+  }
+
+  body:has([data-print-report]) :is(.skip-link, [data-print-hide], [data-sonner-toaster], [role="tablist"]),
+  body:has([data-print-report]) :is(header, nav, aside, footer):not([data-print-report] *) {
+    display: none !important;
+  }
+
+  body:has([data-print-report]) :is(div, main, section):has([data-print-report]) {
+    display: block;
+    min-height: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    animation: none;
+  }
+
+  [data-print-report] {
+    print-color-adjust: exact;
+    overflow-wrap: anywhere;
+  }
+
+  [data-print-report] .print-only {
+    display: block;
+    color: var(--brand);
+    padding-block: 0 0.6rem;
+    margin-block-end: 0.8rem;
+    border-bottom: 2px solid var(--brand);
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  [data-print-report] :is(h2, h3, h4, summary, dt) { break-after: avoid; }
+  [data-print-report] :is(p, li, dd) { orphans: 3; widows: 3; }
+}
