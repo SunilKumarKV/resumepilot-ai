@@ -37,7 +37,7 @@ test("compares owned uploads on equal terms and preserves saved reports", async 
     assert.equal(account.status, 201);
     const login = await request("/auth/login", { body: credentials });
     assert.equal(login.status, 200);
-    return { id: (await account.json()).id, cookie: login.headers.get("set-cookie").split(";")[0] };
+    return { id: (await login.json()).id, cookie: login.headers.get("set-cookie").split(";")[0] };
   }
 
   function resume(owner, name, skills, candidateSkill) {

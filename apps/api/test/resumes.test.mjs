@@ -46,7 +46,7 @@ async function startApp(t) {
     assert.equal(registered.status, 201);
     const login = await request("/auth/login", { method: "POST", body: JSON.stringify(credentials) });
     assert.equal(login.status, 200);
-    return { cookie: login.headers.get("set-cookie").split(";")[0], id: (await registered.json()).id };
+    return { cookie: login.headers.get("set-cookie").split(";")[0], id: (await login.json()).id };
   }
 
   function upload(cookie, bytes = textPdf, { name = "Résumé.pdf", field = "file", requestOrigin } = {}) {

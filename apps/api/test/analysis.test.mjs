@@ -62,9 +62,9 @@ async function startApp(t, { provider = "fake", timeout = "1500" } = {}) {
       method: "POST", body: { ...credentials, displayName: "Synthetic Candidate" },
     });
     assert.equal(registered.status, 201);
-    const { id } = await registered.json();
     const signedIn = await request("/auth/login", { method: "POST", body: credentials });
     assert.equal(signedIn.status, 200);
+    const { id } = await signedIn.json();
     return { id, cookie: signedIn.headers.get("set-cookie").split(";")[0] };
   }
 

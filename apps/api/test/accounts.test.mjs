@@ -62,7 +62,7 @@ test("registration normalizes email, stores an Argon2id hash, and creates one pr
   const registered = await register(`  ${email.toUpperCase()}  `, "  Candidate A  ");
   assert.equal(registered.status, 201);
   const account = await registered.json();
-  assert.deepEqual(account, { id: account.id, email });
+  assert.equal(typeof account.message, "string");
 
   const user = await database.user.findUniqueOrThrow({ where: { email }, include: { profile: true } });
   assert.match(user.passwordHash, /^\$argon2id\$/);
@@ -71,8 +71,8 @@ test("registration normalizes email, stores an Argon2id hash, and creates one pr
   assert.equal(user.profile.experience, null);
 
   const duplicate = await register(email);
-  assert.equal(duplicate.status, 409);
-  assert.ok((await duplicate.json()).fields.email);
+  assert.equal(duplicate.status, 201);
+  assert.deepEqual(await duplicate.json(), account);
 });
 
 test("login failures are generic and both auth endpoints limit repeated attempts", async (t) => {
@@ -89,10 +89,12 @@ test("login failures are generic and both auth endpoints limit repeated attempts
 
   for (let attempt = 0; attempt < 4; attempt++) {
     assert.equal((await login(email.toUpperCase(), "wrong password")).status, 401);
-    assert.equal((await register(email)).status, 409);
+    assert.equal((await register(email)).status, 201);
   }
 
-  assert.equal((await login(email)).status, 429);
+  const limited = await login(email);
+  assert.equal(limited.status, 429);
+  assert.ok(Number(limited.headers.get("retry-after")) > 0);
   assert.equal((await register(email.toUpperCase())).status, 429);
 });
 
@@ -133,10 +135,14 @@ test("each candidate reads and updates only their own profile", async (t) => {
   const { newEmail, request, register, login } = await startApp(t);
   const emailA = newEmail();
   const emailB = newEmail();
-  const candidateA = await (await register(emailA, "Candidate A")).json();
-  const candidateB = await (await register(emailB, "Candidate B")).json();
-  const cookieA = sessionCookie(await login(emailA));
-  const cookieB = sessionCookie(await login(emailB));
+  await register(emailA, "Candidate A");
+  await register(emailB, "Candidate B");
+  const loginA = await login(emailA);
+  const loginB = await login(emailB);
+  const cookieA = sessionCookie(loginA);
+  const cookieB = sessionCookie(loginB);
+  const candidateA = await loginA.json();
+  const candidateB = await loginB.json();
 
   const profileA = { displayName: "Asha", targetRoles: ["Frontend developer"], experience: "student" };
   const profileB = { displayName: "Bala", targetRoles: ["Data analyst"], experience: "fresher" };

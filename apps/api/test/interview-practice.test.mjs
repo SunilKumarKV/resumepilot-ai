@@ -43,7 +43,7 @@ async function setup(t) {
     assert.equal(created.status, 201);
     const session = await request("/auth/login", { method: "POST", body: credentials });
     assert.equal(session.status, 200);
-    return { id: (await created.json()).id, cookie: session.headers.get("set-cookie").split(";")[0] };
+    return { id: (await session.json()).id, cookie: session.headers.get("set-cookie").split(";")[0] };
   }
 
   return { db, request, candidate };

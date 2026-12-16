@@ -20,6 +20,8 @@ model User {
   passwordHash String         @map("password_hash")
   createdAt    DateTime       @default(now()) @map("created_at")
   updatedAt    DateTime       @updatedAt @map("updated_at")
+  emailVerifiedAt DateTime? @map("email_verified_at")
+  accountTokens AccountToken[]
   sessions     Session[]
   resumes      Resume[]
   jobs         JobDescription[]
@@ -32,6 +34,24 @@ model User {
   jobNotifications      JobNotification[]
 
   @@map("users")
+}
+
+enum AccountTokenPurpose {
+  reset
+  verify
+  changeEmail
+}
+
+model AccountToken {
+  digest    String              @id @db.Char(64)
+  userId    String              @map("user_id") @db.Uuid
+  purpose   AccountTokenPurpose
+  targetEmail String? @map("target_email") @db.VarChar(254)
+  expiresAt DateTime            @map("expires_at")
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("account_tokens")
 }
 
 model Session {
