@@ -1,5 +1,5 @@
 import { EmptyState } from "../../../components/ui/empty-state";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, BriefcaseBusiness, FileText } from "lucide-react";
 import { buttonStyles } from "../../../components/ui/styles";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -7,6 +7,7 @@ import { RetryPanel } from "../../../components/retry-panel";
 import { AccountLayout } from "../../../components/account-layout";
 import { linkClass } from "../../../components/form-feedback";
 import { dashboardRequest, historyRequest, reportDate } from "../history-api";
+import { ScoreHistory } from "./score-history";
 import type { ReportSummary } from "../history-api";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -40,14 +41,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     dashboardRequest("/dashboard/summary"),
     historyRequest(pageCursor ? `?cursor=${encodeURIComponent(pageCursor)}` : ""),
   ]);
+  const savedPage = history?.ok ? await history.json() as { reports: ReportSummary[]; nextCursor: string | null } : null;
   return (
     <AccountLayout title="Dashboard" wide>
       {summary?.ok ? <Overview summary={await summary.json()} /> :
         <RetryPanel message="Your dashboard summary could not be loaded." />}
+      {savedPage && <ScoreHistory reports={savedPage.reports} />}
       <section aria-labelledby="saved-analyses-title" className="mt-7 border-t border-border pt-5">
         <h2 id="saved-analyses-title" className="text-xl font-semibold tracking-tight">Saved analyses</h2>
-        {history?.ok
-          ? <SavedReports page={await history.json()} hasCursor={Boolean(pageCursor)} />
+        {savedPage
+          ? <SavedReports page={savedPage} hasCursor={Boolean(pageCursor)} />
           : <p role="alert" className="mt-3">
               Saved analyses could not be loaded. <Link className={linkClass} href="/dashboard">Retry newest reports</Link>
             </p>}
@@ -88,9 +91,12 @@ function Overview({ summary }: { summary: Summary }) {
       <section aria-labelledby="recent-activity" className="mt-7">
         <h2 id="recent-activity" className="text-xl font-semibold tracking-tight">Recent activity</h2>
         {summary.activity.length === 0 ? <EmptyState message="Uploads and live application updates will appear here." action={{ label: "Open resumes", href: "/resumes" }} /> :
-          <ul className="mt-2 divide-y divide-border">
+          <ol className="ms-3 mt-4 space-y-4 border-s border-border-strong ps-5">
             {summary.activity.map((item) => (
-              <li key={item.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+              <li key={item.id} className="relative flex flex-wrap items-start justify-between gap-x-4 gap-y-1 rounded-lg bg-surface-muted p-3">
+                <span aria-hidden="true" className="absolute -start-8 top-3 grid size-6 place-items-center rounded-full border border-border-strong bg-surface text-link">
+                  {item.kind === "resume" ? <FileText className="size-3.5" /> : <BriefcaseBusiness className="size-3.5" />}
+                </span>
                 <div className="min-w-0">
                   <Link className={`${linkClass} wrap-anywhere`}
                     href={item.kind === "resume" ? `/resumes?resumeId=${item.id}` : `/applications#application-${item.id}`}>{item.title}</Link>
@@ -100,7 +106,7 @@ function Overview({ summary }: { summary: Summary }) {
                 <time className="text-sm text-ink-muted" dateTime={item.date}>{reportDate.format(new Date(item.date))} UTC</time>
               </li>
             ))}
-          </ul>}
+          </ol>}
       </section>
     </>
   );

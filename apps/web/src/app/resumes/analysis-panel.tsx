@@ -46,6 +46,13 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [retryAnalysis, setRetryAnalysis] = useState(false);
+  const profileReady = analysis !== null;
+
+  useEffect(() => {
+    if (!profileReady || !location.hash.startsWith("#resume-section-")) return;
+    const target = document.getElementById(location.hash.slice(1));
+    target?.focus();
+  }, [profileReady]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -200,7 +207,7 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
       )}
       <div className="mt-5 space-y-5">
         {sections.map((section) => (
-          <section key={section} aria-label={labels[section]}>
+          <section key={section} id={`resume-section-${section}`} tabIndex={-1} aria-label={labels[section]}>
             <h3 className="font-semibold">{labels[section]}</h3>
             {analysis.profile[section].length === 0 && <p className="mt-1 text-sm text-ink-muted">No entries.</p>}
             <ul className="mt-2 space-y-3">

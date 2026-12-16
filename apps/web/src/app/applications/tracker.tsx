@@ -3,7 +3,10 @@
 import { expireSession } from "../../lib/session-feedback";
 
 import Link from "next/link";
-import { useOptimistic, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
+import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
+import { GripVertical } from "lucide-react";
+import { rememberResume } from "../../lib/resume-card-state";
 import { toast } from "sonner";
 import { EmptyState } from "../../components/ui/empty-state";
 import { inputClass, linkClass, readError } from "../../components/form-feedback";
@@ -18,6 +21,31 @@ type Application = {
 };
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 
+const stageEntries = Object.entries(stages) as [Stage, string][];
+
+function StageColumn({ stage, children }: { stage: Stage; children: ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: stage });
+  return <section ref={setNodeRef} aria-label={stages[stage]}
+    className={`min-w-0 rounded-xl border p-3 ${isOver ? "border-focus bg-tint" : "border-border bg-surface-muted"}`}>
+    {children}
+  </section>;
+}
+
+function ApplicationCard({ id, title, busy, children }: { id: string; title: string; busy: boolean; children: ReactNode }) {
+  const { setNodeRef, setActivatorNodeRef, listeners, transform, isDragging } = useDraggable({ id, disabled: busy });
+  return <li ref={setNodeRef} id={`application-${id}`}
+    style={transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined}
+    className={`relative min-w-0 scroll-mt-4 rounded-xl border border-border-strong bg-surface p-3 target:border-link ${isDragging ? "z-20 shadow-lg" : ""}`}>
+    <div className="flex items-start justify-between gap-2">
+      <h2 className="min-w-0 wrap-anywhere text-base font-semibold">{title}</h2>
+      <span ref={setActivatorNodeRef} {...listeners} aria-hidden="true" className="hidden shrink-0 touch-none cursor-grab rounded p-1 text-ink-muted xl:inline-flex">
+        <GripVertical className="size-4" />
+      </span>
+    </div>
+    {children}
+  </li>;
+}
+
 export function ApplicationTracker({ initial, resumes, reviewed, initialSource }: { initial: Application[]; resumes: ResumeOption[]; reviewed: { id: string }[]; initialSource: "all" | "practice" }) {
   const [applications, setApplications] = useState(initial);
   const [visibleApplications, previewStage] = useOptimistic(applications, (items, update: { id: string; stage: Stage }) =>
@@ -29,9 +57,20 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const focusMove = useRef("");
+
+  useEffect(() => {
+    if (changing || !focusMove.current) return;
+    const target = document.getElementById(`stage-${focusMove.current}`) ?? document.getElementById("application-filter");
+    target?.focus();
+    focusMove.current = "";
+  }, [changing, visibleApplications]);
+
   function change(id: string, patch?: { stage?: Stage; resumeId?: string | null }) {
     if (pending || changing) return;
     if (!patch && !window.confirm("Delete this application from your tracker?")) return;
+    if (patch?.stage) focusMove.current = id;
     setPending(id);
     setError("");
     setNotice("");
@@ -48,6 +87,7 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
           toast.error(message);
         } else if (patch) {
           const updated: Application = await response.json();
+          if (patch.resumeId) rememberResume(patch.resumeId);
           setApplications((current) => current.map((item) => item.id === id ? updated : item));
           setNotice("Application updated.");
           toast.success(patch.stage ? "Application stage saved." : "Resume selection saved.");
@@ -93,47 +133,61 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
         action={applications.length === 0 ? { label: "Browse jobs", href: "/jobs" } : {
           label: "Clear filters", onClick: () => { setFilter("all"); setSource("all"); },
         }} />}
-      <ul className="mt-5 space-y-4">
-        {shown.map((item) => (
-          <li key={item.id} id={`application-${item.id}`} className="rounded-lg border border-border-strong p-4 target:border-link">
-            <h2 className="text-lg font-semibold">{item.jobTitle}</h2>
-            <p className="text-sm text-ink-muted">
-              {[item.company, item.sample ? "Sample job · demo entry" : item.campusName ? `Campus · ${item.campusName}` : "Private job description"].filter(Boolean).join(" · ")}
-            </p>
-            {item.campusName && <p className="mt-2 text-sm">
-              {item.liveListing ? `Listing ${item.liveListing.availability}` : "Current listing unavailable"}
-              {item.liveListing?.closingDate && ` · Closes ${item.liveListing.closingDate.slice(0, 10)} UTC`}
-            </p>}
-            {item.liveListing?.applicationUrl && <a className={linkClass} href={item.liveListing.applicationUrl}
-              target="_blank" rel="noopener noreferrer">Apply on source</a>}
-            <fieldset disabled={Boolean(pending) || changing} aria-busy={pending === item.id} className="mt-3 grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block font-medium" htmlFor={`stage-${item.id}`}>Stage</label>
-                <select className={inputClass} id={`stage-${item.id}`} value={item.stage}
-                  onChange={(event) => void change(item.id, { stage: event.target.value as Stage })}>
-                  {Object.entries(stages).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="block font-medium" htmlFor={`resume-${item.id}`}>Resume version</label>
-                <select className={inputClass} id={`resume-${item.id}`} value={item.resume?.id ?? (item.resumeSelected ? "unavailable" : "")}
-                  onChange={(event) => void change(item.id, { resumeId: event.target.value || null })}>
-                  {item.resumeSelected && !item.resume && <option value="unavailable" disabled>Resume unavailable</option>}
-                  <option value="">No resume selected</option>
-                  {resumes.filter(({ id }) => !item.campusName || id === item.resume?.id || reviewed.some((resume) => resume.id === id))
-                    .map(({ id, fileName, createdAt, sourceResumeId }) => <option key={id} value={id}>
-                    {fileName}{sourceResumeId ? " · Draft profile revision" : ""} · {date.format(new Date(createdAt))} UTC
-                  </option>)}
-                </select>
-              </div>
-            </fieldset>
-            {item.campusName && item.stage === "to_apply" && <button type="button" className={`${linkClass} mr-4`}
-              disabled={Boolean(pending) || changing} onClick={() => void change(item.id, { stage: "applied" })}>Mark as Applied</button>}
-            <button type="button" disabled={Boolean(pending) || changing} className="mt-4 font-semibold text-danger hover:underline"
-              onClick={() => void change(item.id)}>Delete application</button>
-          </li>
-        ))}
-      </ul>
+      {shown.length > 0 && <p id="move-application-help" className="mt-3 text-sm text-ink-muted">Move a job with its Stage menu.<span className="hidden xl:inline"> You can also drag its handle between columns.</span></p>}
+      {shown.length > 0 && <div className="application-board"><DndContext sensors={sensors} onDragEnd={({ active, over }) => {
+        const item = shown.find(({ id }) => id === active.id);
+        if (item && over && stageEntries.some(([stage]) => stage === over.id) && over.id !== item.stage) {
+          change(item.id, { stage: over.id as Stage });
+        }
+      }}>
+        <div className="mt-5 grid items-start gap-3 xl:grid-cols-4">
+          {stageEntries.filter(([stage]) => filter === "all" || filter === stage).map(([stage, label]) => {
+            const items = shown.filter((item) => item.stage === stage);
+            return <StageColumn key={stage} stage={stage}>
+              <h2 className="mb-2 flex justify-between gap-2 font-semibold">{label} <span className="tabular-nums text-ink-muted">{items.length}</span></h2>
+              {items.length === 0 ? <p className="py-4 text-sm text-ink-muted">No applications in this stage.</p> :
+                <ul className="space-y-3">
+                  {items.map((item) => <ApplicationCard key={item.id} id={item.id} title={item.jobTitle} busy={Boolean(pending) || changing}>
+                    <p className="text-sm text-ink-muted">
+                      {[item.company, item.sample ? "Sample job · demo entry" : item.campusName ? `Campus · ${item.campusName}` : "Private job description"].filter(Boolean).join(" · ")}
+                    </p>
+                    {item.campusName && <p className="mt-2 text-sm">
+                      {item.liveListing ? `Listing ${item.liveListing.availability}` : "Current listing unavailable"}
+                      {item.liveListing?.closingDate && ` · Closes ${item.liveListing.closingDate.slice(0, 10)} UTC`}
+                    </p>}
+                    {item.liveListing?.applicationUrl && <a className={linkClass} href={item.liveListing.applicationUrl}
+                      target="_blank" rel="noopener noreferrer">Apply on source</a>}
+                    <fieldset disabled={Boolean(pending) || changing} aria-busy={pending === item.id} className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+                      <div>
+                        <label className="block font-medium" htmlFor={`stage-${item.id}`}>Stage</label>
+                        <select className={inputClass} id={`stage-${item.id}`} aria-describedby="move-application-help" value={item.stage}
+                          onChange={(event) => void change(item.id, { stage: event.target.value as Stage })}>
+                          {Object.entries(stages).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block font-medium" htmlFor={`resume-${item.id}`}>Resume version</label>
+                        <select className={inputClass} id={`resume-${item.id}`} value={item.resume?.id ?? (item.resumeSelected ? "unavailable" : "")}
+                          onChange={(event) => void change(item.id, { resumeId: event.target.value || null })}>
+                          {item.resumeSelected && !item.resume && <option value="unavailable" disabled>Resume unavailable</option>}
+                          <option value="">No resume selected</option>
+                          {resumes.filter(({ id }) => !item.campusName || id === item.resume?.id || reviewed.some((resume) => resume.id === id))
+                            .map(({ id, fileName, createdAt, sourceResumeId }) => <option key={id} value={id}>
+                            {fileName}{sourceResumeId ? " · Draft profile revision" : ""} · {date.format(new Date(createdAt))} UTC
+                          </option>)}
+                        </select>
+                      </div>
+                    </fieldset>
+                    {item.campusName && item.stage === "to_apply" && <button type="button" className={`${linkClass} mr-4`}
+                      disabled={Boolean(pending) || changing} onClick={() => void change(item.id, { stage: "applied" })}>Mark as Applied</button>}
+                    <button type="button" disabled={Boolean(pending) || changing} className="mt-4 font-semibold text-danger hover:underline"
+                      onClick={() => void change(item.id)}>Delete application</button>
+                  </ApplicationCard>)}
+                </ul>}
+            </StageColumn>;
+          })}
+        </div>
+      </DndContext></div>}
     </>
   );
 }

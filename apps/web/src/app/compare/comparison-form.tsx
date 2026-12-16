@@ -9,6 +9,7 @@ import { ProgressStages } from "../../components/ui/progress-stages";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
+import { rememberResume } from "../../lib/resume-card-state";
 import { MatchResultView } from "../../components/match-result";
 import type { MatchResult } from "../../components/match-result";
 import { TrackApplication } from "../../components/track-application";
@@ -56,7 +57,10 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
         if (!signal?.aborted) setError(errorMessage);
       } else {
         const comparison = await response.json();
-        if (!signal?.aborted) setResult(comparison);
+        if (!signal?.aborted) {
+          rememberResume(comparison.resume.id);
+          setResult(comparison);
+        }
       }
     } catch {
       if (!signal?.aborted) setError("The comparison could not be completed. Try again.");

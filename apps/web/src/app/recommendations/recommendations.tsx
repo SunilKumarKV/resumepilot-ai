@@ -132,7 +132,7 @@ export function Recommendations({ resumes }: { resumes: ResumeOption[] }) {
                 </div>
                 <div className="mt-4 space-y-2">
                   <h3 className="font-semibold">Highest-priority gaps</h3>
-                  <GapList groups={match.priorityGaps} />
+                  <GapList groups={match.priorityGaps} resumeId={resumeId} />
                 </div>
                 <Link href={`/compare?resumeId=${resumeId}&jobId=${match.id}&jobSource=sample`}
                   className={`${linkClass} mt-4 inline-block`} aria-label={`Compare ${match.title}`}>

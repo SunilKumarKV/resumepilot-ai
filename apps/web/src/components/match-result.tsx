@@ -1,3 +1,5 @@
+import { MatchEvidence } from "./match-evidence";
+import { ScoreRing } from "./ui/score-ring";
 import { GapList } from "./gap-list";
 import type { GapGroup } from "./gap-list";
 
@@ -110,6 +112,22 @@ function ExperienceBreakdown({ component }: { component: ExperienceComponent }) 
   );
 }
 
+function CoverageBars({ components }: { components: MatchResult["components"] }) {
+  return <dl className="grid flex-1 gap-3 sm:grid-cols-3">
+    {([["Required skills", components.required], ["Preferred skills", components.preferred], ["Experience", components.experience]] as const)
+      .map(([label, { coverage }]) => {
+        const percent = coverage === null ? null : Math.round(coverage * 100);
+        return <div key={label} className="min-w-0 rounded-xl border border-border bg-surface p-3">
+          <dt className="text-sm font-semibold">{label}</dt>
+          <dd className="mt-1 text-sm text-ink-muted">{percent === null ? "Excluded" : `${percent}% covered`}</dd>
+          {percent !== null && <div aria-hidden="true" className="mt-2 h-2 overflow-hidden rounded-full bg-surface-muted">
+            <div className="h-full rounded-full bg-link" style={{ width: `${percent}%` }} />
+          </div>}
+        </div>;
+      })}
+  </dl>;
+}
+
 export function MatchResultView({ result }: { result: MatchResult }) {
   const { required, preferred, experience } = result.components;
   const points = [required, preferred, experience].filter((component) => component.coverage !== null)
@@ -119,7 +137,11 @@ export function MatchResultView({ result }: { result: MatchResult }) {
       <div>
         <h2 className="text-2xl font-semibold">Resume-to-job match</h2>
         <p className="mt-1 text-sm text-ink-muted">{result.resume.fileName} · {result.job.title}{result.job.source === "sample" && " (sample)"}</p>
-        <p className="mt-3 text-3xl font-semibold text-link">{result.score === null ? result.message : `${result.score}%`}</p>
+        {result.score === null && <p className="mt-3 text-xl font-semibold">{result.message}</p>}
+        <div className="my-4 flex flex-col items-start gap-4 rounded-2xl bg-surface-muted p-4 sm:flex-row sm:items-center">
+          <ScoreRing score={result.score} label="Match score" />
+          <CoverageBars components={result.components} />
+        </div>
         {result.score !== null && (
           <p className="mt-2 text-sm" aria-label="Score calculation">
             ({points.join(" + ")}) / {result.applicableBaseWeight} × 100 = {result.unroundedScore}%
@@ -130,9 +152,10 @@ export function MatchResultView({ result }: { result: MatchResult }) {
       {result.score !== null && (
         <section aria-label="Prioritized skill gaps" className="space-y-3 rounded-lg border border-border p-4">
           <h3 className="font-semibold">Prioritized skill gaps</h3>
-          <GapList groups={result.gaps} />
+          <GapList groups={result.gaps} resumeId={result.resume.id} />
         </section>
       )}
+      <MatchEvidence components={result.components} />
       <SkillBreakdown title="Required skills" component={required} />
       <SkillBreakdown title="Preferred skills" component={preferred} />
       <ExperienceBreakdown component={experience} />

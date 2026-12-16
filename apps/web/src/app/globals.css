@@ -94,3 +94,13 @@
     transition-duration: 0s !important;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .score-ring-fill { animation: reveal-score 650ms ease-out both; }
+  @keyframes reveal-score {
+    from { stroke-dasharray: 0 100; }
+    to { stroke-dasharray: var(--score) 100; }
+  }
+}
+
+.application-board [id^="DndLiveRegion"]:empty { display: none; }
