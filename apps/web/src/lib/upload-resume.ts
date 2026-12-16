@@ -11,7 +11,8 @@ export function uploadResume(file: File, onProgress: (fraction: number | null) =
         reject(new Error("Upload interrupted"));
         return;
       }
-      resolve(new Response(request.responseText, { status: request.status }));
+      const retry = request.getResponseHeader("Retry-After");
+      resolve(new Response(request.responseText, { status: request.status, headers: retry ? { "Retry-After": retry } : undefined }));
     };
     const body = new FormData();
     body.set("file", file);

@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { apiOrigin } from "../../../api-origin";
 import { AccountLayout } from "../../components/account-layout";
+import { VerifyEmailBanner } from "../../components/verify-email-banner";
 import { ProfileForm } from "./profile-form";
 import type { CareerProfile } from "./profile-form";
 
@@ -28,8 +29,13 @@ export default async function ProfilePage() {
   }
 
   const profile: CareerProfile = await response.json();
+  const verification = await fetch(`${apiOrigin()}/account/verification`, {
+    headers: { Cookie: `${session.name}=${session.value}` }, cache: "no-store",
+  }).catch(() => null);
+  const needsVerification = verification?.ok && (await verification.json()).verified === false;
   return (
     <AccountLayout title="Career profile">
+      {needsVerification && <VerifyEmailBanner />}
       <ProfileForm profile={profile} />
     </AccountLayout>
   );

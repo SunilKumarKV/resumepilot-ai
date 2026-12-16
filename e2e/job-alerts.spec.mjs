@@ -94,6 +94,7 @@ test("saves a live search, receives a match, and tracks an exact resume without 
     } })).toBeOK();
 
     await page.reload();
+    await expect(page.locator('[id^="DndLiveRegion"]')).toBeAttached();
     await page.getByLabel("Resume version").selectOption(resumeId);
     await expect(page.getByRole("status").filter({ hasText: "Application updated." })).toBeVisible();
     await expect(page.getByLabel("Stage", { exact: true })).toHaveValue("to_apply");
@@ -104,7 +105,10 @@ test("saves a live search, receives a match, and tracks an exact resume without 
     await expect(source.getByText("Synthetic application source")).toBeVisible();
     await source.close();
     await expect(page.getByLabel("Stage", { exact: true })).toHaveValue("to_apply");
+    const savedStage = page.waitForResponse((response) => response.request().method() === "PATCH" &&
+      new URL(response.url()).pathname.startsWith("/api/applications/"));
     await page.getByRole("button", { name: "Mark as Applied" }).click();
+    expect((await savedStage).status()).toBe(200);
     await expect(page.getByLabel("Stage", { exact: true })).toHaveValue("applied");
     await page.reload();
     await expect(page.getByLabel("Resume version")).toHaveValue(resumeId);

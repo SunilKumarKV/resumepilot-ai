@@ -73,6 +73,7 @@ export function CredentialsForm({ mode, startResume = false, returnTo }: { mode:
           </Button>
         </fieldset>
       </form>
+      {!register && <Link href="/forgot-password" className={`${linkClass} mt-4 inline-block text-sm`}>Forgot password?</Link>}
       <p className="mt-6 text-sm text-ink-muted">
         {register ? "Already have an account? " : "New to ResumePilot AI? "}
         <Link className={linkClass} href={`${register ? "/login" : "/register"}${startResume ? "?next=resumes" : ""}`}>{register ? "Sign in" : "Create an account"}</Link>
