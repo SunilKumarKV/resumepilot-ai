@@ -261,11 +261,11 @@ pnpm --filter @resumepilot/web storybook
 pnpm --filter @resumepilot/web build:storybook
 ```
 
-The visual suite covers the landing page, sign-in, sample comparison, and first-run dashboard in desktop light, desktop dark, and 390 px mobile light. It fixes the viewport, locale, timezone, browser version, and reduced-motion preference. The checked-in baselines were captured on macOS 15 with the workspace-pinned Chromium. Use that platform for baseline comparison in CI. To adopt a different platform, generate and review its baselines before enabling comparisons there. Baselines are organized by platform in `apps/web/visual/baselines/`. After a deliberate UI change, run `pnpm --filter @resumepilot/web test:visual --update-snapshots` in the matching Chromium environment and review the changed images before committing them.
+The visual suite covers the landing page, sign-in, sample comparison, and first-run dashboard in desktop light, desktop dark, and 390 px mobile light. It fixes the viewport, locale, timezone, browser version, and reduced-motion preference. The checked-in baselines cover macOS 15 and CI’s Ubuntu 24.04 runner with the workspace-pinned Chromium. To adopt a different platform, generate and review its baselines before enabling comparisons there. Baselines are organized by platform in `apps/web/visual/baselines/`. After a deliberate UI change, run `pnpm --filter @resumepilot/web test:visual --update-snapshots` in the matching Chromium environment and review the changed images before committing them.
 
 Storybook runs on port 6006. Use the toolbar to switch themes and the Accessibility panel to inspect a story. The static build writes to `apps/web/storybook-static/`. Stories use the live UI components and synthetic examples.
 
-For a comparable mobile Lighthouse run, set `PUBLIC_SITE_URL` and `WEB_INDEXABLE=true` in a local production build, then audit `/` against the production server with the same Chromium version and default mobile throttling. The sample comparison should appear in the production sitemap. Private routes should still return `X-Robots-Tag: noindex, nofollow`.
+For a comparable mobile Lighthouse run, set `PUBLIC_SITE_URL` and `WEB_INDEXABLE=true` in a local production build, then audit `/` against the production server with the same Chromium version and default mobile throttling. The sample comparison should appear in the production sitemap. Private routes should still return `X-Robots-Tag: noindex, nofollow`. See [mobile Lighthouse results](docs/lighthouse.md).
 
 ### Verification
 

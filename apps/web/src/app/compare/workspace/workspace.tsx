@@ -1,6 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
+import { Check, Clock3, X } from "lucide-react";
 import { InlineDiff } from "../../../components/ui/inline-diff";
 import { Button } from "../../../components/ui/button";
 import { EmptyState } from "../../../components/ui/empty-state";
@@ -23,7 +24,13 @@ type Match = {
 };
 type JobResult = { result: Match; location: string | null; workMode: string | null; closingDate: string | null };
 type VersionResult = { result: Match; tied: boolean; readiness: number | null; createdAt: string };
-type Suggestion = { kind: "summary" | "bullet"; factId: string; original: string; text: string; accepted: boolean };
+type Suggestion = { kind: "summary" | "bullet"; factId: string; original: string; text: string };
+type Decision = "pending" | "accepted" | "rejected";
+const decisionLabels = {
+  pending: { label: "Pending", Icon: Clock3 },
+  accepted: { label: "Accepted", Icon: Check },
+  rejected: { label: "Rejected", Icon: X },
+};
 type Selection = { resumeId: string; jobId: string; jobSource: string };
 
 function compareLink({ resume, job }: Match) {
@@ -63,7 +70,8 @@ function Tailoring({ selection }: { selection: Selection }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [revision, setRevision] = useState("");
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [suggestions, setSuggestions] = useState<(Suggestion & { decision: Decision })[]>([]);
+  const [announcement, setAnnouncement] = useState("");
   const [gaps, setGaps] = useState<Gap[]>([]);
   const [saved, setSaved] = useState("");
   const [rerun, setRerun] = useState<{ delta: number | null; changes: { id: string; kind: string; requirement: string; explanation: string }[] }>();
@@ -78,6 +86,14 @@ function Tailoring({ selection }: { selection: Selection }) {
     finally { setPending(false); }
   }
 
+  const accepted = suggestions.filter(({ decision }) => decision === "accepted");
+  const acceptedText = accepted.map(({ text }) => text.trim()).filter(Boolean).join("\n\n");
+
+  function decide(index: number, decision: Decision) {
+    setSuggestions((items) => items.map((item, position) => position === index ? { ...item, decision } : item));
+    setAnnouncement(`Suggestion ${index + 1} ${decision}.`);
+  }
+
   return <section className="mt-5 rounded-xl border border-border p-4" aria-labelledby="tailoring-title">
     <h2 id="tailoring-title" className="text-xl font-semibold">Tailor this resume for the job</h2>
     <label className="my-3 block">
@@ -87,35 +103,66 @@ function Tailoring({ selection }: { selection: Selection }) {
     <button className={buttonClass} type="button" disabled={!consent || pending} onClick={() => void run(async () => {
       const { provider } = await api<{ provider: string }>(path);
       if (provider === "disabled") throw new Error("The AI provider is disabled.");
-      const result = await api<{ revision: string; suggestions: Omit<Suggestion, "accepted">[]; gaps: { items: Gap[] }[] }>(
+      const result = await api<{ revision: string; suggestions: Suggestion[]; gaps: { items: Gap[] }[] }>(
         `${path}/tailoring`, { jobId, jobSource, provider, consent },
       );
       setRevision(result.revision);
-      setSuggestions(result.suggestions.map((item) => ({ ...item, accepted: false })));
+      setSuggestions(result.suggestions.map((item) => ({ ...item, decision: "pending" })));
       setGaps(result.gaps.flatMap(({ items }) => items));
+      setAnnouncement(`${result.suggestions.length} draft suggestions available for review.`);
       setSaved("");
       setRerun(undefined);
     })}>Generate draft</button>
     {gaps.length > 0 && <p className="mt-3">Top gap · {gaps[0].requirement}. {gaps[0].reason} {gaps[0].nextStep}</p>}
-    {suggestions.length > 0 && !saved && <Button className="mt-3" variant="secondary" disabled={pending}
-      onClick={() => setSuggestions((items) => items.map((item) => ({ ...item, accepted: true })))}>Accept all suggestions</Button>}
-    {!saved && suggestions.map((item, index) => <fieldset key={`${item.kind}:${item.factId}`} disabled={pending || Boolean(saved)} className="mt-3 rounded-lg border border-border p-3">
-      <legend className="font-semibold">{item.kind === "summary" ? "Draft summary" : "Draft bullet"}</legend>
-      <InlineDiff original={item.original} suggested={item.text} />
-      <label className="block">Draft wording
-        <textarea className={inputClass} value={item.text} maxLength={500} onChange={(event) =>
-          setSuggestions((items) => items.map((suggestion, i) => i === index ? { ...suggestion, text: event.target.value } : suggestion))} />
-      </label>
-      <label className="mr-4 inline-block"><input type="checkbox" checked={item.accepted} onChange={(event) =>
-        setSuggestions((items) => items.map((suggestion, i) => i === index ? { ...suggestion, accepted: event.target.checked } : suggestion))} /> Accept wording</label>
-      <button type="button" className={linkClass} onClick={() => setSuggestions((items) => items.filter((_, i) => i !== index))}>Reject suggestion</button>
-    </fieldset>)}
+    <p role="status" className="sr-only">{announcement}</p>
+    {suggestions.length > 0 && <div className="mt-3 flex flex-wrap gap-2">
+      {!saved && <>
+        <Button variant="secondary" disabled={pending} onClick={() => {
+          setSuggestions((items) => items.map((item) => ({ ...item, decision: "accepted" })));
+          setAnnouncement("All suggestions accepted.");
+        }}>Accept all suggestions</Button>
+        <Button variant="ghost" disabled={pending} onClick={() => {
+          setSuggestions((items) => items.map((item) => ({ ...item, decision: "pending" })));
+          setAnnouncement("Decisions reset. All suggestions are pending.");
+        }}>Reset decisions</Button>
+      </>}
+      <Button variant="secondary" disabled={!acceptedText} onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(acceptedText);
+          toast.success("Accepted wording copied.");
+        } catch {
+          toast.error("Could not copy. Select and copy the accepted wording from the preview.");
+        }
+      }}>Copy accepted wording</Button>
+    </div>}
+    {suggestions.map((item, index) => {
+      const { label, Icon } = decisionLabels[item.decision];
+      return <fieldset key={`${item.kind}:${item.factId}`} disabled={pending || Boolean(saved)} className="mt-3 rounded-lg border border-border p-3">
+        <legend className="font-semibold">Suggestion {index + 1} · {item.kind === "summary" ? "Draft summary" : "Draft bullet"}</legend>
+        <p className="flex items-center gap-2 text-sm font-semibold"><Icon aria-hidden="true" className="size-4" />{label}</p>
+        <InlineDiff original={item.original} suggested={item.text} />
+        {!saved && <>
+          <label className="mt-3 block">Draft wording
+            <textarea className={inputClass} value={item.text} maxLength={500} onChange={(event) =>
+              setSuggestions((items) => items.map((suggestion, i) => i === index ? { ...suggestion, text: event.target.value } : suggestion))} />
+          </label>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button variant="secondary" aria-pressed={item.decision === "accepted"} onClick={() => decide(index, "accepted")}>Accept</Button>
+            <Button variant="ghost" aria-pressed={item.decision === "rejected"} onClick={() => decide(index, "rejected")}>Reject</Button>
+          </div>
+        </>}
+      </fieldset>;
+    })}
+    {acceptedText && <details className="mt-3">
+      <summary className="cursor-pointer font-semibold">Preview accepted wording</summary>
+      <p className="mt-2 whitespace-pre-wrap wrap-anywhere text-sm">{acceptedText}</p>
+    </details>}
     {suggestions.length > 0 && !saved && <button className={`${buttonClass} mt-3`} type="button"
-      disabled={pending || !suggestions.some((item) => item.accepted) || suggestions.some((item) => item.accepted && !item.text.trim())}
+      disabled={pending || !accepted.length || accepted.some((item) => !item.text.trim())}
       onClick={() => void run(async () => {
         const { id } = await api<{ id: string }>(`${path}/tailoring/save`, {
           jobId, jobSource, revision,
-          suggestions: suggestions.filter(({ accepted }) => accepted).map(({ kind, factId, text }) => ({ kind, factId, text })),
+          suggestions: accepted.map(({ kind, factId, text }) => ({ kind, factId, text })),
         });
         setSaved(id);
         toast.success("Draft profile saved.");

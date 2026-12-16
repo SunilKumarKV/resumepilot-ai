@@ -4,7 +4,7 @@ import { expireSession } from "../../lib/session-feedback";
 
 import Link from "next/link";
 import { useEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
-import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
+import { DndContext, KeyboardSensor, PointerSensor, rectIntersection, useDraggable, useDroppable, useSensor, useSensors, type Announcements, type KeyboardCoordinateGetter } from "@dnd-kit/core";
 import { GripVertical } from "lucide-react";
 import { rememberResume } from "../../lib/resume-card-state";
 import { toast } from "sonner";
@@ -23,6 +23,13 @@ const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "sh
 
 const stageEntries = Object.entries(stages) as [Stage, string][];
 
+const announcements: Announcements = {
+  onDragStart: ({ active }) => `Picked up ${active.data.current?.title}. Use Left or Right to choose a stage.`,
+  onDragOver: ({ over }) => over ? `Over ${stages[over.id as Stage]}.` : "Outside the board.",
+  onDragEnd: ({ over }) => over ? `Dropped in ${stages[over.id as Stage]}.` : "No stage selected.",
+  onDragCancel: () => "Move canceled.",
+};
+
 function StageColumn({ stage, children }: { stage: Stage; children: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage });
   return <section ref={setNodeRef} aria-label={stages[stage]}
@@ -31,16 +38,21 @@ function StageColumn({ stage, children }: { stage: Stage; children: ReactNode })
   </section>;
 }
 
-function ApplicationCard({ id, title, busy, children }: { id: string; title: string; busy: boolean; children: ReactNode }) {
-  const { setNodeRef, setActivatorNodeRef, listeners, transform, isDragging } = useDraggable({ id, disabled: busy });
+function ApplicationCard({ id, title, stage, busy, children }: {
+  id: string; title: string; stage: Stage; busy: boolean; children: ReactNode;
+}) {
+  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, isDragging } = useDraggable({
+    id, disabled: busy, data: { stage, title },
+  });
   return <li ref={setNodeRef} id={`application-${id}`}
     style={transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined}
     className={`relative min-w-0 scroll-mt-4 rounded-xl border border-border-strong bg-surface p-3 target:border-link ${isDragging ? "z-20 shadow-lg" : ""}`}>
     <div className="flex items-start justify-between gap-2">
       <h2 className="min-w-0 wrap-anywhere text-base font-semibold">{title}</h2>
-      <span ref={setActivatorNodeRef} {...listeners} aria-hidden="true" className="hidden shrink-0 touch-none cursor-grab rounded p-1 text-ink-muted xl:inline-flex">
-        <GripVertical className="size-4" />
-      </span>
+      <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} disabled={busy}
+        aria-label={`Move ${title}`} className="hidden shrink-0 touch-none cursor-grab rounded p-1 text-ink-muted xl:inline-flex">
+        <GripVertical aria-hidden="true" className="size-4" />
+      </button>
     </div>
     {children}
   </li>;
@@ -57,7 +69,28 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const keyboardStage = useRef<Stage>(undefined);
+  const moveByStage: KeyboardCoordinateGetter = (event, { context, currentCoordinates }) => {
+    const step = event.code === "ArrowRight" ? 1 : event.code === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const { active, collisionRect, droppableRects } = context;
+    const from = stageEntries.findIndex(([stage]) => stage === (keyboardStage.current ?? active?.data.current?.stage));
+    const target = stageEntries[from + step];
+    const rect = target && droppableRects.get(target[0]);
+    if (from < 0 || !target) return;
+    keyboardStage.current = target[0];
+    if (!rect || !collisionRect) return { x: currentCoordinates.x + step, y: currentCoordinates.y };
+    return {
+      x: currentCoordinates.x + rect.left + (rect.width - collisionRect.width) / 2 - collisionRect.left,
+      y: currentCoordinates.y + rect.top + (rect.height - collisionRect.height) / 2 - collisionRect.top,
+    };
+  };
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: moveByStage, scrollBehavior: "auto" }),
+  );
   const focusMove = useRef("");
 
   useEffect(() => {
@@ -133,11 +166,18 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
         action={applications.length === 0 ? { label: "Browse jobs", href: "/jobs" } : {
           label: "Clear filters", onClick: () => { setFilter("all"); setSource("all"); },
         }} />}
-      {shown.length > 0 && <p id="move-application-help" className="mt-3 text-sm text-ink-muted">Move a job with its Stage menu.<span className="hidden xl:inline"> You can also drag its handle between columns.</span></p>}
-      {shown.length > 0 && <div className="application-board"><DndContext sensors={sensors} onDragEnd={({ active, over }) => {
+      {shown.length > 0 && <p id="move-application-help" className="mt-3 text-sm text-ink-muted">Move a job with its Stage menu.<span className="hidden xl:inline"> On the full board, press Space on the move button, use Left or Right, then press Space to drop or Escape to cancel.</span></p>}
+      {shown.length > 0 && <div className="application-board"><DndContext sensors={sensors} collisionDetection={(event) =>
+        !event.pointerCoordinates && keyboardStage.current ? [{ id: keyboardStage.current }] : rectIntersection(event)
+      } accessibility={{
+        announcements,
+        screenReaderInstructions: { draggable: "Press Space to pick up, Left or Right to choose a stage, Space to drop, or Escape to cancel." },
+      }} onDragCancel={() => { keyboardStage.current = undefined; }} onDragEnd={({ active, over }) => {
+        const targetStage = keyboardStage.current ?? over?.id;
+        keyboardStage.current = undefined;
         const item = shown.find(({ id }) => id === active.id);
-        if (item && over && stageEntries.some(([stage]) => stage === over.id) && over.id !== item.stage) {
-          change(item.id, { stage: over.id as Stage });
+        if (item && stageEntries.some(([stage]) => stage === targetStage) && targetStage !== item.stage) {
+          change(item.id, { stage: targetStage as Stage });
         }
       }}>
         <div className="mt-5 grid items-start gap-3 xl:grid-cols-4">
@@ -147,7 +187,7 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
               <h2 className="mb-2 flex justify-between gap-2 font-semibold">{label} <span className="tabular-nums text-ink-muted">{items.length}</span></h2>
               {items.length === 0 ? <p className="py-4 text-sm text-ink-muted">No applications in this stage.</p> :
                 <ul className="space-y-3">
-                  {items.map((item) => <ApplicationCard key={item.id} id={item.id} title={item.jobTitle} busy={Boolean(pending) || changing}>
+                  {items.map((item) => <ApplicationCard key={item.id} id={item.id} title={item.jobTitle} stage={item.stage} busy={Boolean(pending) || changing || filter !== "all"}>
                     <p className="text-sm text-ink-muted">
                       {[item.company, item.sample ? "Sample job · demo entry" : item.campusName ? `Campus · ${item.campusName}` : "Private job description"].filter(Boolean).join(" · ")}
                     </p>

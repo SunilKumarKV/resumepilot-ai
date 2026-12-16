@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       AI_PROVIDER: fake
       API_INTERNAL_ORIGIN: http://127.0.0.1:44009
@@ -44,5 +44,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm --filter @resumepilot/web build:storybook
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+      - run: pnpm --filter @resumepilot/web test:a11y
+      - run: pnpm --filter @resumepilot/web test:visual
