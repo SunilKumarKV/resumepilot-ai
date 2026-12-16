@@ -1,5 +1,5 @@
 import { SkipLink } from "../components/skip-link";
-import { ArrowUpRight, Check, Columns2, Upload } from "lucide-react";
+import { ArrowUpRight, BriefcaseBusiness, Check, Columns2, FileCheck, ListChecks, Upload } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ThemeToggle } from "../components/theme-toggle";
@@ -50,6 +50,7 @@ const questions = [
 export default function Home() {
   return (
     <div className="bg-canvas">
+      <SkipLink />
       <JsonLd data={{
         "@context": "https://schema.org",
         "@type": "WebApplication",
