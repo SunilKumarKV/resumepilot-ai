@@ -128,7 +128,7 @@ function CoverageBars({ components }: { components: MatchResult["components"] })
   </dl>;
 }
 
-export function MatchResultView({ result }: { result: MatchResult }) {
+export function MatchResultView({ result, example = false }: { result: MatchResult; example?: boolean }) {
   const { required, preferred, experience } = result.components;
   const points = [required, preferred, experience].filter((component) => component.coverage !== null)
     .map(({ rawPoints }) => rawPoints);
@@ -152,7 +152,7 @@ export function MatchResultView({ result }: { result: MatchResult }) {
       {result.score !== null && (
         <section aria-label="Prioritized skill gaps" className="space-y-3 rounded-lg border border-border p-4">
           <h3 className="font-semibold">Prioritized skill gaps</h3>
-          <GapList groups={result.gaps} resumeId={result.resume.id} />
+          <GapList groups={result.gaps} resumeId={example ? undefined : result.resume.id} />
         </section>
       )}
       <MatchEvidence components={result.components} />
