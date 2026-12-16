@@ -51,6 +51,8 @@ test("publishes only public metadata and keeps the mobile landing page keyboard 
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   }
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "ResumePilot AI" }).first()).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeFocused();

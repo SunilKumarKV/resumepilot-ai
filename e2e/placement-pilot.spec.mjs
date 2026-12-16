@@ -102,6 +102,13 @@ test("publishes, invites, compares, shares a scoped summary, then revokes coordi
     await expect(coordinator.getByText("Private supporting detail")).toHaveCount(0);
     await expect(coordinator.getByText("Private Pilot Resume.pdf")).toHaveCount(0);
     await expect(coordinator).toHaveTitle("Shared report | ResumePilot AI");
+    await expect(coordinator.getByRole("button", { name: "Print or save as PDF" })).toBeVisible();
+    await coordinator.emulateMedia({ media: "print" });
+    await expect(coordinator.getByText("ResumePilot AI · Shared placement report")).toBeVisible();
+    await expect(coordinator.getByText("Resume-to-job match · 50%", { exact: true })).toBeVisible();
+    await expect(coordinator.getByRole("link", { name: "Back to placement cell" })).toBeHidden();
+    await expect(coordinator.getByText("Private supporting detail")).toHaveCount(0);
+    await coordinator.emulateMedia({ media: "screen" });
     await coordinator.setViewportSize({ width: 390, height: 844 });
     expect(await coordinator.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await coordinator.getByRole("link", { name: "Back to placement cell" }).focus();

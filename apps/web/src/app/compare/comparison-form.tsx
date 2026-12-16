@@ -8,8 +8,8 @@ import Link from "next/link";
 import { ProgressStages } from "../../components/ui/progress-stages";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
-import { rememberComparison } from "../../lib/onboarding-progress";
+import { useFormValidation } from "../../components/ui/use-form-validation";
+import { FieldError, fieldFeedback, buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
 import { rememberResume } from "../../lib/resume-card-state";
 import { MatchResultView } from "../../components/match-result";
 import type { MatchResult } from "../../components/match-result";
@@ -79,8 +79,12 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
     return () => controller.abort();
   }, [initialResumeId, initialJobChoice, finishComparison]);
 
+  const validation = useFormValidation();
+  const fieldErrors = { message: "", fields: validation.fields };
+
   async function compare(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!validation.validate(event.currentTarget)) return;
     setResult(null);
     setError("");
     setLoading(true);
@@ -98,22 +102,23 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
 
   return (
     <>
-      <form onSubmit={compare} aria-busy={loading}>
+      <form {...validation.formProps} onSubmit={compare} aria-busy={loading}>
         <fieldset className="grid gap-4 sm:grid-cols-2" disabled={loading}>
           <div>
             <label className="font-medium" htmlFor="compare-resume">Resume</label>
-            <select id="compare-resume" className={inputClass} required value={resumeId}
+            <select id="compare-resume" {...fieldFeedback("compare-resume", fieldErrors)} className={inputClass} required value={resumeId}
               onChange={(event) => changed(setResumeId, event.target.value)}>
               <option value="">Select a resume</option>
               {resumes.map((resume) => <option key={resume.id} value={resume.id}>
                 {resume.fileName}{resume.sourceResumeId ? " · Draft profile revision" : ""} · {date.format(new Date(resume.createdAt))}
               </option>)}
             </select>
+            <FieldError name="compare-resume" error={validation.fields["compare-resume"]} />
             {resumes.length === 0 && <EmptyState message="Upload a resume to start comparing." action={{ label: "Upload a resume", href: "/resumes" }} />}
           </div>
           <div>
             <label className="font-medium" htmlFor="compare-job">Job</label>
-            <select id="compare-job" className={inputClass} required value={jobChoice}
+            <select id="compare-job" {...fieldFeedback("compare-job", fieldErrors)} className={inputClass} required value={jobChoice}
               onChange={(event) => changed(setJobChoice, event.target.value)}>
               <option value="">Select a job</option>
               {jobs.length > 0 && <optgroup label="Private jobs">
@@ -126,6 +131,7 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
                 {campusJobs.map(({ id, title, cell }) => <option value={`campus:${id}`} key={id}>{title} · {cell.name}</option>)}
               </optgroup>}
             </select>
+            <FieldError name="compare-job" error={validation.fields["compare-job"]} />
             {jobs.length === 0 && samples.length === 0 && campusJobs.length === 0 && <EmptyState message="Add a job before comparing." action={{ label: "Add a job description", href: "/jobs" }} />}
           </div>
         </fieldset>
