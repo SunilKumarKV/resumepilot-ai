@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { cn } from "../../lib/cn";
 import { Button } from "./button";
 
-export function Dialog({ open, onOpenChange, title, description, children, dismissible = true }: {
-  open: boolean; onOpenChange: (open: boolean) => void; title: string; description?: string; children: ReactNode; dismissible?: boolean;
+export function Dialog({ open, onOpenChange, title, description, children, dismissible = true, placement = "center" }: {
+  open: boolean; onOpenChange: (open: boolean) => void; title: string; description?: string; children: ReactNode; dismissible?: boolean; placement?: "center" | "bottom";
 }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -15,6 +16,7 @@ export function Dialog({ open, onOpenChange, title, description, children, dismi
     if (!open || !element) return;
     const trigger = document.activeElement;
     element.showModal();
+    element.querySelector<HTMLElement>("[data-dialog-initial-focus]")?.focus();
     return () => {
       element.close();
       if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
@@ -22,7 +24,8 @@ export function Dialog({ open, onOpenChange, title, description, children, dismi
   }, [open]);
 
   return <dialog ref={dialog} aria-labelledby={`${id}-title`} aria-describedby={description ? `${id}-description` : undefined}
-    className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-xl border border-border bg-surface p-0 text-ink shadow-xl backdrop:bg-scrim"
+    className={cn("max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-xl border border-border bg-surface p-0 text-ink shadow-xl backdrop:bg-scrim",
+      placement === "bottom" ? "mx-auto mt-auto mb-0 w-full rounded-b-none pb-[env(safe-area-inset-bottom)]" : "m-auto")}
     onCancel={(event) => { event.preventDefault(); if (dismissible) onOpenChange(false); }}
     onClose={(event) => { if (open && !event.currentTarget.open) onOpenChange(false); }}
     onPointerDown={(event) => { pressedBackdrop.current = event.target === event.currentTarget; }}
