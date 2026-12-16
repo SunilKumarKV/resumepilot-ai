@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Toaster } from "sonner";
+import dynamic from "next/dynamic";
 import { expiredLogin, sessionExpiredEvent } from "../lib/session-feedback";
 import { buttonStyles } from "./ui/styles";
+
+const Toaster = dynamic(() => import("sonner").then((module) => module.Toaster), { ssr: false });
 
 function subscribe(callback: () => void) {
   window.addEventListener("online", callback);
