@@ -381,3 +381,20 @@ updates the stage. New campus tracker entries retain their original title and
 company after closure and show current status and deadline while access lasts.
 Older tracker entries preserve their snapshots because they have no reliable
 listing identifier to link back to the catalog.
+
+### Account email and settings
+
+Forgot-password, verification, and account settings use the existing session and Origin protections. New candidates can use the core product immediately. Existing candidates can verify from their profile or Account settings. Job alerts currently deliver in-app only. Any future account alert email sender must check `emailVerifiedAt` before delivery.
+
+| API variable | Purpose |
+| --- | --- |
+| `MAIL_DRIVER` | `console` for development, `disabled` when no sender is configured, or `smtp` for actual delivery. Defaults to console in development and disabled otherwise. Console is prohibited in production. |
+| `MAIL_OUTBOX_DIR` | Optional private local directory for development messages. The console identifies the message file without printing the recipient or link. Without this setting a private temporary directory is created. |
+| `SMTP_HOST`, `SMTP_PORT` | SMTP server. Port 587 uses mandatory STARTTLS. Port 465 uses implicit TLS. |
+| `SMTP_FROM` | Sender email approved by the SMTP provider. |
+| `SMTP_USER`, `SMTP_PASSWORD` | Optional paired SMTP credentials. Supply these through deployment secrets when required. |
+| `TRUSTED_PROXY_HOPS` | Forwarding hops to trust from the right of `X-Forwarded-For`. Default 0 uses the socket IP. Set a nonzero value only behind an ingress that appends the actual client IP and prevents direct requests to the API. |
+
+For local delivery, leave `MAIL_DRIVER` unset in development or set it to `console`. Register or request a password reset from the sign-in page. Open the message in the file printed by the API and follow its link. The files are private delivery artifacts containing working links. Delete them after use and keep the directory out of source control. Reset links expire after 30 minutes and verification links after 24 hours. Issuing a new link replaces the previous link of the same kind. The database stores only token digests.
+
+The account rate limiter uses fixed, in-process windows. Without a trusted proxy configuration, the forwarded traffic shares the socket-level budget. Enforcement across replicas needs shared or ingress-level rate limiting. An email change takes effect only after the new address is verified. Password resets and password changes revoke all sessions. Use Account settings to export a private JSON file or permanently delete the account. PDFs are processed in memory, so there is no persisted uploaded file to remove. Deletion cascades through the saved resume records, extracted text, and the rest of the candidate's private records.

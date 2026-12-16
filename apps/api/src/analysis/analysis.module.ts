@@ -1,8 +1,9 @@
 import {
   Body, Controller, Get, Header, HttpCode, Inject, Module,
-  NotFoundException, Param, Patch, Post, Req, UseGuards,
+  NotFoundException, Param, Patch, Post, Req, UseFilters, UseGuards,
 } from "@nestjs/common";
 import { z } from "zod";
+import { AnalysisRateFilter, RateLimit } from "../accounts/attempt-limit.js";
 import { AccountsModule } from "../accounts/accounts.module.js";
 import { OriginGuard } from "../accounts/origin.guard.js";
 import { SessionGuard } from "../accounts/session.service.js";
@@ -23,6 +24,7 @@ function checkedId(value: string): string {
 
 @Controller("resumes/:id/analysis")
 @UseGuards(SessionGuard)
+@UseFilters(AnalysisRateFilter)
 class AnalysisController {
   constructor(@Inject(AnalysisService) private readonly analysis: AnalysisService) {}
 
@@ -36,6 +38,7 @@ class AnalysisController {
   @HttpCode(200)
   @UseGuards(OriginGuard)
   @Header("Cache-Control", "private, no-store")
+  @RateLimit("ai")
   generate(@Req() request: SessionRequest, @Param("id") id: string, @Body() body: unknown) {
     return this.analysis.generate(checkedId(id), request.candidate.id, body);
   }
@@ -44,6 +47,7 @@ class AnalysisController {
   @HttpCode(200)
   @UseGuards(OriginGuard)
   @Header("Cache-Control", "private, no-store")
+  @RateLimit("ai")
   coach(@Req() request: SessionRequest, @Param("id") id: string, @Body() body: unknown) {
     return this.analysis.coach(checkedId(id), request.candidate.id, body);
   }
@@ -52,6 +56,7 @@ class AnalysisController {
   @HttpCode(200)
   @UseGuards(OriginGuard)
   @Header("Cache-Control", "private, no-store")
+  @RateLimit("ai")
   tailor(@Req() request: SessionRequest, @Param("id") id: string, @Body() body: unknown) {
     return this.analysis.tailor(checkedId(id), request.candidate.id, body);
   }
@@ -73,12 +78,14 @@ class AnalysisController {
 
 @Controller("interview-practice")
 @UseGuards(SessionGuard, OriginGuard)
+@UseFilters(AnalysisRateFilter)
 class InterviewPracticeController {
   constructor(@Inject(AnalysisService) private readonly analysis: AnalysisService) {}
 
   @Post()
   @HttpCode(200)
   @Header("Cache-Control", "private, no-store")
+  @RateLimit("ai")
   generate(@Req() request: SessionRequest, @Body() body: unknown) {
     return this.analysis.practice(request.candidate.id, body);
   }

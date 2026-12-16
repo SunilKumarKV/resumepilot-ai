@@ -1,0 +1,127 @@
+import { BadRequestException, ConflictException, Inject, Injectable, Logger, UnauthorizedException } from "@nestjs/common";
+import { createHash, randomBytes } from "node:crypto";
+import { DatabaseService } from "../database/database.module.js";
+import { API_ENVIRONMENT, type Environment } from "../config/environment.js";
+import { Prisma } from "../generated/prisma/client.js";
+import { ACCOUNT_MAIL, type AccountMail } from "./mail.js";
+import { privateAccountWrite } from "./private-write.js";
+import { hashPassword, verifyPassword } from "./password.js";
+
+type Purpose = "reset" | "verify" | "changeEmail";
+const digestOf = (token: string) => createHash("sha256").update(token).digest("hex");
+const invalidLink = () => new BadRequestException("This link is invalid or expired. Request a new link.");
+
+@Injectable()
+export class AccountLifecycle {
+  private readonly logger = new Logger(AccountLifecycle.name);
+  constructor(
+    @Inject(DatabaseService) private readonly db: DatabaseService,
+    @Inject(API_ENVIRONMENT) private readonly env: Environment,
+    @Inject(ACCOUNT_MAIL) private readonly mail: AccountMail,
+  ) {}
+
+  requestReset(email: string) {
+    this.background(async () => {
+      const user = await this.db.user.findUnique({ where: { email }, select: { id: true } });
+      if (user) await this.issue(user.id, email, "reset");
+    });
+  }
+
+  sendVerification(id: string, email: string) {
+    this.background(() => this.issue(id, email, "verify"));
+  }
+
+  private background(operation: () => Promise<void>) {
+    void operation().catch(() => this.logger.warn("Account email could not be delivered."));
+  }
+
+  private async issue(userId: string, email: string, purpose: Purpose, change?: { target: string; passwordHash: string }) {
+    const raw = randomBytes(32).toString("base64url");
+    const ttl = purpose === "reset" ? 30 * 60_000 : 24 * 60 * 60_000;
+    const created = await this.db.$transaction(async (tx) => {
+      // Serialize with credential changes so links bind to the email in use.
+      const users = await tx.$queryRaw<{ email: string; verified: boolean; passwordHash: string }[]>`
+        SELECT email, email_verified_at IS NOT NULL AS verified, password_hash AS "passwordHash"
+        FROM users WHERE id = ${userId}::uuid FOR UPDATE
+      `;
+      if (!users[0] || users[0].email !== email || (purpose === "verify" && users[0].verified) ||
+          (change && users[0].passwordHash !== change.passwordHash)) return false;
+      await tx.accountToken.deleteMany({ where: { userId, purpose } });
+      await tx.accountToken.create({ data: { digest: digestOf(raw), userId, purpose, targetEmail: change?.target, expiresAt: new Date(Date.now() + ttl) } });
+      return true;
+    });
+    if (!created) return;
+    const url = new URL(purpose === "reset" ? "/reset-password" : "/verify-email", this.env.WEB_ORIGIN);
+    url.hash = new URLSearchParams({ token: raw }).toString();
+    await this.mail.send({
+      to: change?.target ?? email, subject: purpose === "reset" ? "Reset your ResumePilot password" : "Verify your ResumePilot email",
+      text: purpose === "reset" ? `Reset your password within 30 minutes: ${url.href}` : `Verify your email within 24 hours: ${url.href}`,
+    });
+  }
+
+  async redeem(raw: string, purpose: "reset" | "verify", password?: string) {
+    const digest = digestOf(raw);
+    const record = await this.db.accountToken.findUnique({ where: { digest }, select: { userId: true, purpose: true, expiresAt: true, targetEmail: true } });
+    if (!record || (record.purpose !== purpose && !(purpose === "verify" && record.purpose === "changeEmail")) || record.expiresAt <= new Date()) throw invalidLink();
+    const passwordHash = password === undefined ? undefined : await hashPassword(password);
+    await privateAccountWrite(() => this.db.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM users WHERE id = ${record.userId}::uuid FOR UPDATE`;
+      if (!locked.length) throw invalidLink();
+      const claimed = await tx.accountToken.deleteMany({ where: { digest, purpose: record.purpose, expiresAt: { gt: new Date() } } });
+      if (!claimed.count) throw invalidLink();
+      if (purpose === "verify") {
+        try {
+          await tx.user.update({ where: { id: record.userId }, data: {
+            emailVerifiedAt: new Date(), ...(record.targetEmail ? { email: record.targetEmail } : {}),
+          } });
+        } catch (error) {
+          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw invalidLink();
+          throw error;
+        }
+        if (record.targetEmail) await tx.accountToken.deleteMany({ where: { userId: record.userId } });
+      } else {
+        await tx.user.update({ where: { id: record.userId }, data: { passwordHash } });
+        await tx.session.deleteMany({ where: { userId: record.userId } });
+        await tx.accountToken.deleteMany({ where: { userId: record.userId } });
+      }
+    }));
+  }
+
+  async change(id: string, currentPassword: string, changes: { email: string } | { password: string }) {
+    const current = await this.db.user.findUnique({ where: { id }, select: { passwordHash: true, email: true } });
+    if (!current || !await verifyPassword(currentPassword, current.passwordHash)) throw new UnauthorizedException("Current password is incorrect.");
+    if ("email" in changes) {
+      this.background(() => this.issue(id, current.email, "changeEmail", { target: changes.email, passwordHash: current.passwordHash }));
+      return;
+    }
+    const passwordHash = await hashPassword(changes.password);
+    await privateAccountWrite(() => this.db.$transaction(async (tx) => {
+      const updated = await tx.user.updateMany({ where: { id, passwordHash: current.passwordHash }, data: { passwordHash } });
+      if (!updated.count) throw new ConflictException("Account changed. Try again.");
+      await tx.accountToken.deleteMany({ where: { userId: id } });
+      await tx.session.deleteMany({ where: { userId: id } });
+    }));
+  }
+
+  async remove(id: string, password: string) {
+    const current = await this.db.user.findUnique({ where: { id }, select: { passwordHash: true, email: true } });
+    if (!current || !await verifyPassword(password, current.passwordHash)) throw new UnauthorizedException("Current password is incorrect.");
+    await privateAccountWrite(() => this.db.$transaction(async (tx) => {
+      const result = await tx.user.deleteMany({ where: { id, passwordHash: current.passwordHash, email: current.email } });
+      if (!result.count) throw new ConflictException("Account changed. Try again.");
+      await tx.placementInvitation.deleteMany({ where: { email: current.email } });
+    }));
+  }
+
+  async export(id: string) {
+    return this.db.user.findUniqueOrThrow({
+      where: { id },
+      select: {
+        email: true, emailVerifiedAt: true, createdAt: true, profile: true,
+        resumes: { select: { id: true, fileName: true, fileSize: true, createdAt: true, sourceResumeId: true, tailoring: true,
+          analysis: { select: { extraction: true, edits: true, extractedAt: true, editedAt: true } } } },
+        savedAnalyses: { omit: { comparisonToken: true, requestId: true } }, applications: true, jobs: true, savedJobSearches: true, jobNotifications: true,
+      },
+    });
+  }
+}

@@ -80,6 +80,9 @@ export function AccountMenu() {
       <Link className={buttonStyles({ variant: "ghost", size: "sm", className: "justify-start" })} href="/profile" onClick={() => setOpenPath(null)}>
         <UserRound aria-hidden="true" className="size-4" /> Career profile
       </Link>
+      <Link className={buttonStyles({ variant: "ghost", size: "sm", className: "justify-start" })} href="/settings" onClick={() => setOpenPath(null)}>
+        Account settings
+      </Link>
       <div className="flex items-center justify-between gap-2 px-1 text-sm"><span aria-hidden="true">Theme</span><ThemeToggle /></div>
       <Button variant="ghost" size="sm" className="justify-start" loading={pending} onClick={() => void signOut()}>
         <LogOut aria-hidden="true" className="size-4" /> Sign out

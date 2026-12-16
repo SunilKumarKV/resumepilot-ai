@@ -110,7 +110,7 @@ test("recommendations respect resume ownership, stay in parity with Compare, and
     assert.equal(registered.status, 201);
     const signedIn = await request("/auth/login", { method: "POST", body: credentials });
     assert.equal(signedIn.status, 200);
-    return { id: (await registered.json()).id, cookie: signedIn.headers.get("set-cookie").split(";")[0] };
+    return { id: (await signedIn.json()).id, cookie: signedIn.headers.get("set-cookie").split(";")[0] };
   }
 
   await seedJobCatalog(db);

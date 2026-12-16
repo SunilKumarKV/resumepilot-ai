@@ -4,6 +4,7 @@ import {
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { z } from "zod";
+import { RateLimit } from "../accounts/attempt-limit.js";
 import { AccountsModule } from "../accounts/accounts.module.js";
 import { OriginGuard } from "../accounts/origin.guard.js";
 import { SessionGuard } from "../accounts/session.service.js";
@@ -35,6 +36,7 @@ class ResumesController {
   constructor(@Inject(DatabaseService) private readonly database: DatabaseService) {}
 
   @Post()
+  @RateLimit("upload")
   @UseGuards(OriginGuard)
   @UseInterceptors(
     UploadLimitInterceptor,

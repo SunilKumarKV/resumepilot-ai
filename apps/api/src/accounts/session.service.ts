@@ -5,6 +5,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { API_ENVIRONMENT } from "../config/environment.js";
 import type { Environment } from "../config/environment.js";
+import { privateAccountWrite } from "./private-write.js";
 import { DatabaseService } from "../database/database.module.js";
 
 const sessionSeconds = 60 * 60 * 24 * 7;
@@ -39,28 +40,48 @@ export class SessionService {
     return createHash("sha256").update(token).digest("hex");
   }
 
-  async create(userId: string, request: IncomingMessage): Promise<string> {
+  async create(userId: string, passwordHash: string, email: string, request: IncomingMessage): Promise<string> {
     const token = randomBytes(32).toString("base64url");
     const now = new Date();
     const previousDigest = this.digest(request);
-    await this.database.$transaction([
-      this.database.session.deleteMany({
+    await privateAccountWrite(() => this.database.$transaction(async (tx) => {
+      const users = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM users WHERE id = ${userId}::uuid AND password_hash = ${passwordHash} AND email = ${email} FOR UPDATE
+      `;
+      if (!users.length) throw new UnauthorizedException("Invalid email or password.");
+      await tx.session.deleteMany({
         where: {
           OR: [
             { userId, expiresAt: { lte: now } },
             ...(previousDigest ? [{ tokenDigest: previousDigest }] : []),
           ],
         },
-      }),
-      this.database.session.create({
+      });
+      await tx.session.create({
         data: {
           userId,
           tokenDigest: this.hash(token),
           expiresAt: new Date(now.getTime() + sessionSeconds * 1000),
         },
-      }),
-    ]);
+      });
+    }));
     return token;
+  }
+
+  async list(request: SessionRequest) {
+    const current = this.digest(request);
+    const sessions = await this.database.session.findMany({
+      where: { userId: request.candidate.id, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: "desc" },
+      select: { tokenDigest: true, createdAt: true, expiresAt: true },
+    });
+    return sessions.map(({ tokenDigest, ...session }) => ({ ...session, current: tokenDigest === current }));
+  }
+
+  async revokeOthers(request: SessionRequest) {
+    const current = this.digest(request);
+    if (!current) return;
+    await this.database.session.deleteMany({ where: { userId: request.candidate.id, tokenDigest: { not: current } } });
   }
 
   async revoke(request: IncomingMessage): Promise<void> {

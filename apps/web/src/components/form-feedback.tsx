@@ -7,6 +7,11 @@ export const linkClass = "font-semibold text-link underline underline-offset-4";
 export type FormError = { message: string; fields?: Record<string, string | undefined> };
 
 export async function readError(response: Response): Promise<FormError> {
+  const retry = Number(response.headers.get("Retry-After"));
+  if (response.status === 429 && Number.isFinite(retry) && retry > 0) {
+    const minutes = Math.ceil(retry / 60);
+    return { message: `Too many attempts. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.` };
+  }
   const fallback = { message: "Something went wrong. Try again." };
   const body: FormError | null = await response.json().catch(() => null);
   return response.status < 500 && typeof body?.message === "string" ? body : fallback;

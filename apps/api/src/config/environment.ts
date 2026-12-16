@@ -13,6 +13,14 @@ const environmentSchema = z
         "Expected an HTTP origin",
       )
       .default("http://localhost:3000"),
+    TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(8).default(0),
+    MAIL_DRIVER: z.enum(["disabled", "console", "smtp"]).optional(),
+    MAIL_OUTBOX_DIR: z.string().trim().min(1).optional(),
+    SMTP_HOST: z.string().trim().min(1).optional(),
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+    SMTP_USER: z.string().min(1).optional(),
+    SMTP_PASSWORD: z.string().min(1).optional(),
+    SMTP_FROM: z.email().optional(),
     AI_PROVIDER: z.enum(["disabled", "fake", "gemini"]).default("disabled"),
     AI_TIMEOUT_MS: z.coerce.number().int().min(50).max(120_000).default(90_000),
     GEMINI_API_KEY: z.string().trim().optional(),
@@ -28,7 +36,14 @@ const environmentSchema = z
     ({ NODE_ENV, WEB_ORIGIN }) =>
       NODE_ENV !== "production" || WEB_ORIGIN.startsWith("https:"),
     { path: ["WEB_ORIGIN"], message: "Production requires HTTPS" },
-  );
+  )
+  .refine(({ NODE_ENV, MAIL_DRIVER }) => NODE_ENV !== "production" || MAIL_DRIVER !== "console", {
+    path: ["MAIL_DRIVER"], message: "Development outbox unavailable in production",
+  })
+  .refine(({ MAIL_DRIVER, SMTP_HOST, SMTP_FROM, SMTP_USER, SMTP_PASSWORD }) =>
+    MAIL_DRIVER !== "smtp" || Boolean(SMTP_HOST && SMTP_FROM && Boolean(SMTP_USER) === Boolean(SMTP_PASSWORD)), {
+    path: ["SMTP_HOST"], message: "Configure SMTP host, sender, and paired credentials",
+  });
 
 export const API_ENVIRONMENT = Symbol("API_ENVIRONMENT");
 export type Environment = z.infer<typeof environmentSchema>;

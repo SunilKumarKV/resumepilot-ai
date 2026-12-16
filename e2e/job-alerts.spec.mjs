@@ -94,6 +94,7 @@ test("saves a live search, receives a match, and tracks an exact resume without 
     } })).toBeOK();
 
     await page.reload();
+    await expect(page.locator('[id^="DndLiveRegion"]')).toBeAttached();
     await page.getByLabel("Resume version").selectOption(resumeId);
     await expect(page.getByRole("status").filter({ hasText: "Application updated." })).toBeVisible();
     await expect(page.getByLabel("Stage", { exact: true })).toHaveValue("to_apply");

@@ -9,7 +9,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { registered, next, returnTo, expired } = await searchParams;
   return (
     <AccountLayout title="Sign in" publicPage>
-      {registered === "1" && <p role="status" className="mb-5 text-sm font-medium text-link">Account created. Sign in to set up your career profile.</p>}
+      {registered === "1" && <p role="status" className="mb-5 text-sm font-medium text-link">Sign in with your email and password. If you already had an account, use your existing password.</p>}
       {expired === "1" && <p role="status" className="mb-5 text-sm font-medium text-warning">Session expired, sign in again.</p>}
       <CredentialsForm mode="login" startResume={next === "resumes"} returnTo={returnPath(returnTo)} />
     </AccountLayout>

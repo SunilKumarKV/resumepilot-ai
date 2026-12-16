@@ -1,5 +1,5 @@
 import {
-  BadRequestException, ConflictException, GatewayTimeoutException, HttpException, HttpStatus, Inject,
+  BadRequestException, ConflictException, GatewayTimeoutException, Inject,
   Injectable, InternalServerErrorException, Logger, NotFoundException, ServiceUnavailableException,
   UnprocessableEntityException,
 } from "@nestjs/common";
@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { API_ENVIRONMENT } from "../config/environment.js";
 import type { Environment } from "../config/environment.js";
 import { DatabaseService } from "../database/database.module.js";
+import { AnalysisRateException } from "../accounts/attempt-limit.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { comparisonJob, effectiveProfile, evaluateComparison, ownedResume } from "../matching/comparison.js";
 import { practiceInput, practiceText, reviewPractice } from "./interview-practice.js";
@@ -44,7 +45,7 @@ export class AnalysisService {
     }
     const attempts = this.attempts.get(candidate) ?? 0;
     if (attempts >= 3 || this.totalAttempts >= 30) {
-      throw new HttpException("Analysis limit reached. Try again in a minute.", HttpStatus.TOO_MANY_REQUESTS);
+      throw new AnalysisRateException(Math.ceil((this.windowEnds - now) / 1000));
     }
     this.attempts.set(candidate, attempts + 1);
     this.totalAttempts++;
