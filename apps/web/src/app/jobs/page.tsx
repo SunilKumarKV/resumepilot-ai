@@ -7,11 +7,11 @@ import { apiOrigin } from "../../../api-origin";
 import { RetryPanel } from "../../components/retry-panel";
 import { AccountLayout } from "../../components/account-layout";
 import { JobsWorkspace } from "./jobs-workspace";
-import type { JobListing } from "./job-form";
+import type { Job, JobListing } from "./job-form";
 
 export const metadata: Metadata = { title: "Jobs" };
 
-export default async function JobsPage() {
+export default async function JobsPage({ searchParams }: { searchParams: Promise<{ jobId?: string; sampleId?: string }> }) {
   const cookieStore = await cookies();
   const session = cookieStore.get("__Host-resumepilot_session") ?? cookieStore.get("resumepilot_session");
   if (!session) redirect("/login");
@@ -39,6 +39,12 @@ export default async function JobsPage() {
   const saved: JobListing[] = await jobs.json();
   const samples: JobListing[] = await catalog.json();
   const campusJobs: JobListing[] | null = campus?.ok ? await campus.json() : null;
+  const { jobId, sampleId } = await searchParams;
+  const selected = saved.find(({ id }) => id === jobId) ?? samples.find(({ id }) => id === sampleId);
+  const sample = Boolean(selected && selected.id === sampleId && selected.id !== jobId);
+  const detail = selected ? await fetch(`${origin}/${sample ? "job-catalog" : "jobs"}/${selected.id}`, options).catch(() => null) : null;
+  if (detail?.status === 401) await redirectExpiredSession();
+  const initialJob = detail?.ok ? await detail.json() as Job : undefined;
   return (
     <AccountLayout title="Jobs" wide>
       <section aria-labelledby="campus-catalog" className="mb-5 rounded-xl border border-border bg-surface-muted p-4">
@@ -49,7 +55,7 @@ export default async function JobsPage() {
         <Link href="/placement#live-jobs" className="mt-2 inline-block font-semibold text-link underline underline-offset-4">Browse live jobs</Link>
       </section>
       <Link href="/compare" className="mb-5 inline-block font-semibold text-link underline underline-offset-4">Compare a resume and job</Link>
-      <JobsWorkspace initialJobs={saved} samples={samples} />
+      <JobsWorkspace key={initialJob?.id} initialJobs={saved} samples={samples} initialJob={initialJob} initialSample={sample} />
     </AccountLayout>
   );
 }

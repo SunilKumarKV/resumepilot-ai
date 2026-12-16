@@ -13,11 +13,11 @@ import type { Job, JobFields, JobListing } from "./job-form";
 
 type View = { type: "new" } | { type: "edit"; job: Job } | { type: "samples" } | { type: "sample"; job: Job };
 
-export function JobsWorkspace({ initialJobs, samples }: { initialJobs: JobListing[]; samples: JobListing[] }) {
+export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample }: { initialJobs: JobListing[]; samples: JobListing[]; initialJob?: Job; initialSample?: boolean }) {
   const [jobs, setJobs] = useState(initialJobs);
   const [shownJobs, hideJob] = useOptimistic(jobs, (items, id: string) => items.filter((item) => item.id !== id));
   const [deleting, startDelete] = useTransition();
-  const [view, setView] = useState<View | null>(null);
+  const [view, setView] = useState<View | null>(initialJob ? { type: initialSample ? "sample" : "edit", job: initialJob } : null);
   const [pending, setPending] = useState<"load" | "save" | "copy" | null>(null);
   const [error, setError] = useState<FormError | null>(null);
   const [notice, setNotice] = useState("");
