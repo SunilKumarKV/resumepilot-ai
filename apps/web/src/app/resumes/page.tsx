@@ -38,8 +38,8 @@ export default async function ResumesPage({ searchParams }: { searchParams: Prom
   const preview: ResumeDetail | null = detail?.ok ? await detail.json() : null;
   return (
     <AccountLayout title="Resumes">
-      <Link href="/compare" className="mb-5 inline-block font-semibold text-teal-800 underline underline-offset-4">Compare a resume and job</Link>
-      <Link href="/recommendations" className="mb-5 ml-4 inline-block font-semibold text-teal-800 underline underline-offset-4">Recommendations</Link>
+      <Link href="/compare" className="mb-5 inline-block font-semibold text-link underline underline-offset-4">Compare a resume and job</Link>
+      <Link href="/recommendations" className="mb-5 ml-4 inline-block font-semibold text-link underline underline-offset-4">Recommendations</Link>
       <ResumeLibrary key={preview?.id} initialResumes={resumes} initialPreview={preview} />
     </AccountLayout>
   );

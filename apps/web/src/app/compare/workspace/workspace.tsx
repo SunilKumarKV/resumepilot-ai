@@ -68,7 +68,7 @@ function Tailoring({ selection }: { selection: Selection }) {
     finally { setPending(false); }
   }
 
-  return <section className="mt-5 rounded-xl border border-stone-200 p-4" aria-labelledby="tailoring-title">
+  return <section className="mt-5 rounded-xl border border-border p-4" aria-labelledby="tailoring-title">
     <h2 id="tailoring-title" className="text-xl font-semibold">Tailor this resume for the job</h2>
     <label className="my-3 block">
       <input type="checkbox" className="mr-2" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
@@ -87,7 +87,7 @@ function Tailoring({ selection }: { selection: Selection }) {
       setRerun(undefined);
     })}>Generate draft</button>
     {gaps.length > 0 && <p className="mt-3">Top gap · {gaps[0].requirement}. {gaps[0].reason} {gaps[0].nextStep}</p>}
-    {suggestions.map((item, index) => <fieldset key={`${item.kind}:${item.factId}`} disabled={pending || Boolean(saved)} className="mt-3 rounded-lg border border-stone-200 p-3">
+    {suggestions.map((item, index) => <fieldset key={`${item.kind}:${item.factId}`} disabled={pending || Boolean(saved)} className="mt-3 rounded-lg border border-border p-3">
       <legend className="font-semibold">{item.kind === "summary" ? "Draft summary" : "Draft bullet"}</legend>
       <p>Original and supporting fact · {item.original}</p>
       <label className="block">Draft wording
@@ -121,7 +121,7 @@ function Tailoring({ selection }: { selection: Selection }) {
         <p key={change.id}>{change.requirement} · {change.explanation}</p>)}
     </div>}
     {pending && <p role="status">Working…</p>}
-    {error && <p role="alert" className="mt-2 text-red-800">{error}</p>}
+    {error && <p role="alert" className="mt-2 text-danger">{error}</p>}
   </section>;
 }
 
@@ -226,9 +226,9 @@ export function ComparisonWorkspace({ resumes, jobs, samples, campusJobs, initia
         setSelection({ resumeId, jobSource, jobId });
       }}>Tailor selected resume</button>}
     </form>
-    {error && <p className="mt-3 text-red-800" role="alert">{error}</p>}
+    {error && <p className="mt-3 text-danger" role="alert">{error}</p>}
     <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      {shortlist.map(({ result, location, workMode, closingDate }) => <article key={result.job.id} className="min-w-0 rounded-xl border border-stone-200 p-4">
+      {shortlist.map(({ result, location, workMode, closingDate }) => <article key={result.job.id} className="min-w-0 rounded-xl border border-border p-4">
         <h2 className="text-xl font-semibold">{result.job.title}</h2>
         <p>{location ?? "Location unspecified"} · {workMode ?? "Work mode unspecified"}</p>
         {closingDate && <p>Closes {closingDate.slice(0, 10)} UTC</p>}
@@ -240,7 +240,7 @@ export function ComparisonWorkspace({ resumes, jobs, samples, campusJobs, initia
           setShortlist([]);
         }}>Choose {result.job.title}</button>
       </article>)}
-      {ranking.map(({ result, tied, readiness, createdAt }, index) => <article key={result.resume.id} className="min-w-0 rounded-xl border border-stone-200 p-4">
+      {ranking.map(({ result, tied, readiness, createdAt }, index) => <article key={result.resume.id} className="min-w-0 rounded-xl border border-border p-4">
         <h2 className="break-words text-xl font-semibold">{result.resume.fileName}</h2>
         <p>{new Date(createdAt).toISOString().slice(0, 16).replace("T", " ")} UTC</p>
         <p>{index === 0 && result.score !== null ? "Top-scoring version" : ""}{tied ? " · Tied score" : ""}</p>

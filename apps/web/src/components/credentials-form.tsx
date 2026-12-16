@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { buttonClass, FieldError, fieldFeedback, inputClass, linkClass, readError } from "./form-feedback";
+import { linkClass, readError } from "./form-feedback";
+import { Button } from "./ui/button";
+import { Field } from "./ui/field";
+import { Input } from "./ui/input";
 import type { FormError } from "./form-feedback";
 
 export function CredentialsForm({ mode, startResume = false }: { mode: "register" | "login"; startResume?: boolean }) {
@@ -45,37 +48,27 @@ export function CredentialsForm({ mode, startResume = false }: { mode: "register
       <form onSubmit={submit} aria-busy={pending}>
         <fieldset disabled={pending} className="space-y-5">
           {register && (
-            <div>
-              <label htmlFor="displayName" className="font-medium">Display name</label>
-              <input id="displayName" name="displayName" autoComplete="name" required maxLength={80}
-                className={inputClass} value={displayName} onChange={(event) => setDisplayName(event.target.value)}
-                {...fieldFeedback("displayName", error)} />
-              <FieldError name="displayName" error={error?.fields?.displayName} />
-            </div>
+            <Field label="Display name" error={error?.fields?.displayName}>
+              <Input id="displayName" name="displayName" autoComplete="name" required maxLength={80}
+                value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
+            </Field>
           )}
-          <div>
-            <label htmlFor="email" className="font-medium">Email</label>
-            <input id="email" name="email" type="email" autoComplete="email" required maxLength={254}
-              className={inputClass} value={email} onChange={(event) => setEmail(event.target.value)}
-              {...fieldFeedback("email", error)} />
-            <FieldError name="email" error={error?.fields?.email} />
-          </div>
-          <div>
-            <label htmlFor="password" className="font-medium">Password</label>
-            <input id="password" name="password" type="password" autoComplete={register ? "new-password" : "current-password"}
-              required minLength={register ? 12 : undefined} maxLength={128} className={inputClass}
-              value={password} onChange={(event) => setPassword(event.target.value)}
-              {...fieldFeedback("password", error, register ? "password-hint" : undefined)} />
-            {register && <p id="password-hint" className="mt-1 text-sm text-slate-600">Use at least 12 characters.</p>}
-            <FieldError name="password" error={error?.fields?.password} />
-          </div>
-          {error && <p role="alert" className="text-sm font-medium text-red-800">{error.message}</p>}
-          <button type="submit" className={buttonClass}>
+          <Field label="Email" error={error?.fields?.email}>
+            <Input id="email" name="email" type="email" autoComplete="email" required maxLength={254}
+              value={email} onChange={(event) => setEmail(event.target.value)} />
+          </Field>
+          <Field label="Password" hint={register ? "Use at least 12 characters." : undefined} error={error?.fields?.password}>
+            <Input id="password" name="password" type="password" autoComplete={register ? "new-password" : "current-password"}
+              required minLength={register ? 12 : undefined} maxLength={128}
+              value={password} onChange={(event) => setPassword(event.target.value)} />
+          </Field>
+          {error && <p role="alert" className="text-sm font-medium text-danger">{error.message}</p>}
+          <Button type="submit" loading={pending}>
             {pending ? (register ? "Creating account…" : "Signing in…") : (register ? "Create account" : "Sign in")}
-          </button>
+          </Button>
         </fieldset>
       </form>
-      <p className="mt-6 text-sm text-slate-700">
+      <p className="mt-6 text-sm text-ink-muted">
         {register ? "Already have an account? " : "New to ResumePilot AI? "}
         <Link className={linkClass} href={`${register ? "/login" : "/register"}${startResume ? "?next=resumes" : ""}`}>{register ? "Sign in" : "Create an account"}</Link>
       </p>

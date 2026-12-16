@@ -14,7 +14,7 @@ export function LiveFilters({ filters, roles = false }: { filters: Filters; role
     ["location", "Location"], ["workMode", "Work mode"], ["employmentType", "Employment type"],
   ] as const;
   return (
-    <fieldset className="mt-3 grid gap-3 rounded-xl border border-stone-200 p-4 sm:grid-cols-2">
+    <fieldset className="mt-3 grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-2">
       <legend className="px-1 font-semibold">Search filters</legend>
       {inputs.map(([key, label]) => <label key={key} className="text-sm font-medium">
         {label}
@@ -29,7 +29,7 @@ export function LiveFilters({ filters, roles = false }: { filters: Filters; role
       <label className="text-sm font-medium">Posted on or after
         <input type="date" name="postedSince" className={inputClass} defaultValue={filters.postedSince} />
       </label>
-      <p className="text-sm text-slate-600 sm:col-span-2">Use semicolons to search for any of several values within a filter.</p>
+      <p className="text-sm text-ink-muted sm:col-span-2">Use semicolons to search for any of several values within a filter.</p>
       <div><button className={buttonClass} type="submit">{roles ? "Find matches" : "Search live jobs"}</button></div>
     </fieldset>
   );

@@ -35,7 +35,7 @@ function Changes({ comparison }: { comparison: Comparison }) {
   ] as const;
 
   return (
-    <section aria-label="Version comparison" className="mt-7 space-y-5 border-t border-stone-200 pt-5">
+    <section aria-label="Version comparison" className="mt-7 space-y-5 border-t border-border pt-5">
       <div>
         <h2 className="text-xl font-semibold">Score change</h2>
         <p className="mt-2 text-lg font-semibold">
@@ -58,7 +58,7 @@ function Changes({ comparison }: { comparison: Comparison }) {
         <div className="space-y-3">
           {groups.every(([, entries]) => !entries.length) && <p>Both resumes show the same evidence coverage.</p>}
           {groups.map(([heading, entries]) => entries.length > 0 && (
-            <section key={heading} aria-label={heading} className="rounded-lg border border-stone-200 p-3">
+            <section key={heading} aria-label={heading} className="rounded-lg border border-border p-3">
               <h3 className="font-semibold">{heading}</h3>
               <ul className="mt-2 space-y-2 text-sm">
                 {entries.map(({ id, requirement, category, explanation }) => (
@@ -74,9 +74,9 @@ function Changes({ comparison }: { comparison: Comparison }) {
       )}
       <div className="grid gap-4 lg:grid-cols-2">
         {([["Before", before], ["After", after]] as const).map(([label, version]) => (
-          <section key={label} aria-label={label} className="min-w-0 wrap-anywhere rounded-lg border border-stone-200 p-3">
+          <section key={label} aria-label={label} className="min-w-0 wrap-anywhere rounded-lg border border-border p-3">
             <h3 className="text-xl font-semibold">{label}</h3>
-            <time className="text-sm text-slate-700" dateTime={version.uploadedAt}>{date.format(new Date(version.uploadedAt))} UTC</time>
+            <time className="text-sm text-ink-muted" dateTime={version.uploadedAt}>{date.format(new Date(version.uploadedAt))} UTC</time>
             <MatchResultView result={version.result} />
           </section>
         ))}
@@ -170,7 +170,7 @@ export function VersionForm({ resumes, jobs, samples, campusJobs }: {
           {pending ? "Comparing…" : "Compare versions"}
         </button>
       </form>
-      {error && <p className="mt-4 text-sm text-red-800" role="alert">{error}</p>}
+      {error && <p className="mt-4 text-sm text-danger" role="alert">{error}</p>}
       {!!missing.length && (
         <ul className="mt-4 space-y-2" role="status">
           {missing.map(({ id, side }) => <li key={id}>{side} needs a reviewed profile. <Link className={linkClass} href={`/resumes?resumeId=${id}#resume-analysis`}>Open {side} analysis</Link></li>)}

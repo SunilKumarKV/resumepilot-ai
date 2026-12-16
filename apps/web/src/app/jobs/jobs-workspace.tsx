@@ -101,9 +101,9 @@ export function JobsWorkspace({ initialJobs, samples }: { initialJobs: JobListin
         </button>}
       </div>
 
-      {notice && <p role="status" className="mt-4 text-sm font-medium text-teal-800">{notice}</p>}
+      {notice && <p role="status" className="mt-4 text-sm font-medium text-link">{notice}</p>}
       {pending === "load" && <p role="status" className="mt-4 text-sm">Loading job description…</p>}
-      {error && !editing && <p role="alert" className="mt-4 text-sm font-medium text-red-800">{error.message}</p>}
+      {error && !editing && <p role="alert" className="mt-4 text-sm font-medium text-danger">{error.message}</p>}
       {view?.type === "edit" && <TrackApplication key={view.job.id} jobId={view.job.id} jobSource="private" />}
       {editing && (
         <JobForm key={view.type === "edit" ? `${view.job.id}:${view.job.updatedAt}` : "new"}
@@ -114,22 +114,22 @@ export function JobsWorkspace({ initialJobs, samples }: { initialJobs: JobListin
       {(view?.type === "samples" || view?.type === "sample") && (
         <section aria-labelledby="catalog-title" className="mt-6">
           <h2 id="catalog-title" className="text-xl font-semibold">Practice examples</h2>
-          {samples.length === 0 && <p className="mt-2 text-sm text-slate-600">No sample roles are available yet.</p>}
+          {samples.length === 0 && <p className="mt-2 text-sm text-ink-muted">No sample roles are available yet.</p>}
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
             {samples.map((sample) => (
-              <li key={sample.id} className="rounded-lg border border-stone-200 p-3">
-                <p className="text-xs font-semibold uppercase text-teal-800">Practice example</p>
+              <li key={sample.id} className="rounded-lg border border-border p-3">
+                <p className="text-xs font-semibold uppercase text-link">Practice example</p>
                 <button type="button" disabled={busy} className={`${linkClass} mt-1 text-left`}
                   onClick={() => void load(sample.id, true)}>{sample.title}</button>
-                <p className="text-sm text-slate-700">{sample.location}</p>
+                <p className="text-sm text-ink-muted">{sample.location}</p>
               </li>
             ))}
           </ul>
           {view.type === "sample" && (
-            <section aria-labelledby="sample-title" className="mt-5 rounded-lg border border-teal-200 p-4">
-              <p className="text-xs font-semibold uppercase text-teal-800">Practice example</p>
+            <section aria-labelledby="sample-title" className="mt-5 rounded-lg border border-border-strong p-4">
+              <p className="text-xs font-semibold uppercase text-link">Practice example</p>
               <h3 id="sample-title" className="mt-1 text-lg font-semibold">{view.job.title}</h3>
-              <p className="mt-1 text-sm text-slate-700">
+              <p className="mt-1 text-sm text-ink-muted">
                 {[view.job.company, view.job.location].filter(Boolean).join(" · ")}
               </p>
               <div className="mt-3 grid gap-4 md:grid-cols-2">
@@ -149,18 +149,18 @@ export function JobsWorkspace({ initialJobs, samples }: { initialJobs: JobListin
         </section>
       )}
 
-      <section aria-labelledby="saved-title" className="mt-8 border-t border-stone-200 pt-5">
+      <section aria-labelledby="saved-title" className="mt-8 border-t border-border pt-5">
         <h2 id="saved-title" className="text-xl font-semibold">Saved job descriptions</h2>
-        {jobs.length === 0 && <p className="mt-2 text-sm text-slate-600">Paste a job description to compare it with your resume.</p>}
-        <ul className="mt-3 divide-y divide-stone-200">
+        {jobs.length === 0 && <p className="mt-2 text-sm text-ink-muted">Paste a job description to compare it with your resume.</p>}
+        <ul className="mt-3 divide-y divide-border">
           {jobs.map((job) => (
             <li key={job.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0">
                 <button type="button" disabled={busy} className={`${linkClass} text-left wrap-anywhere`}
                   onClick={() => void load(job.id)}>{job.title}</button>
-                <p className="text-sm text-slate-700">{[job.practice ? "Private practice copy" : "Private description", job.company, experienceLabel(job.minimumExperienceYears)].filter(Boolean).join(" · ")}</p>
+                <p className="text-sm text-ink-muted">{[job.practice ? "Private practice copy" : "Private description", job.company, experienceLabel(job.minimumExperienceYears)].filter(Boolean).join(" · ")}</p>
               </div>
-              <button type="button" disabled={busy} className="text-sm font-semibold text-red-800 hover:underline"
+              <button type="button" disabled={busy} className="text-sm font-semibold text-danger hover:underline"
                 aria-label={`Delete ${job.title}`} onClick={() => void remove(job.id)}>Delete</button>
             </li>
           ))}

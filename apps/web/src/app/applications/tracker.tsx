@@ -74,16 +74,16 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
         </div>
         <Link className={linkClass} href="/jobs">Browse Jobs</Link>
       </div>
-      {notice && <p role="status" className="mt-3 text-teal-800">{notice}</p>}
-      {error && <p role="alert" className="mt-3 text-red-800">{error}</p>}
+      {notice && <p role="status" className="mt-3 text-link">{notice}</p>}
+      {error && <p role="alert" className="mt-3 text-danger">{error}</p>}
       {shown.length === 0 && <p className="mt-5">
         {applications.length === 0 ? "Track a job from Live Jobs, Jobs, or Compare." : source === "all" ? "No applications at this stage." : "No applications match these filters."}
       </p>}
       <ul className="mt-5 space-y-4">
         {shown.map((item) => (
-          <li key={item.id} id={`application-${item.id}`} className="rounded-lg border border-stone-300 p-4 target:border-teal-700">
+          <li key={item.id} id={`application-${item.id}`} className="rounded-lg border border-border-strong p-4 target:border-link">
             <h2 className="text-lg font-semibold">{item.jobTitle}</h2>
-            <p className="text-sm text-slate-700">
+            <p className="text-sm text-ink-muted">
               {[item.company, item.sample ? "Sample job · demo entry" : item.campusName ? `Campus · ${item.campusName}` : "Private job description"].filter(Boolean).join(" · ")}
             </p>
             {item.campusName && <p className="mt-2 text-sm">
@@ -115,7 +115,7 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
             </fieldset>
             {item.campusName && item.stage === "to_apply" && <button type="button" className={`${linkClass} mr-4`}
               disabled={Boolean(pending)} onClick={() => void change(item.id, { stage: "applied" })}>Mark as Applied</button>}
-            <button type="button" disabled={Boolean(pending)} className="mt-4 font-semibold text-red-800 hover:underline"
+            <button type="button" disabled={Boolean(pending)} className="mt-4 font-semibold text-danger hover:underline"
               onClick={() => void change(item.id)}>Delete application</button>
           </li>
         ))}

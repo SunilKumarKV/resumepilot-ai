@@ -70,7 +70,7 @@ export function SavedSearches({ initial, filters }: { initial: SavedSearch[]; fi
     });
   }
 
-  return <section className="mt-6 rounded-xl border border-stone-200 p-4" aria-labelledby="saved-search-title">
+  return <section className="mt-6 rounded-xl border border-border p-4" aria-labelledby="saved-search-title">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 id="saved-search-title" className="text-lg font-semibold">Saved searches</h2>
       <Link className={linkClass} href="/placement/alerts">Job alerts</Link>
@@ -85,10 +85,10 @@ export function SavedSearches({ initial, filters }: { initial: SavedSearch[]; fi
       <button className={buttonClass} disabled={pending} type="submit">Save current search</button>
     </form>
     {notice && <p role="status" className="mt-2">{notice}</p>}
-    {error && <p role="alert" className="mt-2 text-red-800">{error}</p>}
+    {error && <p role="alert" className="mt-2 text-danger">{error}</p>}
     {!items.length && <p className="mt-3 text-sm">Save the filters currently applied in Live Jobs to reopen them later. Alerts are off for new searches.</p>}
     <ul className="mt-4 space-y-4">
-      {items.map((item) => <li key={item.id} className="rounded-lg border border-stone-200 p-3">
+      {items.map((item) => <li key={item.id} className="rounded-lg border border-border p-3">
         <h3 className="font-semibold">{item.name}</h3>
         <Link className={linkClass} href={searchHref(item.filters)}>Open saved search</Link>
         <form onSubmit={(event) => update(event, item.id)}>
@@ -115,7 +115,7 @@ export function SavedSearches({ initial, filters }: { initial: SavedSearch[]; fi
             <div className="flex flex-wrap gap-3 sm:col-span-3">
               <button className={buttonClass} type="submit">Save search settings</button>
               <button className={linkClass} type="button" onClick={() => void mutate("PATCH", item.id, { filters })}>Replace with current filters</button>
-              <button className="font-semibold text-red-800" type="button" onClick={() => {
+              <button className="font-semibold text-danger" type="button" onClick={() => {
                 if (window.confirm(`Delete the saved search “${item.name}”?`)) void mutate("DELETE", item.id);
               }}>Delete saved search</button>
             </div>

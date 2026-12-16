@@ -92,8 +92,8 @@ export function CoordinatorWorkspace({ cellId, initialJobs, initialInvites, init
 
   return (
     <>
-      {notice && <p role="status" className="mt-4 text-teal-800">{notice}</p>}
-      {error && <p role="alert" className="mt-4 text-red-800">{error.message}</p>}
+      {notice && <p role="status" className="mt-4 text-link">{notice}</p>}
+      {error && <p role="alert" className="mt-4 text-danger">{error.message}</p>}
       <section className="mt-6 space-y-3" aria-labelledby="campus-listings-title">
         <h2 id="campus-listings-title" className="text-xl font-semibold">Campus listings</h2>
         <button type="button" className={buttonClass} disabled={pending} onClick={() => { setEditor("new"); setError(null); }}>
@@ -103,7 +103,7 @@ export function CoordinatorWorkspace({ cellId, initialJobs, initialInvites, init
           campus={editor === "new" ? {} : editor} saving={pending} error={error?.fields ? error : null} onSave={updateJob} onClose={() => setEditor(null)} />}
         {!jobs.length && <p>No campus listings yet.</p>}
         <ul className="space-y-2">
-          {jobs.map((job) => <li key={job.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-300 p-3">
+          {jobs.map((job) => <li key={job.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-strong p-3">
             <span>{job.title} · {job.status}</span>
             <div className="flex gap-3">
               <button type="button" className={linkClass} disabled={pending} onClick={() => { setEditor(job); setError(null); }}>Edit</button>
@@ -122,10 +122,10 @@ export function CoordinatorWorkspace({ cellId, initialJobs, initialInvites, init
           <label className="block font-medium" htmlFor="student-email">Student email</label>
           <input id="student-email" className={inputClass} type="email" required maxLength={254}
             value={email} onChange={(event) => setEmail(event.target.value)} />
-          {error?.fields?.email && <p className="text-red-800">{error.fields.email}</p>}
+          {error?.fields?.email && <p className="text-danger">{error.fields.email}</p>}
           <button type="submit" className={buttonClass} disabled={pending}>Create invitation</button>
         </form>
-        {invite && <div className="rounded-lg border border-teal-200 p-3">
+        {invite && <div className="rounded-lg border border-border-strong p-3">
           <label htmlFor="invitation-link" className="font-medium">Invitation link</label>
           <input id="invitation-link" className={inputClass} readOnly value={invite.link} onFocus={(event) => event.target.select()} />
           <p className="mt-1 text-sm">Copy the link now and send it privately to the invited student. It expires in 48 hours.</p>
@@ -134,7 +134,7 @@ export function CoordinatorWorkspace({ cellId, initialJobs, initialInvites, init
           {invites.map((item) => {
             const expired = item.expiresAt <= loadedAt;
             const state = item.redeemedAt ? "Redeemed" : item.revokedAt ? "Revoked" : expired ? "Expired" : "Unused";
-            return <li key={item.id} className="flex flex-wrap justify-between gap-2 rounded-lg border border-stone-300 p-3">
+            return <li key={item.id} className="flex flex-wrap justify-between gap-2 rounded-lg border border-border-strong p-3">
               <span>{item.email} · {state} · Expires {inviteDate.format(new Date(item.expiresAt))} UTC</span>
               {state === "Unused" && <button type="button" className={linkClass} disabled={pending} onClick={() => void revoke(item.id)}>Revoke invitation</button>}
             </li>;

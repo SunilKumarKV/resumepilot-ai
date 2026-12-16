@@ -74,10 +74,10 @@ export function ShareReport({ id }: { id: string }) {
         {open ? "Close sharing settings" : "Share with Placement Cell"}
       </button>
       {pending && !data && <p role="status">Loading sharing settings…</p>}
-      {error && open && <p role="alert" className="text-red-800">{error}</p>}
-      {notice && open && <p role="status" className="text-teal-800">{notice}</p>}
+      {error && open && <p role="alert" className="text-danger">{error}</p>}
+      {notice && open && <p role="status" className="text-link">{notice}</p>}
       {open && data && (data.cells.length ? (
-        <div className="space-y-4 rounded-lg border border-stone-300 p-4">
+        <div className="space-y-4 rounded-lg border border-border-strong p-4">
           <p>Active coordinators in the chosen cell can see this summary. The resume, contact details, and evidence excerpts stay private.</p>
           <SharedReportSummary summary={data.preview} />
           <ul className="space-y-2">

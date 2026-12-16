@@ -2,7 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { linkClass, readError } from "../../../components/form-feedback";
+import { Button } from "../../../components/ui/button";
+import { Dialog } from "../../../components/ui/dialog";
+import { readError } from "../../../components/form-feedback";
 
 export function DeleteReport({ id }: { id: string }) {
   const router = useRouter();
@@ -29,21 +31,19 @@ export function DeleteReport({ id }: { id: string }) {
 
   return (
     <div className="mt-5">
-      {confirming ? (
-        <section aria-label="Delete saved report" className="space-y-3 rounded-lg border border-red-200 p-4">
-          <p>Delete this saved analysis and its evidence?</p>
-          <button type="button" disabled={deleting} onClick={() => void remove()}
-            className="mr-4 rounded-lg bg-red-800 px-4 py-2 font-semibold text-white disabled:opacity-60">
+      <button type="button" className="font-semibold text-danger underline" onClick={() => setConfirming(true)}>
+        Delete saved analysis
+      </button>
+      <Dialog open={confirming} onOpenChange={setConfirming} dismissible={!deleting} title="Delete saved report"
+        description="Delete this saved analysis and its evidence?">
+        <div className="flex flex-wrap gap-2">
+          <Button variant="danger" loading={deleting} onClick={() => void remove()}>
             {deleting ? "Deleting…" : "Delete report"}
-          </button>
-          <button type="button" className={linkClass} disabled={deleting} onClick={() => setConfirming(false)}>Cancel</button>
-          {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
-        </section>
-      ) : (
-        <button type="button" className="font-semibold text-red-800 underline" onClick={() => setConfirming(true)}>
-          Delete saved analysis
-        </button>
-      )}
+          </Button>
+          <Button variant="secondary" disabled={deleting} onClick={() => setConfirming(false)}>Cancel</Button>
+        </div>
+        {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
+      </Dialog>
     </div>
   );
 }

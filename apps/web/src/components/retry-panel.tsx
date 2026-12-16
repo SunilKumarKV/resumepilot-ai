@@ -8,7 +8,7 @@ export function RetryPanel({ message }: { message: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#dbe4d8] bg-[#f7f9f4] p-4">
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface-muted p-4">
       <p role="alert">{message}</p>
       <button type="button" className={linkClass} disabled={pending} onClick={() => startTransition(() => router.refresh())}>
         {pending ? "Retrying…" : "Try again"}

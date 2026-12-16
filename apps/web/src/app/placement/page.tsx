@@ -47,7 +47,7 @@ export default async function PlacementPage({ searchParams }: { searchParams: Pr
         : <RetryPanel message="Saved searches could not be loaded." />}
       <ul className="mt-3 space-y-3">
         {jobs.map((job) => (
-          <li key={job.id} className="rounded-lg border border-stone-300 p-4"><LiveJobCard job={job} /></li>
+          <li key={job.id} className="rounded-lg border border-border-strong p-4"><LiveJobCard job={job} /></li>
         ))}
       </ul>
       <nav aria-label="Live jobs pages" className="mt-3 flex gap-4">

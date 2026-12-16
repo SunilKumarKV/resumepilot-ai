@@ -41,7 +41,7 @@ export function TrackApplication({ jobId, jobSource }: { jobId: string; jobSourc
         <button type="button" className={buttonClass} onClick={() => void track()} disabled={pending}>
           {pending ? "Adding application…" : jobSource === "campus" ? "Track Job" : "Track application"}
         </button>}
-      {error && <p className="mt-2 text-sm text-red-800" role="alert">{error}</p>}
+      {error && <p className="mt-2 text-sm text-danger" role="alert">{error}</p>}
     </div>
   );
 }

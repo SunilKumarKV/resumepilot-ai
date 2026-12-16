@@ -1,3 +1,5 @@
+import { ArrowUpRight } from "lucide-react";
+import { buttonStyles } from "../../components/ui/styles";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { RetryPanel } from "../../components/retry-panel";
@@ -41,7 +43,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     <AccountLayout title="Dashboard" wide>
       {summary?.ok ? <Overview summary={await summary.json()} /> :
         <RetryPanel message="Your dashboard summary could not be loaded." />}
-      <section aria-labelledby="saved-analyses-title" className="mt-7 border-t border-[#dbe4d8] pt-5">
+      <section aria-labelledby="saved-analyses-title" className="mt-7 border-t border-border pt-5">
         <h2 id="saved-analyses-title" className="text-xl font-semibold tracking-tight">Saved analyses</h2>
         {history?.ok
           ? <SavedReports page={await history.json()} hasCursor={Boolean(pageCursor)} />
@@ -64,37 +66,37 @@ function Overview({ summary }: { summary: Summary }) {
 
   return (
     <>
-      <section aria-labelledby="next-step" className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-[#173b2e] p-5 text-white sm:p-6">
+      <section aria-labelledby="next-step" className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-brand p-5 text-on-brand sm:p-6">
         <div className="max-w-lg">
-          <p className="mb-1 text-sm font-semibold text-[#ddefa1]">Your next step</p>
+          <p className="mb-1 text-sm font-semibold text-on-brand">Your next step</p>
           <h2 id="next-step" className="text-2xl font-semibold tracking-tight">{step.heading}</h2>
-          <p className="mt-2 text-sm leading-relaxed text-[#e1ecdf]">{step.detail}</p>
+          <p className="mt-2 text-sm leading-relaxed text-on-brand">{step.detail}</p>
         </div>
-        <Link href={step.href} className="inline-flex min-h-10 items-center rounded-full bg-[#ddefa1] px-4 py-2 text-sm font-bold text-[#173b2e] hover:bg-[#e9f7ba]">
-          {step.label} <span className="ml-2" aria-hidden="true">↗</span>
+        <Link href={step.href} className={buttonStyles({ variant: "accent", className: "rounded-full" })}>
+          {step.label} <ArrowUpRight className="size-4" aria-hidden="true" />
         </Link>
       </section>
       <dl aria-label="Account totals" className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {metrics.map(({ title, count, href }) => (
-          <div key={title} className="rounded-xl border border-[#dbe4d8] bg-[#f7f9f4] p-4">
-            <dt className="text-sm font-semibold text-[#40594b]"><Link className="hover:underline" href={href}>{title}</Link></dt>
+          <div key={title} className="rounded-xl border border-border bg-surface-muted p-4">
+            <dt className="text-sm font-semibold text-ink-muted"><Link className="hover:underline" href={href}>{title}</Link></dt>
             <dd className="mt-1 text-3xl font-semibold tabular-nums">{count}</dd>
           </div>
         ))}
       </dl>
       <section aria-labelledby="recent-activity" className="mt-7">
         <h2 id="recent-activity" className="text-xl font-semibold tracking-tight">Recent activity</h2>
-        {summary.activity.length === 0 ? <p className="mt-2 text-sm text-[#40594b]">Uploads and live application updates will appear here.</p> :
-          <ul className="mt-2 divide-y divide-[#e5eae2]">
+        {summary.activity.length === 0 ? <p className="mt-2 text-sm text-ink-muted">Uploads and live application updates will appear here.</p> :
+          <ul className="mt-2 divide-y divide-border">
             {summary.activity.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
                 <div className="min-w-0">
                   <Link className={`${linkClass} wrap-anywhere`}
                     href={item.kind === "resume" ? `/resumes?resumeId=${item.id}` : `/applications#application-${item.id}`}>{item.title}</Link>
-                  <p className="text-sm text-[#40594b]">{item.kind === "resume" ? "Resume uploaded" :
+                  <p className="text-sm text-ink-muted">{item.kind === "resume" ? "Resume uploaded" :
                     `${item.campusName ? `${item.campusName} · ` : ""}${stages[item.stage]}`}</p>
                 </div>
-                <time className="text-sm text-[#40594b]" dateTime={item.date}>{reportDate.format(new Date(item.date))} UTC</time>
+                <time className="text-sm text-ink-muted" dateTime={item.date}>{reportDate.format(new Date(item.date))} UTC</time>
               </li>
             ))}
           </ul>}
@@ -106,24 +108,24 @@ function Overview({ summary }: { summary: Summary }) {
 function SavedReports({ page, hasCursor }: {
   page: { reports: ReportSummary[]; nextCursor: string | null }; hasCursor: boolean;
 }) {
-  if (!page.reports.length && !hasCursor) return <p className="mt-2 text-sm text-[#40594b]">Save a comparison to see it here.</p>;
+  if (!page.reports.length && !hasCursor) return <p className="mt-2 text-sm text-ink-muted">Save a comparison to see it here.</p>;
 
   return (
     <>
       {page.reports.length ? (
-        <ul className="mt-2 divide-y divide-[#e5eae2]">
+        <ul className="mt-2 divide-y divide-border">
           {page.reports.map((report) => (
             <li key={report.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0">
                 <Link href={`/dashboard/${report.id}`} className={`${linkClass} wrap-anywhere`}>{report.jobTitle}</Link>
-                <p className="mt-1 wrap-anywhere text-sm text-[#40594b]">
+                <p className="mt-1 wrap-anywhere text-sm text-ink-muted">
                   {report.practice ? sources.sample : sources[report.jobSource]} · {report.resumeName}
                 </p>
-                <time className="text-sm text-[#40594b]" dateTime={report.createdAt}>
+                <time className="text-sm text-ink-muted" dateTime={report.createdAt}>
                   {reportDate.format(new Date(report.createdAt))} UTC
                 </time>
               </div>
-              <p className="rounded-full bg-[#e6efdf] px-3 py-1 text-sm font-bold text-[#173b2e]">
+              <p className="rounded-full bg-tint px-3 py-1 text-sm font-bold text-ink-strong">
                 {report.score === null ? "Insufficient job requirements" : `${report.score}% match`}
               </p>
             </li>

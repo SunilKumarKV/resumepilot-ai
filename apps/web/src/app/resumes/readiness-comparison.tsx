@@ -54,7 +54,7 @@ export function ReadinessComparison({ resumes }: { resumes: ResumeMetadata[] }) 
   });
 
   return (
-    <section aria-labelledby="readiness-compare-title" className="mt-7 space-y-3 border-t border-stone-200 pt-5">
+    <section aria-labelledby="readiness-compare-title" className="mt-7 space-y-3 border-t border-border pt-5">
       <h2 id="readiness-compare-title" className="text-xl font-semibold">Compare ATS readiness</h2>
       <form onSubmit={compare} onChange={() => { setPair(null); setError(""); }} aria-busy={pending}>
         <fieldset disabled={pending} className="grid gap-3 sm:grid-cols-2">

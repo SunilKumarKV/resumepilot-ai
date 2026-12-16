@@ -44,7 +44,7 @@ export default function JoinPlacementPage() {
         <button type="button" className={buttonClass} disabled={pending} onClick={() => void join()}>
           {pending ? "Joining…" : "Join placement cell"}
         </button>
-        {error && <p role="alert" className="mt-3 text-red-800">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-danger">{error}</p>}
       </div>
     </AccountLayout>
   );

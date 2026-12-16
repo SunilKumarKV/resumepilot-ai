@@ -139,7 +139,7 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
           {profileError && <p role="alert">{profileError}</p>}
           {profile && !reviewed && <p>Review your resume profile before generating questions. <Link href={editResume} className={linkClass}>Open resume analysis</Link></p>}
           {reviewed && profile && (
-            <fieldset className="space-y-2 rounded-lg border border-stone-300 p-4">
+            <fieldset className="space-y-2 rounded-lg border border-border-strong p-4">
               <legend className="px-1 font-medium">Projects (optional, choose up to two)</legend>
               {profile.profile.projects.length === 0 ?
                 <p>You can start with role-based questions. <Link href={editResume} className={linkClass}>Add a project in resume analysis</Link> for personalized practice.</p> :
@@ -164,13 +164,13 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
           {loading ? "Generating questions…" : "Generate Questions"}
         </button>
       </form>
-      {error && <p role="alert" className="mt-4 text-sm font-medium text-red-800">{error}</p>}
+      {error && <p role="alert" className="mt-4 text-sm font-medium text-danger">{error}</p>}
       {current && (
-        <section aria-labelledby="practice-question" className="mt-6 space-y-3 rounded-lg border border-stone-300 p-4">
+        <section aria-labelledby="practice-question" className="mt-6 space-y-3 rounded-lg border border-border-strong p-4">
           <div aria-live="polite">
             <p className="text-sm">Question {questionIndex + 1} of {questions.length}</p>
             <h2 id="practice-question" className="mt-1 text-xl font-semibold">{current.question}</h2>
-            <p className="mt-1 text-sm text-slate-700">{sourceLabels[current.source.kind]} · {current.source.label}</p>
+            <p className="mt-1 text-sm text-ink-muted">{sourceLabels[current.source.kind]} · {current.source.label}</p>
           </div>
           <button type="button" className={linkClass} aria-expanded={revealed}
             onClick={() => setRevealed(!revealed)}>{revealed ? "Hide suggested points" : "Reveal suggested points"}</button>
