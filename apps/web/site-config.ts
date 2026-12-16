@@ -1,6 +1,8 @@
 export const siteName = "ResumePilot AI";
 export const siteDescription = "Analyze your resume, compare it with a job description, and see what to improve before you apply.";
 
+export const publicPages = ["/", "/sample-comparison"] as const;
+
 export const privateRoutes = [
   "/api", "/applications", "/compare", "/dashboard", "/interview-practice", "/jobs", "/login",
   "/placement", "/profile", "/recommendations", "/register", "/resumes", "/start",

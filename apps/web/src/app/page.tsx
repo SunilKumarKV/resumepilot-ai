@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ThemeToggle } from "../components/theme-toggle";
 import { buttonStyles } from "../components/ui/styles";
 import { Brand } from "../components/brand";
+import { JsonLd } from "../components/json-ld";
 import { LandingPreview } from "./landing-preview";
 import { publicSite, siteDescription, siteName } from "../../site-config";
 
@@ -11,7 +12,7 @@ const { indexable, origin } = publicSite();
 const title = "Know what to improve before you apply";
 
 export const metadata: Metadata = {
-  title: `${siteName} | Resume analysis and job matching`,
+  title: { absolute: `${siteName} | Resume analysis and job matching` },
   description: siteDescription,
   robots: { index: indexable, follow: indexable },
   alternates: indexable && origin ? { canonical: `${origin}/` } : undefined,
@@ -48,13 +49,22 @@ const questions = [
 export default function Home() {
   return (
     <div className="bg-canvas">
+      <JsonLd data={{
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        name: siteName,
+        description: siteDescription,
+        url: origin ? `${origin}/` : undefined,
+        applicationCategory: "EducationalApplication",
+        operatingSystem: "Any",
+      }} />
       <header className="sticky top-0 z-30 border-b border-border bg-surface">
         <div className="mx-auto flex max-w-[82rem] flex-wrap items-center justify-between gap-2 px-3 py-3 sm:px-10">
           <Brand />
           <nav aria-label="Public navigation" className="flex flex-wrap items-center gap-2 text-sm font-semibold sm:gap-4">
             <a href="#how-it-works" className="hidden hover:underline md:inline">How it works</a>
             <a href="#faq" className="hidden hover:underline md:inline">FAQ</a>
-            <Link href="/login" className={buttonStyles({ variant: "secondary", size: "sm", className: "min-h-10" })}>Sign in</Link>
+            <Link href="/login" prefetch={false} className={buttonStyles({ variant: "secondary", size: "sm", className: "min-h-10" })}>Sign in</Link>
             <ThemeToggle />
           </nav>
         </div>
@@ -70,10 +80,10 @@ export default function Home() {
               See how your resume matches a job description and which skills or experience you could show more clearly.
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
-              <Link href="/start" className={buttonStyles({ size: "lg", className: "rounded-full" })}>
+              <Link href="/start" prefetch={false} className={buttonStyles({ size: "lg", className: "rounded-full" })}>
                 Analyze your resume <ArrowUpRight aria-hidden="true" className="size-5" />
               </Link>
-              <Link href="/sample-comparison" className={buttonStyles({ variant: "secondary", size: "lg", className: "rounded-full" })}>Try a sample</Link>
+              <Link href="/sample-comparison" prefetch={false} className={buttonStyles({ variant: "secondary", size: "lg", className: "rounded-full" })}>Try a sample</Link>
             </div>
           </div>
           <LandingPreview />
@@ -122,7 +132,7 @@ export default function Home() {
         <section className="bg-brand text-on-brand">
           <div className="mx-auto flex max-w-[82rem] flex-wrap items-center justify-between gap-5 px-4 py-12 sm:px-10">
             <h2 className="max-w-xl text-3xl font-semibold tracking-tight">Bring your resume and a job you’re considering.</h2>
-            <Link href="/start" className={buttonStyles({ variant: "accent", size: "lg", className: "rounded-full" })}>Get started</Link>
+            <Link href="/start" prefetch={false} className={buttonStyles({ variant: "accent", size: "lg", className: "rounded-full" })}>Get started</Link>
           </div>
         </section>
       </main>

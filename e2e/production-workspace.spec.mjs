@@ -45,7 +45,8 @@ test("publishes only public metadata and keeps the mobile landing page keyboard 
     const sitemap = await page.request.get("/sitemap.xml");
     const xml = await sitemap.text();
     expect(xml).toContain(`<loc>${new URL(process.env.PUBLIC_SITE_URL).origin}/</loc>`);
-    expect(xml.match(/<loc>/g)).toHaveLength(1);
+    expect(xml).toContain(`<loc>${new URL(process.env.PUBLIC_SITE_URL).origin}/sample-comparison</loc>`);
+    expect(xml.match(/<loc>/g)).toHaveLength(2);
   } else if (!process.env.E2E_BASE_URL) {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   }
