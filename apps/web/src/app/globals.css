@@ -81,15 +81,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto; }
-
-  ::view-transition-old(root), ::view-transition-new(root) {
-    animation-duration: var(--motion-normal);
-    animation-timing-function: var(--motion-ease);
-  }
-
-  .page-enter { animation: page-enter var(--motion-normal) var(--motion-ease) both; }
-  @keyframes page-enter { from { opacity: 0.65; } to { opacity: 1; } }
+  .page-enter { animation: page-enter var(--motion-normal) var(--motion-ease); }
+  @keyframes page-enter { from { opacity: 0.9; } to { opacity: 1; } }
 
   .skeleton {
     background-image: linear-gradient(100deg, transparent 25%, var(--surface-hover) 50%, transparent 75%);
@@ -109,7 +102,6 @@
     transition: none !important;
     scroll-behavior: auto !important;
   }
-  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
