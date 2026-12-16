@@ -1,3 +1,4 @@
+import { SkipLink } from "../components/skip-link";
 import { ArrowUpRight, Check, Columns2, Upload } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -34,6 +35,7 @@ const steps = [
 export default function Home() {
   return (
     <div className="bg-canvas">
+      <SkipLink />
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-[82rem] flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-10">
           <Brand />
@@ -44,7 +46,7 @@ export default function Home() {
           </nav>
         </div>
       </header>
-      <main id="main-content">
+      <main id="main-content" tabIndex={-1}>
         <section className="mx-auto grid max-w-[82rem] items-center gap-10 px-5 py-12 sm:px-10 sm:py-20 lg:grid-cols-[0.94fr_1.06fr] lg:gap-12">
           <div>
             <p className="mb-4 text-sm font-bold text-ink-muted">For students and first-time applicants</p>

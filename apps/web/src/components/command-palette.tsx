@@ -121,12 +121,14 @@ export function CommandPalette() {
   }
 
   return <>
-    <Button variant="secondary" size="sm" aria-label="Search workspace" aria-keyshortcuts="Meta+K Control+K" aria-haspopup="dialog" aria-expanded={open}
-      className="gap-1.5 px-2.5" onClick={openPalette}>
-      <Search aria-hidden="true" className="size-4" />
-      <span className="hidden sm:inline">Search</span>
-      <kbd className="rounded border border-border px-1 text-[0.625rem] font-normal text-ink-muted">⌘ / Ctrl K</kbd>
-    </Button>
+    <div className="flex items-center gap-2">
+      <Button variant="secondary" size="sm" aria-label="Search workspace" aria-keyshortcuts="Meta+K Control+K" aria-haspopup="dialog" aria-expanded={open}
+        className="gap-1.5 px-2.5" onClick={openPalette}>
+        <Search aria-hidden="true" className="size-4" />
+        <span>Search</span>
+      </Button>
+      <kbd aria-hidden="true" className="hidden rounded border border-border px-1 text-xs text-ink-muted sm:inline">⌘ / Ctrl K</kbd>
+    </div>
     <Dialog open={open} onOpenChange={setOpen} title="Search workspace">
       <label htmlFor={`${id}-input`} className="sr-only">Search pages, resumes, and jobs</label>
       <Input id={`${id}-input`} data-dialog-initial-focus="" role="combobox" autoComplete="off"

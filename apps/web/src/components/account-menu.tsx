@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { LogOut, UserRound } from "lucide-react";
 import { toast } from "sonner";
+import { cycleTabFocus } from "./ui/focus-cycle";
 import { Button } from "./ui/button";
 import { buttonStyles } from "./ui/styles";
 import { ThemeToggle } from "./theme-toggle";
@@ -65,10 +66,10 @@ export function AccountMenu() {
   }
 
   const initials = name.split(/\s+/u).filter(Boolean).slice(0, 2).map((word) => [...word][0]).join("").toLocaleUpperCase();
-  return <div ref={container} className="relative" onBlur={(event) => {
+  return <div ref={container} className="relative" onKeyDown={open ? cycleTabFocus : undefined} onBlur={(event) => {
     if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpenPath(null);
   }}>
-    <button ref={trigger} type="button" aria-label="Account menu" aria-expanded={open} aria-controls={open ? id : undefined}
+    <button ref={trigger} type="button" aria-label={initials ? `${initials} Account menu` : "Account menu"} aria-expanded={open} aria-controls={open ? id : undefined}
       className="grid size-10 place-items-center rounded-full border border-field-border bg-tint text-sm font-semibold text-ink-strong"
       onClick={() => setOpenPath(open ? null : pathname)}>
       {initials || <UserRound aria-hidden="true" className="size-5" />}

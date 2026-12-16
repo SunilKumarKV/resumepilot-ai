@@ -61,14 +61,33 @@ test("tracks a sample job, updates the resume and stage, and downloads the saved
   expect(download.suggestedFilename()).toMatch(/^resumepilot-analysis-[a-f0-9-]+\.pdf$/);
   const bytes = await readFile(await download.path());
   const { getDocument } = await import(apiRequire.resolve("pdfjs-dist/legacy/build/pdf.mjs"));
-  const loading = getDocument({ data: new Uint8Array(bytes), verbosity: 0 });
-  try {
-    const pdf = await loading.promise;
-    const text = (await (await pdf.getPage(1)).getTextContent()).items.map(({ str }) => str).join(" ");
-    expect(text).toContain("Junior Developer");
-    expect(text).toContain("Match score: 50%");
-    expect(text).toContain("Candidate-entered evidence: JS");
-  } finally {
-    await loading.destroy();
+  async function pdfText(data) {
+    const loading = getDocument({ data: new Uint8Array(data), verbosity: 0 });
+    try {
+      const pdf = await loading.promise;
+      const parts = [];
+      for (let number = 1; number <= pdf.numPages; number++) {
+        const { items } = await (await pdf.getPage(number)).getTextContent();
+        parts.push(items.map(({ str }) => str).join(" "));
+      }
+      return parts.join(" ");
+    } finally {
+      await loading.destroy();
+    }
   }
+
+  const text = await pdfText(bytes);
+  expect(text).toContain("Junior Developer");
+  expect(text).toContain("Match score: 50%");
+  expect(text).toContain("Candidate-entered evidence: JS");
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  const printed = await pdfText(await page.pdf({ format: "A4", printBackground: true }));
+  expect(printed).toContain("ResumePilot AI · Saved analysis");
+  expect(printed).toContain("Junior Developer");
+  expect(printed).toContain("50%");
+  expect(printed).toContain("Saved job requirements");
+  expect(printed).toContain("Synthetic coursework");
+  expect(printed).not.toContain("Back to dashboard");
+  expect(printed).not.toContain("Print or save as PDF");
 });
