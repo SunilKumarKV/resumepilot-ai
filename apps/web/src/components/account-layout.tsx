@@ -35,7 +35,7 @@ export function AccountLayout({ title, children, wide = false, publicPage = fals
       </header>
       <div className="mx-auto grid max-w-[86rem] items-start gap-5 px-3 py-4 sm:px-8 md:grid-cols-[10rem_minmax(0,1fr)] md:gap-7 md:py-7 lg:grid-cols-[12rem_minmax(0,1fr)]">
         <WorkspaceNav />
-        <main id="main-content" className="page-enter min-w-0" tabIndex={-1}>
+        <main id="main-content" data-workspace-content className="min-w-0" tabIndex={-1}>
           <section className={`rounded-[1.4rem] border border-border bg-surface px-4 pb-5 pt-1 shadow-sm sm:px-7 sm:pb-7 ${wide ? "" : "max-w-4xl"}`}>
             <PageHeader title={title} description={description} action={action} />
             <div className="[&_[id]]:scroll-mt-32">{children}</div>

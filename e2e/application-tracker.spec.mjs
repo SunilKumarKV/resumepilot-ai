@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 const apiRequire = createRequire(new URL("../apps/api/package.json", import.meta.url));
 
 test("tracks a sample job, updates the resume and stage, and downloads the saved PDF", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   const email = `tracker-smoke-${randomUUID()}@example.test`;
   const password = "Synthetic-Tracker-2026";
   const headers = { Origin: new URL(baseURL).origin };
@@ -40,14 +41,28 @@ test("tracks a sample job, updates the resume and stage, and downloads the saved
   await page.getByRole("link", { name: "Open Applications" }).click();
   await expect(page.getByText(/Sample job · demo entry/)).toBeVisible();
   await page.getByRole("combobox", { name: "Resume version", exact: true }).selectOption(id);
-  await expect(page.getByRole("status")).toHaveText("Application updated.");
+  await expect(page.getByRole("status").filter({ hasText: "Application updated." })).toBeVisible();
   await page.getByRole("combobox", { name: "Stage", exact: true }).selectOption("interview");
+  await expect(page.getByText("Application updated.", { exact: true })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Stage", exact: true })).toHaveValue("interview");
   await page.reload();
   await expect(page.getByRole("combobox", { name: "Resume version", exact: true })).toHaveValue(id);
   await expect(page.getByRole("combobox", { name: "Stage", exact: true })).toHaveValue("interview");
+  await expect(page.getByRole("button", { name: "Account menu" })).toHaveText("SC");
+  const move = page.getByRole("button", { name: "Move Junior Developer" });
+  await move.press("Space");
+  await expect(page.getByText("Over Interview.", { exact: true })).toBeAttached();
+  // The sensor installs its document key handler on the next task after lift.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByText("Over Applied.", { exact: true })).toBeAttached();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("region", { name: "Applied", exact: true }).getByRole("heading", { name: "Junior Developer" })).toBeVisible();
+  await expect(page.getByText("Application updated.", { exact: true })).toBeVisible();
   await page.getByRole("combobox", { name: "Filter by stage", exact: true }).selectOption("closed");
   await expect(page.getByText("No applications at this stage.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Stage", exact: true })).toHaveValue("applied");
 
   await page.goto("/compare");
   await page.getByLabel("Resume", { exact: true }).selectOption(id);

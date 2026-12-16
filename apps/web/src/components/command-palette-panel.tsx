@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowUpRight, BriefcaseBusiness, Columns2, FileText, Upload, type LucideIcon } from "lucide-react";
+import { navigateWithTransition } from "../lib/workspace-transition";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { destinations } from "../lib/workspace-destinations";
@@ -86,7 +87,7 @@ export function CommandPalettePanel({ close }: { close: () => void }) {
 
   function go(command: Command) {
     close();
-    router.push(command.href);
+    navigateWithTransition(command.href, () => router.push(command.href));
   }
 
   function navigate(event: KeyboardEvent<HTMLInputElement>) {
