@@ -5,8 +5,9 @@ import { toast } from "sonner";
 import { expireSession } from "../../lib/session-feedback";
 
 import { useState } from "react";
+import { useFormValidation } from "../../components/ui/use-form-validation";
 import type { FormEvent } from "react";
-import { buttonClass, inputClass, linkClass } from "../../components/form-feedback";
+import { FieldError, fieldFeedback, buttonClass, inputClass, linkClass } from "../../components/form-feedback";
 
 export type CoachProject = { id: string; name: string; details: string | null };
 const fields = [
@@ -41,6 +42,8 @@ export function ProjectCoach({ project, resumeId, provider, saving, onSave, onCl
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const busy = saving || generating;
+  const validation = useFormValidation();
+  const fieldErrors = { message: "", fields: validation.fields };
 
   function changeFacts() {
     setConfirmed(false);
@@ -51,7 +54,7 @@ export function ProjectCoach({ project, resumeId, provider, saving, onSave, onCl
 
   async function generate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!confirmed || provider === "disabled" || busy) return;
+    if (!confirmed || provider === "disabled" || busy || !validation.validate(event.currentTarget)) return;
     setGenerating(true);
     setError("");
     setNotice("");
@@ -106,14 +109,15 @@ export function ProjectCoach({ project, resumeId, provider, saving, onSave, onCl
         <button type="button" onClick={onClose} disabled={busy} className={linkClass}>Close Project Coach</button>
       </div>
       {project && <p className="text-sm">Review the prefilled title. {project.details && `Saved project context: ${project.details}`}</p>}
-      <form onSubmit={generate}>
+      <form {...validation.formProps} onSubmit={generate}>
         <fieldset disabled={busy} className="space-y-3">
           {fields.map(([key, label, limit]) => (
             <div key={key}>
               <label className="text-sm font-medium" htmlFor={`coach-${key}`}>{label}</label>
               <textarea className={inputClass} id={`coach-${key}`} rows={key === "title" ? 1 : 2}
-                value={values[key]} maxLength={limit} required={key !== "measurement"}
+                value={values[key]} maxLength={limit} required={key !== "measurement"} {...fieldFeedback(`coach-${key}`, fieldErrors)}
                 onChange={(event) => { changeFacts(); setValues({ ...values, [key]: event.target.value }); }} />
+              <FieldError name={`coach-${key}`} error={validation.fields[`coach-${key}`]} />
             </div>
           ))}
           <div>
@@ -127,8 +131,9 @@ export function ProjectCoach({ project, resumeId, provider, saving, onSave, onCl
           {mode === "team" && (
             <div>
               <label className="text-sm font-medium" htmlFor="coach-team">What the team did</label>
-              <textarea className={inputClass} id="coach-team" required maxLength={160} value={teamWork}
+              <textarea className={inputClass} id="coach-team" required maxLength={160} value={teamWork} {...fieldFeedback("coach-team", fieldErrors)}
                 onChange={(event) => { changeFacts(); setTeamWork(event.target.value); }} />
+              <FieldError name="coach-team" error={validation.fields["coach-team"]} />
             </div>
           )}
           <p className="text-sm text-ink-muted">

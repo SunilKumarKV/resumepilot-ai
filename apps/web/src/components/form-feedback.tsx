@@ -4,7 +4,7 @@ export const inputClass = inputStyles;
 export const buttonClass = buttonStyles();
 export const linkClass = "font-semibold text-link underline underline-offset-4";
 
-export type FormError = { message: string; fields?: Record<string, string> };
+export type FormError = { message: string; fields?: Record<string, string | undefined> };
 
 export async function readError(response: Response): Promise<FormError> {
   const fallback = { message: "Something went wrong. Try again." };

@@ -8,7 +8,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
+import { useFormValidation } from "../../components/ui/use-form-validation";
+import { FieldError, fieldFeedback, buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
 import type { CampusJobOption, JobOption, ResumeOption } from "../compare/comparison-form";
 
 type ProfileOptions = {
@@ -76,8 +77,12 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
   }
 
   const reviewed = Boolean(profile?.extractedAt || profile?.editVersion);
+  const validation = useFormValidation();
+  const fieldErrors = { message: "", fields: validation.fields };
+
   async function generate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!validation.validate(event.currentTarget)) return;
     if (!profile || !reviewed || profile.provider === "disabled" || loading) return;
     clearPractice();
     setLoading(true);
@@ -104,12 +109,12 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
 
   return (
     <>
-      <form onSubmit={generate} aria-busy={loading}>
+      <form {...validation.formProps} onSubmit={generate} aria-busy={loading}>
         <fieldset disabled={loading} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="font-medium" htmlFor="practice-resume">Resume</label>
-              <select className={inputClass} id="practice-resume" required value={resumeId} onChange={(event) => {
+              <select className={inputClass} id="practice-resume" {...fieldFeedback("practice-resume", fieldErrors)} required value={resumeId} onChange={(event) => {
                 const id = event.target.value;
                 setResumeId(id);
                 setProjectIds([]);
@@ -121,11 +126,12 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
                 <option value="">Select a reviewed resume</option>
                 {resumes.map(({ id, fileName }) => <option key={id} value={id}>{fileName}</option>)}
               </select>
+              <FieldError name="practice-resume" error={validation.fields["practice-resume"]} />
               {!resumes.length && <EmptyState message="A reviewed resume is needed for interview practice." action={{ label: "Upload a resume", href: "/resumes" }} />}
             </div>
             <div>
               <label className="font-medium" htmlFor="practice-job">Job</label>
-              <select className={inputClass} id="practice-job" required value={jobChoice} onChange={(event) => {
+              <select className={inputClass} id="practice-job" {...fieldFeedback("practice-job", fieldErrors)} required value={jobChoice} onChange={(event) => {
                 setJobChoice(event.target.value);
                 clearPractice();
               }}>
@@ -136,6 +142,7 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
                   {campusJobs.map(({ id, title, cell }) => <option key={id} value={`campus:${id}`}>{title} · {cell.name}</option>)}
                 </optgroup>}
               </select>
+              <FieldError name="practice-job" error={validation.fields["practice-job"]} />
               {!jobs.length && !samples.length && !campusJobs.length && <EmptyState message="Add a job to start interview practice." action={{ label: "Add a job description", href: "/jobs" }} />}
             </div>
           </div>
