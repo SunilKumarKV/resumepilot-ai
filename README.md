@@ -196,7 +196,7 @@ Coordinators see the job title, report date, saved score and scoring version, nu
 
 ### Production website and dashboard
 
-Set `PUBLIC_SITE_URL` to the production HTTPS origin and `WEB_INDEXABLE=true` in the **web build** environment when the public site is ready to index. Leave `WEB_INDEXABLE` unset on staging. Vercel preview deployments stay non-indexable even if the flag is set. The production sitemap contains only the public homepage. The social preview uses product branding, and the homepage screenshot was captured with synthetic content. The web app also needs `API_INTERNAL_ORIGIN` and the API needs the matching `WEB_ORIGIN`.
+Set `PUBLIC_SITE_URL` to the production HTTPS origin and `WEB_INDEXABLE=true` in the **web build** environment when the public site is ready to index. Leave `WEB_INDEXABLE` unset on staging. Vercel preview deployments stay non-indexable even if the flag is set. The production sitemap includes the homepage and the synthetic sample comparison. Both publish page-specific metadata and JSON-LD. The workspace and account routes retain noindex headers and metadata. The shared social preview uses product branding and an illustrative report with no candidate data. The web app also needs `API_INTERNAL_ORIGIN` and the API needs the matching `WEB_ORIGIN`.
 
 Run `pnpm --filter @resumepilot/api db:deploy` for every deployment. Local and staging operators can explicitly run `pnpm --filter @resumepilot/api db:seed` to enable practice examples. Release commands apply migrations only. Published campus jobs require an authorized coordinator and active student membership.
 
@@ -249,6 +249,23 @@ The smoke test verifies the deterministic fake provider, resume parsing, editing
 3. In **Compare**, select the sample **Junior Developer** job. Inspect the **50%** score and the Git evidence gap. Open the same match through **Recommendations** to see the same score.
 4. Save the analysis and open it from **Dashboard**. Change the synthetic profile's React entry to Git. **Run Again** shows **78%** and the saved report still shows **50%**.
 5. Sign out and reopen the saved report URL to demonstrate the sign-in requirement.
+
+### Web visual checks and component library
+
+Use the same disposable PostgreSQL database, migrations, and builds as the browser suite below. Playwright starts the locally built web and API servers and creates synthetic accounts for the dashboard snapshots.
+
+```sh
+pnpm exec playwright install chromium
+pnpm --filter @resumepilot/web test:visual
+pnpm --filter @resumepilot/web storybook
+pnpm --filter @resumepilot/web build:storybook
+```
+
+The visual suite covers the landing page, sign-in, sample comparison, and first-run dashboard in desktop light, desktop dark, and 390 px mobile light. It fixes the viewport, locale, timezone, browser version, and reduced-motion preference. The checked-in baselines were captured on macOS 15 with the workspace-pinned Chromium. Use that platform for baseline comparison in CI. To adopt a different platform, generate and review its baselines before enabling comparisons there. Baselines are organized by platform in `apps/web/visual/baselines/`. After a deliberate UI change, run `pnpm --filter @resumepilot/web test:visual --update-snapshots` in the matching Chromium environment and review the changed images before committing them.
+
+Storybook runs on port 6006. Use the toolbar to switch themes and the Accessibility panel to inspect a story. The static build writes to `apps/web/storybook-static/`. Stories use the live UI components and synthetic examples.
+
+For a comparable mobile Lighthouse run, set `PUBLIC_SITE_URL` and `WEB_INDEXABLE=true` in a local production build, then audit `/` against the production server with the same Chromium version and default mobile throttling. The sample comparison should appear in the production sitemap. Private routes should still return `X-Robots-Tag: noindex, nofollow`.
 
 ### Verification
 
