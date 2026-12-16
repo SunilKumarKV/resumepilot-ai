@@ -61,6 +61,7 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
         if (!signal?.aborted) {
           rememberResume(comparison.resume.id);
           setResult(comparison);
+          void rememberComparison();
         }
       }
     } catch {

@@ -1,0 +1,111 @@
+{
+  "resume": {
+    "id": "sample-resume",
+    "fileName": "Synthetic MCA resume"
+  },
+  "job": {
+    "id": "sample-job",
+    "title": "Junior Developer",
+    "source": "sample"
+  },
+  "scoringVersion": "1.0.0",
+  "status": "scored",
+  "message": null,
+  "score": 50,
+  "unroundedScore": 50,
+  "applicableBaseWeight": 90,
+  "rawPoints": 45,
+  "components": {
+    "required": {
+      "matched": 1,
+      "total": 2,
+      "requirements": [
+        {
+          "name": "JavaScript",
+          "status": "matched",
+          "evidence": [
+            {
+              "id": "js",
+              "name": "JS",
+              "details": null,
+              "origin": "ai",
+              "sourceExcerpt": "Skills: JS, React"
+            }
+          ]
+        },
+        {
+          "name": "Git",
+          "status": "unevidenced",
+          "reason": "No matching skill in the reviewed resume profile.",
+          "evidence": []
+        }
+      ],
+      "baseWeight": 70,
+      "applicableWeight": 77.77777777777779,
+      "coverage": 0.5,
+      "rawPoints": 35
+    },
+    "preferred": {
+      "matched": 1,
+      "total": 2,
+      "requirements": [
+        {
+          "name": "React",
+          "status": "matched",
+          "evidence": [
+            {
+              "id": "react",
+              "name": "React",
+              "details": null,
+              "origin": "ai",
+              "sourceExcerpt": "Skills: JS, React"
+            }
+          ]
+        },
+        {
+          "name": "SQL",
+          "status": "unevidenced",
+          "reason": "No matching skill in the reviewed resume profile.",
+          "evidence": []
+        }
+      ],
+      "baseWeight": 20,
+      "applicableWeight": 22.22222222222222,
+      "coverage": 0.5,
+      "rawPoints": 10
+    },
+    "experience": {
+      "minimumYears": 0,
+      "coverage": null,
+      "evidencedMonths": 0,
+      "status": "zero_minimum",
+      "reason": "The job explicitly requires zero years.",
+      "evidence": [],
+      "baseWeight": 10,
+      "applicableWeight": 0,
+      "rawPoints": 0
+    }
+  },
+  "gaps": [
+    {
+      "category": "required",
+      "items": [
+        {
+          "requirement": "Git",
+          "reason": "No matching skill in the reviewed resume profile.",
+          "nextStep": "Document a completed project where you used Git, or build a small practice project and document what you actually did."
+        }
+      ]
+    },
+    {
+      "category": "preferred",
+      "items": [
+        {
+          "requirement": "SQL",
+          "reason": "No matching skill in the reviewed resume profile.",
+          "nextStep": "Try a small exercise using SQL and describe it once completed."
+        }
+      ]
+    }
+  ]
+}

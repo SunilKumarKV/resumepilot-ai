@@ -1,11 +1,11 @@
 import { SkipLink } from "../components/skip-link";
 import { ArrowUpRight, Check, Columns2, Upload } from "lucide-react";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { ThemeToggle } from "../components/theme-toggle";
 import { buttonStyles } from "../components/ui/styles";
 import { Brand } from "../components/brand";
+import { LandingPreview } from "./landing-preview";
 import { publicSite, siteDescription, siteName } from "../../site-config";
 
 const { indexable, origin } = publicSite();
@@ -26,10 +26,24 @@ export const metadata: Metadata = {
   },
 };
 
+const features = [
+  { icon: Columns2, title: "Explainable match scores", detail: "See which job requirements your resume supports and which ones lack evidence." },
+  { icon: FileCheck, title: "PDF readability", detail: "Check the text the PDF parser detected and review its findings on sections, contact details, and dates." },
+  { icon: ListChecks, title: "Resume tailoring", detail: "Review suggested wording against the original facts and choose which edits to keep." },
+  { icon: BriefcaseBusiness, title: "Application tracking", detail: "Organize saved jobs by stage and keep track of the resume version you used." },
+];
+
 const steps = [
-  { icon: Upload, title: "Upload your resume", detail: "Upload a text-based PDF. Review the extracted skills and projects, then correct anything the analysis missed." },
-  { icon: Columns2, title: "Compare it with a job", detail: "Paste a job description or use a listing from your placement cell. See which requirements your resume supports." },
-  { icon: Check, title: "Decide what to improve", detail: "Review the score breakdown and prioritized gaps. Save a comparison and download it when you need it." },
+  { icon: Upload, title: "Upload a text-based PDF", detail: "Review the extracted text and correct the structured profile if needed." },
+  { icon: Columns2, title: "Choose a job to compare", detail: "Paste a job description, try a practice example, or choose an available campus listing." },
+  { icon: Check, title: "Decide what to improve", detail: "Review prioritized gaps and save the comparison to revisit later." },
+];
+
+const questions = [
+  { question: "Can I try it without uploading my resume?", answer: "Yes. Open the sample comparison to see a synthetic resume, the job requirements, and the resulting match report without creating an account." },
+  { question: "What does the match score mean?", answer: "It summarizes the evidence in a reviewed resume against one job’s requirements. The breakdown shows what contributed to the score." },
+  { question: "What kind of PDF should I upload?", answer: "Use a text-based PDF up to 5 MiB. If yours contains scanned images, export a text-based PDF from the original document." },
+  { question: "How do placement cells work?", answer: "Join using your coordinator’s invitation to see published campus jobs. You choose whether to share a saved comparison summary and can revoke access later." },
 ];
 
 export default function Home() {
@@ -39,8 +53,9 @@ export default function Home() {
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-[82rem] flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-10">
           <Brand />
-          <nav aria-label="Public navigation" className="flex flex-wrap items-center gap-2 text-sm sm:gap-4 font-semibold">
-            <a href="#how-it-works" className="hidden hover:underline sm:inline">How it works</a>
+          <nav aria-label="Public navigation" className="flex flex-wrap items-center gap-2 text-sm font-semibold sm:gap-4">
+            <a href="#how-it-works" className="hidden hover:underline md:inline">How it works</a>
+            <a href="#faq" className="hidden hover:underline md:inline">FAQ</a>
             <Link href="/login" className={buttonStyles({ variant: "secondary", size: "sm", className: "min-h-10" })}>Sign in</Link>
             <ThemeToggle />
           </nav>
@@ -53,49 +68,67 @@ export default function Home() {
             <h1 className="max-w-[12ch] text-[clamp(3rem,6vw,5.5rem)] leading-[0.99] font-semibold tracking-[-0.065em]">
               Know what to improve before you apply.
             </h1>
-            <p className="mt-6 max-w-[34rem] text-lg leading-relaxed text-ink-muted sm:text-xl">
+            <p className="mt-5 max-w-lg text-lg leading-relaxed text-ink-muted">
               See how your resume matches a job description and which skills or experience you could show more clearly.
             </p>
-            <Link href="/start" className={buttonStyles({ size: "lg", className: "mt-7 rounded-full" })}>
-              Analyze your resume <ArrowUpRight aria-hidden="true" className="size-5" />
-            </Link>
-          </div>
-          <figure className="rounded-[1.75rem] bg-tint p-4 sm:p-7">
-            <div className="overflow-hidden rounded-xl border border-border-strong bg-canvas shadow-lg">
-              <Image src="/resumepilot-preview.webp" alt="ResumePilot dashboard with a synthetic resume and a saved comparison"
-                width={1160} height={768} sizes="(min-width: 1050px) 550px, 90vw" priority className="h-auto w-full" />
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <Link href="/start" className={buttonStyles({ size: "lg", className: "rounded-full" })}>
+                Analyze your resume <ArrowUpRight aria-hidden="true" className="size-5" />
+              </Link>
+              <Link href="/sample-comparison" className={buttonStyles({ variant: "secondary", size: "lg", className: "rounded-full" })}>Try a sample</Link>
             </div>
-            <figcaption className="mt-3 text-center text-xs font-semibold text-ink-muted">Actual dashboard · Synthetic example</figcaption>
-          </figure>
+          </div>
+          <LandingPreview />
         </section>
 
-        <section id="how-it-works" className="border-t border-border bg-surface">
-          <div className="mx-auto max-w-[82rem] px-5 py-12 sm:px-10 sm:py-16">
-            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">How it works</h2>
-            <ol className="mt-7 grid gap-4 md:grid-cols-3">
-              {steps.map(({ icon: Icon, title, detail }) => (
-                <li key={title} className="rounded-2xl border border-border bg-canvas p-6">
-                  <span aria-hidden="true" className="grid size-9 place-items-center rounded-lg bg-tint"><Icon className="size-5" /></span>
-                  <h3 className="mt-5 text-lg font-bold tracking-tight">{title}</h3>
+        <section id="features" className="scroll-mt-28 border-t border-border bg-surface">
+          <div className="mx-auto max-w-[82rem] px-4 py-12 sm:px-10 sm:py-16">
+            <h2 className="text-3xl font-semibold tracking-tight">Review each application before you send it</h2>
+            <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {features.map(({ icon: Icon, title, detail }) => (
+                <li key={title} className="rounded-2xl border border-border bg-surface-muted p-5">
+                  <Icon aria-hidden="true" className="size-6 text-link" />
+                  <h3 className="mt-4 text-lg font-semibold">{title}</h3>
                   <p className="mt-2 leading-relaxed text-ink-muted">{detail}</p>
                 </li>
               ))}
-            </ol>
+            </ul>
+          </div>
+        </section>
+
+        <section id="how-it-works" className="mx-auto max-w-[82rem] scroll-mt-28 px-4 py-12 sm:px-10 sm:py-16">
+          <h2 className="text-3xl font-semibold tracking-tight">How it works</h2>
+          <ol className="mt-6 grid gap-4 md:grid-cols-3">
+            {steps.map(({ icon: Icon, title, detail }) => (
+              <li key={title} className="rounded-2xl border border-border bg-surface p-5">
+                <Icon aria-hidden="true" className="size-5 text-link" />
+                <h3 className="mt-4 font-semibold">{title}</h3>
+                <p className="mt-2 leading-relaxed text-ink-muted">{detail}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section id="faq" className="scroll-mt-28 border-y border-border bg-surface">
+          <div className="mx-auto max-w-4xl px-4 py-12 sm:px-10 sm:py-16">
+            <h2 className="text-3xl font-semibold tracking-tight">Frequently asked questions</h2>
+            <div className="mt-6 divide-y divide-border rounded-xl border border-border">
+              {questions.map(({ question, answer }) => <details key={question} className="px-4 py-3">
+                <summary className="cursor-pointer font-semibold">{question}</summary>
+                <p className="mt-3 max-w-prose leading-relaxed text-ink-muted">{answer}</p>
+              </details>)}
+            </div>
           </div>
         </section>
 
         <section className="bg-brand text-on-brand">
-          <div className="mx-auto grid max-w-[82rem] gap-4 px-5 py-12 sm:px-10 md:grid-cols-[0.8fr_1fr] md:gap-12">
-            <h2 className="text-3xl font-semibold tracking-tight">Invited by your placement cell?</h2>
-            <p className="max-w-xl leading-relaxed text-on-brand">
-              Join with your coordinator’s invitation to see published campus jobs. You choose which saved comparison summaries to share with your cell and can revoke access from the report.
-            </p>
+          <div className="mx-auto flex max-w-[82rem] flex-wrap items-center justify-between gap-5 px-4 py-12 sm:px-10">
+            <h2 className="max-w-xl text-3xl font-semibold tracking-tight">Bring your resume and a job you’re considering.</h2>
+            <Link href="/start" className={buttonStyles({ variant: "accent", size: "lg", className: "rounded-full" })}>Get started</Link>
           </div>
         </section>
       </main>
-      <footer className="mx-auto flex max-w-[82rem] items-center justify-between gap-4 px-5 py-6 sm:px-10">
-        <Brand />
-      </footer>
+      <footer className="mx-auto max-w-[82rem] px-4 py-6 sm:px-10"><Brand /></footer>
     </div>
   );
 }
