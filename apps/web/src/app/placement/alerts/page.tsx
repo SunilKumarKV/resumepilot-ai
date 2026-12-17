@@ -20,6 +20,7 @@ export default async function JobAlertsPage() {
   const alerts: JobAlert[] | null = response?.ok ? await response.json() : null;
   return <AccountLayout title="Job alerts">
     <Link className={linkClass} href="/placement#live-jobs">Live Jobs and saved searches</Link>
+    <Link className={`${linkClass} ml-4`} href="/notifications">Open notifications</Link>
     {!alerts ? <RetryPanel message="Job alerts could not be loaded." /> :
       !alerts.length ? <EmptyState message="There are no job alerts yet." action={{ label: "Manage saved searches", href: "/placement#saved-search-title" }} /> :
         <ul className="mt-4 space-y-3">

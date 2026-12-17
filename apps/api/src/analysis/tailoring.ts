@@ -35,7 +35,7 @@ export function tailoringFacts(profile: EffectiveProfile, requiredSkills: string
 
 export type TailoringFact = ReturnType<typeof tailoringFacts>[number];
 export type TailoringRequest = {
-  requirements: { title: string; requiredSkills: string[]; preferredSkills: string[]; minimumExperienceYears: number | null };
+  requirements: { title: string; requiredSkills: string[]; preferredSkills: string[]; minimumExperienceYears: number | null; context?: string };
   facts: TailoringFact[];
 };
 export function tailoringRevision(input: TailoringRequest, resumeId: string, editVersion: number, extractedAt: Date | null, updatedAt: Date) {

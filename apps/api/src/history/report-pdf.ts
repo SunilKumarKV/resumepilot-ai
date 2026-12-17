@@ -37,9 +37,7 @@ function printable(value: string) {
     .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "");
 }
 
-function writeReport(doc: PDFKit.PDFDocument, report: Report) {
-  const { result, requirements } = report.snapshot as Snapshot;
-  const text = (content: string) => {
+function writeUnicode(doc: PDFKit.PDFDocument, content: string) {
     const runs: Array<{ font: keyof typeof fontPaths; text: string }> = [];
     for (const char of content) {
       const last = runs.at(-1);
@@ -48,7 +46,11 @@ function writeReport(doc: PDFKit.PDFDocument, report: Report) {
       else runs.push({ font, text: char });
     }
     runs.forEach((run, index) => doc.font(run.font).text(run.text, { continued: index < runs.length - 1, lineGap: 2 }));
-  };
+}
+
+function writeReport(doc: PDFKit.PDFDocument, report: Report) {
+  const { result, requirements } = report.snapshot as Snapshot;
+  const text = (content: string) => writeUnicode(doc, content);
   const line = (value: string) => {
     doc.fontSize(10).fillColor("#172a36");
     text(value);
@@ -122,10 +124,10 @@ function writeReport(doc: PDFKit.PDFDocument, report: Report) {
   }
 }
 
-export function renderReportPdf(report: Report): Promise<Buffer> {
+function renderPdf(title: string, draw: (doc: PDFKit.PDFDocument) => void, footer: boolean): Promise<Buffer> {
   const doc = new PDFDocument({
     size: "A4", margins: { top: 58, bottom: 58, left: 54, right: 54 },
-    bufferPages: true, info: { Title: "ResumePilot AI saved analysis", Author: "ResumePilot AI" },
+    bufferPages: true, info: { Title: title, Author: "ResumePilot AI" },
   });
   return new Promise((resolveBuffer, reject) => {
     const chunks: Buffer[] = [];
@@ -134,9 +136,9 @@ export function renderReportPdf(report: Report): Promise<Buffer> {
     doc.once("end", () => resolveBuffer(Buffer.concat(chunks)));
     try {
       for (const [font, path] of Object.entries(fontPaths)) doc.registerFont(font, resolve(path));
-      writeReport(doc, report);
+      draw(doc);
       const { count } = doc.bufferedPageRange();
-      for (let index = 0; index < count; index++) {
+      for (let index = 0; footer && index < count; index++) {
         doc.switchToPage(index);
         doc.font("latin").fontSize(9).fillColor("#48616e")
           .text(`ResumePilot AI  |  ${index + 1} / ${count}`, 54, doc.page.height - 38, { lineBreak: false });
@@ -147,4 +149,21 @@ export function renderReportPdf(report: Report): Promise<Buffer> {
       reject(error);
     }
   });
+}
+
+export function renderReportPdf(report: Report) {
+  return renderPdf("ResumePilot AI saved analysis", (doc) => writeReport(doc, report), true);
+}
+
+export function renderTextPdf(title: string, text: string, headings: readonly string[] = []) {
+  return renderPdf(title, (doc) => {
+    text.split("\n").forEach((line, index) => {
+      if (!line) {
+        doc.moveDown(0.6);
+        return;
+      }
+      doc.fontSize(index === 0 ? 18 : headings.includes(line) ? 13 : 11).fillColor("#172a36");
+      writeUnicode(doc, line.replace(/[\x00-\x1f\x7f]/g, " "));
+    });
+  }, false);
 }

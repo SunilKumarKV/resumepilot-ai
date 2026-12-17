@@ -18,6 +18,7 @@ export function AccountMenu() {
   const trigger = useRef<HTMLButtonElement>(null);
   const [openPath, setOpenPath] = useState<string | null>(null);
   const [name, setName] = useState("");
+  const [unread, setUnread] = useState(0);
   const [pending, setPending] = useState(false);
   const open = openPath === pathname;
 
@@ -30,6 +31,24 @@ export function AccountMenu() {
         if (typeof displayName === "string") setName(displayName.trim());
       }).catch(() => {});
     return () => controller.abort();
+  }, [pathname]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    function refresh() {
+      void fetch("/api/notifications", { cache: "no-store", signal: controller.signal }).then(async (response) => {
+        if (response.ok) {
+          const { unread: count } = await response.json();
+          if (typeof count === "number") setUnread(count);
+        }
+      }).catch(() => {});
+    }
+    refresh();
+    window.addEventListener("notifications-updated", refresh);
+    return () => {
+      controller.abort();
+      window.removeEventListener("notifications-updated", refresh);
+    };
   }, [pathname]);
 
   useEffect(() => {
@@ -69,11 +88,13 @@ export function AccountMenu() {
   return <div ref={container} className="relative" onKeyDown={open ? cycleTabFocus : undefined} onBlur={(event) => {
     if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpenPath(null);
   }}>
-    <button ref={trigger} type="button" aria-label={initials ? `${initials} Account menu` : "Account menu"} aria-expanded={open} aria-controls={open ? id : undefined}
+    <button ref={trigger} type="button" aria-label={initials ? `${initials} Account menu` : "Account menu"} aria-describedby={unread ? `${id}-unread` : undefined} aria-expanded={open} aria-controls={open ? id : undefined}
       className="grid size-10 place-items-center rounded-full border border-field-border bg-tint text-sm font-semibold text-ink-strong"
       onClick={() => setOpenPath(open ? null : pathname)}>
       {initials || <UserRound aria-hidden="true" className="size-5" />}
+      {unread > 0 && <span aria-hidden="true" className="absolute -end-1 -top-1 rounded-full bg-brand px-1.5 text-xs text-on-brand">{unread}</span>}
     </button>
+    {unread > 0 && <span id={`${id}-unread`} className="sr-only">{unread} unread notifications</span>}
     {open && <div id={id} role="group" aria-label="Account options"
       className="absolute end-0 z-50 mt-2 grid w-52 gap-2 rounded-xl border border-border-strong bg-surface p-3 shadow-lg">
       {name && <p className="wrap-anywhere px-1 text-sm font-semibold">{name}</p>}
@@ -82,6 +103,9 @@ export function AccountMenu() {
       </Link>
       <Link className={buttonStyles({ variant: "ghost", size: "sm", className: "justify-start" })} href="/settings" onClick={() => setOpenPath(null)}>
         Account settings
+      </Link>
+      <Link className={buttonStyles({ variant: "ghost", size: "sm", className: "justify-start" })} href="/notifications" onClick={() => setOpenPath(null)}>
+        Notifications{unread ? ` (${unread} unread)` : ""}
       </Link>
       <div className="flex items-center justify-between gap-2 px-1 text-sm"><span aria-hidden="true">Theme</span><ThemeToggle /></div>
       <Button variant="ghost" size="sm" className="justify-start" loading={pending} onClick={() => void signOut()}>

@@ -65,7 +65,7 @@ function MatchDetails({ result }: { result: Match }) {
   </>;
 }
 
-function Tailoring({ selection }: { selection: Selection }) {
+export function Tailoring({ selection }: { selection: Selection }) {
   const [consent, setConsent] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");

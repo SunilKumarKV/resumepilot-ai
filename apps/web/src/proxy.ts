@@ -8,6 +8,7 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/cover-letters/:path*", "/resume-editor/:path*", "/notifications/:path*",
     "/settings/:path*", "/dashboard/:path*", "/resumes/:path*", "/jobs/:path*", "/compare/:path*",
     "/applications/:path*", "/placement/:path*", "/profile/:path*",
     "/recommendations/:path*", "/interview-practice/:path*",
