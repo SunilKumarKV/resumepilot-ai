@@ -290,3 +290,44 @@ test("an unscorable comparison exports with its saved insufficient-requirements 
   assert.match(text, /Insufficient job requirements/);
   assert.doesNotMatch(text, /Match score:/);
 });
+
+test("reviewed requirement evidence is score-neutral and a new comparison preserves the prior report", async (t) => {
+  const { db, request, candidate, setup, compare, payload, save } = await start(t);
+  const owner = await candidate();
+  const selection = await setup(owner);
+  const before = await compare(owner, selection);
+  assert.equal(before.reviewedEvidence, undefined);
+  const saved = await save(owner, payload(selection, before));
+  assert.equal(saved.status, 200);
+  const { id } = await saved.json();
+  const path = `/saved-analyses/${id}`;
+  const prior = await (await request(path, { cookie: owner.cookie })).json();
+
+  await db.jobDescription.update({ where: { id: selection.jobId }, data: { requirements: {
+    education: "Bachelor degree or equivalent experience", keywords: "JavaScript, JS, SQL", experience: "", responsibilities: "", industry: "",
+  } } });
+  const after = await compare(owner, selection);
+  assert.equal(after.score, before.score);
+  assert.equal(after.scoringVersion, before.scoringVersion);
+  assert.deepEqual(after.reviewedEvidence.keywords.map(({ status }) => status), ["evidenced", "unevidenced"]);
+  assert.equal(after.reviewedEvidence.education[0].status, "ambiguous");
+  const copy = await db.resume.create({ data: {
+    userId: owner.id, fileName: "Second synthetic resume.pdf", fileSize: 100, extractedText: "Skills: JS",
+    analysis: { create: { extraction: { ...emptyExtraction(), skills: [{ name: "JS", details: null, sourceExcerpt: "Skills: JS" }] } } },
+  } });
+  const ranked = await request("/rank-resumes", { method: "POST", cookie: owner.cookie, body: {
+    jobSource: selection.jobSource, jobId: selection.jobId, resumeIds: [selection.resumeId, copy.id],
+  } });
+  assert.equal(ranked.status, 200);
+  const rankedMatch = (await ranked.json()).find(({ result }) => result.resume.id === selection.resumeId);
+  assert.equal(rankedMatch.result.score, after.score);
+  assert.deepEqual(rankedMatch.result.reviewedEvidence, after.reviewedEvidence);
+  const reopened = await (await request(path, { cookie: owner.cookie })).json();
+  assert.deepEqual(reopened.snapshot, prior.snapshot);
+  const pdf = await request(`${path}/pdf`, { cookie: owner.cookie });
+  assert.equal(pdf.status, 200);
+  assert.equal(pdf.headers.get("content-type"), "application/pdf");
+  const { text } = await pdfText(await pdf.arrayBuffer());
+  assert.match(text, /Match score: 50%/u);
+  assert.doesNotMatch(text, /equivalent experience/u);
+});

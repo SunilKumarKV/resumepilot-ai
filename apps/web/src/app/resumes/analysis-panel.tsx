@@ -9,6 +9,7 @@ import type { FormEvent } from "react";
 import { ProgressStages } from "../../components/ui/progress-stages";
 import { buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
 
+import { ResumeQualityPanel, type EditorialSuggestion, type Quality } from "./resume-quality-panel";
 import { ProjectCoach } from "./project-coach";
 
 const labels = {
@@ -30,9 +31,10 @@ type Analysis = {
   extractedAt: string | null;
   editVersion: number;
   profile: Record<Section, ProfileEntry[]>;
+  quality: Quality;
   edits: Record<Section, { entries: CandidateEntry[]; hidden: string[] }>;
 };
-type Editor = { section: Section; original?: ProfileEntry; name: string; details: string };
+type Editor = { section: Section; original?: ProfileEntry; name: string; details: string; bullets?: string[] };
 
 const analysisStages = ["Preparing resume text", "Finding skills"] as const;
 
@@ -128,7 +130,7 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
       id: editor.original?.origin === "candidate" ? editor.original.id : crypto.randomUUID(),
       name: editor.name.trim(),
       details: editor.details.trim() || null,
-      approvedBullets: editor.original?.approvedBullets,
+      approvedBullets: editor.bullets?.map((bullet) => bullet.trim()).filter(Boolean) ?? editor.original?.approvedBullets,
     });
     if (saved) setEditor(null);
   }
@@ -153,6 +155,21 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
       approvedBullets: [...bullets, text],
     });
     return saved ? id : null;
+  }
+
+  function reviewEditorial({ original: excerpt, target, suggestion }: EditorialSuggestion) {
+    if (!analysis || !target) return;
+    const original = analysis.profile[target.section].find(({ id }) => id === target.id);
+    const current = target.bulletIndex === undefined ? original?.details : original?.approvedBullets?.[target.bulletIndex];
+    if (!original || current?.trim() !== excerpt) {
+      setError("This source changed. Request new editorial feedback before editing.");
+      return;
+    }
+    const bullets = target.bulletIndex === undefined ? undefined : original.approvedBullets?.map((text, index) =>
+      target.bulletIndex === index ? suggestion : text);
+    setEditor({ section: target.section, original, name: original.name,
+      details: target.bulletIndex === undefined ? suggestion : original.details ?? "", bullets });
+    requestAnimationFrame(() => document.getElementById(bullets ? `editorial-bullet-${target.bulletIndex}` : "entry-details")?.focus());
   }
 
   function refreshProfile() {
@@ -205,6 +222,8 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
           </button>
         </div>
       )}
+      <ResumeQualityPanel quality={analysis.quality} provider={analysis.provider} resumeId={resumeId}
+        editVersion={analysis.editVersion} editing={Boolean(editor || coach || pending)} onReview={reviewEditorial} />
       <div className="mt-5 space-y-5">
         {sections.map((section) => (
           <section key={section} id={`resume-section-${section}`} tabIndex={-1} aria-label={labels[section]}>
@@ -269,6 +288,13 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
                   <textarea id="entry-details" className={inputClass} maxLength={180} value={editor.details}
                     disabled={pending !== null} onChange={(event) => setEditor({ ...editor, details: event.target.value })} />
                 </div>
+                {editor.bullets?.map((bullet, index) => <div key={index}>
+                  <label className="text-sm font-medium" htmlFor={`editorial-bullet-${index}`}>Approved bullet {index + 1}</label>
+                  <textarea id={`editorial-bullet-${index}`} className={inputClass} maxLength={350} value={bullet}
+                    disabled={pending !== null} onChange={(event) => setEditor({
+                      ...editor, bullets: editor.bullets?.map((value, at) => at === index ? event.target.value : value),
+                    })} />
+                </div>)}
                 <div className="flex gap-4">
                   <button className={buttonClass} disabled={pending !== null || !editor.name.trim()} type="submit">
                     {pending === "edit" ? "Saving…" : "Save correction"}

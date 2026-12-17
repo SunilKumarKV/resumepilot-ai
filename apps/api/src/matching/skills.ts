@@ -14,6 +14,17 @@ export function canonicalSkill(value: string): string {
   return aliases.get(name) ?? name;
 }
 
+export function skillSpellings(value: string): string[] {
+  const key = canonicalSkill(value);
+  return [key, ...[...aliases].filter(([, canonical]) => canonical === key).map(([alias]) => alias)];
+}
+
+export function phraseBoundary(phrase: string): RegExp {
+  const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Treat language-name punctuation as part of a token, e.g. C and C++.
+  return new RegExp(`(?<![\\p{L}\\p{N}_+#])${escaped}(?![\\p{L}\\p{N}_+#])`, "u");
+}
+
 export function skillRequirements(required: string[], preferred: string[]) {
   const seen = new Set<string>();
   function unique(names: string[]) {

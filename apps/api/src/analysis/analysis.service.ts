@@ -1,3 +1,4 @@
+import { editorialOptions, resumeQuality, selectEditorial } from "./resume-quality.js";
 import { jobAnalysisRequest, verifyJobDraft } from "../jobs/job-analysis.js";
 import {
   BadRequestException, ConflictException, GatewayTimeoutException, Inject,
@@ -74,16 +75,18 @@ export class AnalysisService {
   async get(id: string, userId: string) {
     const resume = await this.db.resume.findUnique({
       where: { id, userId },
-      select: { analysis: { select: savedFields } },
+      select: { extractedText: true, analysis: { select: savedFields } },
     });
     if (!resume) throw missingResume();
     const analysis = resume.analysis;
+    const reviewed = review(analysis?.extraction, analysis?.edits);
     return {
       provider: this.provider?.name ?? "disabled",
       extractedAt: analysis?.extractedAt ?? null,
       editedAt: analysis?.editedAt ?? null,
       editVersion: analysis?.editVersion ?? 0,
-      ...review(analysis?.extraction, analysis?.edits),
+      ...reviewed,
+      quality: resumeQuality(resume.extractedText, reviewed.profile),
     };
   }
 
@@ -388,6 +391,28 @@ export class AnalysisService {
       "Analysis took too long. Try again. Your saved profile is still available.",
       "Analysis could not be generated. Try again. Your saved profile is still available.",
     );
+  }
+
+  async editorial(id: string, userId: string, body: unknown) {
+    const resume = await this.db.resume.findUnique({
+      where: { id, userId }, select: { extractedText: true, analysis: { select: savedFields } },
+    });
+    if (!resume) throw missingResume();
+    const input = generationSchema.safeParse(body);
+    if (!input.success) throw new BadRequestException("Confirm editorial feedback before requesting it.");
+    const ai = this.provider;
+    if (!ai) throw new ServiceUnavailableException("Editorial feedback is disabled. The quality rubric is still available.");
+    if (ai.name !== input.data.provider) throw new ConflictException("The provider changed. Reload and review the transfer.");
+    const { profile } = review(resume.analysis?.extraction, resume.analysis?.edits);
+    const options = editorialOptions(resume.extractedText, profile);
+    if (!options.length) return { suggestions: [], editVersion: resume.analysis?.editVersion ?? 0 };
+    this.limit(userId);
+    const suggestions = await this.withProvider(
+      async (signal) => selectEditorial(await ai.editorial(options.map(({ id, kind, original }) => ({ id, kind, excerpt: original })), signal), options),
+      "Editorial feedback timed out. Try again.",
+      "Editorial feedback could not be verified. Try again.",
+    );
+    return { suggestions, editVersion: resume.analysis?.editVersion ?? 0 };
   }
 
   jobAnalysisProvider() {

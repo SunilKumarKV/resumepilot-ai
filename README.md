@@ -83,6 +83,10 @@ Select **Analyze Job Description** and confirm the transfer to draft requirement
 
 Edit the draft, select **Save job description**, then use **Compare this job**. Paste, document preview, editing and saving work with `AI_PROVIDER=disabled`. Use labeled synthetic lines such as `Title:` and `Required skills:` with the deterministic fake provider.
 
+### Resume Quality and match evidence
+
+Resume Details includes a separate content rubric and optional editorial feedback. Private job comparisons display reviewed education and keyword evidence without changing the numeric match score. See [Resume Quality and matching policy](docs/resume-quality-matching.md) for the rubric, supported alternatives and a worked example.
+
 ### Resume readability checks
 
 See [ATS Readiness rubric and worked example](docs/ats-readiness.md) for points, coverage, and comparing two uploads.

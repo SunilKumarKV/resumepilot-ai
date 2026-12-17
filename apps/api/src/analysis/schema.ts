@@ -139,3 +139,7 @@ export function review(extraction: unknown, edits: unknown) {
 
 export type EffectiveProfile = ReturnType<typeof review>["profile"];
 export type ProfileEntry = EffectiveProfile["skills"][number];
+
+export function profileBullets(entry: ProfileEntry): string[] {
+  return "approvedBullets" in entry && Array.isArray(entry.approvedBullets) ? entry.approvedBullets : [];
+}
