@@ -211,3 +211,54 @@ test("reviews Resume Quality and opens score-neutral job evidence alongside an o
   await expect(result.getByLabel("Score calculation")).toContainText("50%");
   await expect(result.getByRole("region", { name: "Keyword evidence" })).toHaveCount(0);
 });
+
+test("imports a builder draft, reorders it and exports a restored immutable version", async ({ page, baseURL }) => {
+  const { headers } = await account(page, baseURL);
+  const source = await resume(page, headers);
+  const profileURL = `/api/resumes/${source}/analysis`;
+  const profile = await (await page.request.get(profileURL)).json();
+  const extraction = { ...profile.edits,
+    skills: { hidden: [], entries: [{ id: randomUUID(), name: "TypeScript", details: null }] },
+    projects: { hidden: [], entries: [{ id: randomUUID(), name: "Campus timetable", details: "Built a schedule filter." }] },
+  };
+  expect((await page.request.patch(profileURL, { headers, data: { editVersion: profile.editVersion, edits: extraction } })).status()).toBe(200);
+  await page.goto("/resume-editor");
+  await page.getByRole("button", { name: "Import reviewed profile from Draft.pdf" }).click();
+  await page.getByLabel("Resume title").fill("Builder first");
+  await page.getByRole("button", { name: "Move Projects section up" }).press("Enter");
+  await page.getByRole("button", { name: "Move Projects section up" }).press("Enter");
+  await page.getByLabel("Template").selectOption("modern");
+  await page.getByLabel("Accent color").selectOption("teal");
+  const preview = page.getByRole("region", { name: "Live resume preview" });
+  await expect(preview).toHaveText(/Projects[\s\S]*Campus timetable[\s\S]*Skills/u);
+  await expect(page.getByRole("status").filter({ hasText: "Draft saved." })).toBeVisible();
+  await page.getByRole("button", { name: "Save as resume version" }).click();
+  const first = page.getByRole("link", { name: "Builder first.pdf", exact: true });
+  await expect(first).toBeVisible();
+  await page.getByLabel("Resume title").fill("Builder second");
+  await page.getByLabel("Template").selectOption("classic");
+  await expect(page.getByRole("status").filter({ hasText: "Draft saved." })).toBeVisible();
+  await page.getByRole("button", { name: "Save as resume version" }).click();
+  await expect(page.getByRole("link", { name: "Builder second.pdf", exact: true })).toBeVisible();
+  await first.click();
+  await expect(page.getByText(/This saved version is read-only/)).toBeVisible();
+  const earlierURL = page.url();
+  await page.getByRole("button", { name: "Restore as new version" }).click();
+  await expect(page).not.toHaveURL(earlierURL);
+  await expect(preview.getByRole("heading", { name: "Builder first" })).toBeVisible();
+
+  const pdf = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download resume PDF" }).click();
+  expect((await pdf).suggestedFilename()).toBe("resumepilot-resume.pdf");
+  const docx = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download resume DOCX" }).click();
+  const exported = await docx;
+  await page.goto("/resumes");
+  await page.getByLabel("Resume file").setInputFiles({
+    name: "restored.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    buffer: await readFile(await exported.path()),
+  });
+  await page.getByRole("button", { name: "Upload resume" }).click();
+  await page.getByRole("button", { name: "Preview restored.docx" }).click();
+  await expect(page.locator("pre").filter({ hasText: "Builder first" })).toHaveText(/Projects[\s\S]*Campus timetable[\s\S]*Skills[\s\S]*TypeScript/u);
+});

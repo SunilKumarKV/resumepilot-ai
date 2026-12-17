@@ -15,8 +15,8 @@ export type EditorialSuggestion = {
 };
 type EditorialReview = { suggestions: EditorialSuggestion[]; editVersion: number };
 
-export function ResumeQualityPanel({ quality, resumeId, provider, editVersion, editing, onReview }: {
-  quality: Quality; resumeId: string; provider: "fake" | "gemini" | "disabled"; editVersion: number; editing: boolean;
+export function ResumeQualityPanel({ quality, resumeId, provider, editVersion, editing, readOnly, onReview }: {
+  quality: Quality; resumeId: string; provider: "fake" | "gemini" | "disabled"; editVersion: number; editing: boolean; readOnly?: boolean;
   onReview: (suggestion: EditorialSuggestion) => void;
 }) {
   const [pending, setPending] = useState(false);
@@ -83,7 +83,7 @@ export function ResumeQualityPanel({ quality, resumeId, provider, editVersion, e
           <p>Original excerpt · <q>{suggestion.original}</q></p>
           <p>Suggestion · {suggestion.suggestion}</p>
           <p className="text-ink-muted">{suggestion.reason}</p>
-          {suggestion.target && <Button size="sm" variant="ghost" disabled={editing} onClick={() => onReview(suggestion)}>Review in profile editor</Button>}
+          {suggestion.target && !readOnly && <Button size="sm" variant="ghost" disabled={editing} onClick={() => onReview(suggestion)}>Review in profile editor</Button>}
         </li>)}
       </ul>}
     </div>

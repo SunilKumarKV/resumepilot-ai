@@ -35,8 +35,8 @@ async function setup(t) {
   function request(path, { method = "GET", cookie, body, origin = process.env.WEB_ORIGIN ?? "http://localhost:3000" } = {}) {
     const headers = new Headers({ Origin: origin });
     if (cookie) headers.set("Cookie", cookie);
-    if (body !== undefined) headers.set("Content-Type", "application/json");
-    return fetch(new URL(path, base), { method, headers, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000) });
+    if (body !== undefined && !(body instanceof FormData)) headers.set("Content-Type", "application/json");
+    return fetch(new URL(path, base), { method, headers, body: body instanceof FormData ? body : JSON.stringify(body), signal: AbortSignal.timeout(10_000) });
   }
   async function candidate() {
     const email = `coach-${randomUUID()}@example.test`;
@@ -92,7 +92,7 @@ test("editor rejects stale saves and publishes a separate version", async (t) =>
   assert.equal(saved.status, 200);
   assert.ok((await saved.json()).readiness);
   assert.equal((await save()).status, 409);
-  const version = await request(`${path}/versions`, { cookie: owner.cookie, method: "POST" });
+  const version = await request(`${path}/versions`, { cookie: owner.cookie, method: "POST", body: { revision: draft.revision + 1 } });
   assert.equal(version.status, 201);
   assert.notEqual((await version.json()).id, resume.id);
   assert.equal((await db.resume.findUniqueOrThrow({ where: { id: resume.id } })).extractedText, resume.extractedText);
@@ -160,4 +160,83 @@ test("job alert email respects verification and opt-in and retries failed delive
   } finally {
     await db.placementCell.delete({ where: { id: cell.id } });
   }
+});
+
+test("builder snapshots survive edits and restore, with selectable PDF and re-importable DOCX", async (t) => {
+  const { request, owner, other, resume } = await setup(t);
+  const create = (cookie, body) => request("/resume-editor", { method: "POST", cookie, body });
+  assert.equal((await create(other.cookie, { action: "import", sourceId: resume.id })).status, 404);
+  const blank = await create(owner.cookie, { action: "blank" });
+  assert.equal(blank.status, 201);
+  const blankId = (await blank.json()).id;
+  const blankContent = await (await request(`/resume-editor/${blankId}`, { cookie: owner.cookie })).json();
+  assert.equal(blankContent.title, "Untitled resume");
+  assert.ok(Object.values(blankContent.sections).every((entries) => !entries.length));
+
+  const created = await create(owner.cookie, { action: "import", sourceId: resume.id });
+  assert.equal(created.status, 201);
+  const { id } = await created.json();
+  const path = `/resume-editor/${id}`;
+  const draft = await (await request(path, { cookie: owner.cookie })).json();
+  assert.equal(draft.sections.projects[0].name, facts.title);
+  const body = { revision: draft.revision, title: "Synthetic version one", summary: "Portfolio https://example.test/work",
+    order: ["projects", "skills"], settings: { template: "modern", typography: "large", accent: "teal" },
+    sections: { ...draft.sections, skills: [{ name: "TypeScript", details: null, bullets: [] }] } };
+  const patch = (body) => request(path, { method: "PATCH", cookie: owner.cookie, body });
+  const publish = (revision) => request(`${path}/versions`, { method: "POST", cookie: owner.cookie, body: { revision } });
+  assert.equal((await patch(body)).status, 200);
+  assert.equal((await patch(body)).status, 409);
+  assert.equal((await publish(0)).status, 409);
+  const firstReply = await publish(1);
+  assert.equal(firstReply.status, 201);
+  const first = await firstReply.json();
+  const firstPath = `/resume-editor/${first.id}`;
+  assert.equal((await request(firstPath, { method: "PATCH", cookie: owner.cookie, body })).status, 409);
+  assert.equal((await request(`/resumes/${first.id}/analysis`, { method: "POST", cookie: owner.cookie, body: { provider: "fake", consent: true } })).status, 409);
+  assert.equal((await request(`${firstPath}/docx`, { cookie: other.cookie })).status, 404);
+  assert.equal((await request(`${firstPath}/restore`, { method: "POST", cookie: other.cookie })).status, 404);
+  assert.equal((await create(other.cookie, { action: "duplicate", sourceId: first.id })).status, 404);
+  assert.equal((await patch({ ...body, revision: 1, title: "Synthetic version two", order: ["skills", "projects"] })).status, 200);
+  assert.equal((await publish(2)).status, 201);
+  const restore = await request(`${firstPath}/restore`, { method: "POST", cookie: owner.cookie });
+  assert.equal(restore.status, 201);
+  const restored = await restore.json();
+  assert.notEqual(restored.id, first.id);
+  const restoredDraft = await (await request(`/resume-editor/${restored.id}`, { cookie: owner.cookie })).json();
+  assert.deepEqual(restoredDraft.order, body.order);
+  assert.deepEqual(restoredDraft.settings, body.settings);
+  assert.equal(restoredDraft.title, body.title);
+  const copied = await create(owner.cookie, { action: "duplicate", sourceId: first.id });
+  const copy = await (await request(`/resume-editor/${(await copied.json()).id}`, { cookie: owner.cookie })).json();
+  assert.equal(copy.immutable, false);
+  assert.deepEqual(copy.sections, body.sections);
+
+  const pdf = await request(`${firstPath}/pdf`, { cookie: owner.cookie });
+  assert.equal(pdf.status, 200);
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const pdfTask = getDocument({ data: new Uint8Array(await pdf.arrayBuffer()), useSystemFonts: true });
+  try {
+    const doc = await pdfTask.promise;
+    const page = await doc.getPage(1);
+    const text = (await page.getTextContent()).items.map(({ str }) => str).join(" ");
+    assert.match(text, /Synthetic version one.*Projects.*Campus timetable app.*Skills.*TypeScript/u);
+    assert.doesNotMatch(text, /Synthetic version two/u);
+    assert.ok((await page.getAnnotations()).some(({ url }) => url === "https://example.test/work"));
+  } finally {
+    await pdfTask.destroy();
+  }
+
+  const word = await request(`${firstPath}/docx`, { cookie: owner.cookie });
+  assert.equal(word.status, 200);
+  assert.equal(word.headers.get("cache-control"), "private, no-store");
+  const wordBytes = await word.arrayBuffer();
+  const { default: JSZip } = await import("jszip");
+  const zip = await JSZip.loadAsync(wordBytes);
+  assert.match(await zip.file("word/_rels/document.xml.rels").async("string"), /https:\/\/example\.test\/work/u);
+  const form = new FormData();
+  form.set("file", new Blob([wordBytes]), "older-version.docx");
+  const uploaded = await request("/resumes", { method: "POST", cookie: owner.cookie, body: form });
+  assert.equal(uploaded.status, 201);
+  const reimported = await (await request(`/resumes/${(await uploaded.json()).id}`, { cookie: owner.cookie })).json();
+  assert.match(reimported.extractedText, /Synthetic version one[\s\S]*Projects[\s\S]*Campus timetable app[\s\S]*Skills[\s\S]*TypeScript/u);
 });

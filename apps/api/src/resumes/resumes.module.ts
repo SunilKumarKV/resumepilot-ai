@@ -59,16 +59,17 @@ class ResumesController {
 
   @Get()
   @Header("Cache-Control", "private, no-store")
-  async list(@Req() request: SessionRequest, @Query("includeArchived") includeArchived?: string) {
+  async list(@Req() request: SessionRequest, @Query("includeArchived") includeArchived?: string, @Query("includeDrafts") includeDrafts?: string) {
     const resumes = await this.database.resume.findMany({
-      where: { userId: request.candidate.id, ...(includeArchived === "true" ? {} : { archivedAt: null }) },
+      where: { userId: request.candidate.id, ...(includeArchived === "true" ? {} : { archivedAt: null }), ...(includeDrafts === "true" ? {} : { builderDraft: false }) },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      select: { ...metadata, sourceResumeId: true, archivedAt: true },
+      select: { ...metadata, sourceResumeId: true, archivedAt: true, builderDraft: true },
     });
-    return resumes.map(({ sourceResumeId, archivedAt, ...resume }) => ({
+    return resumes.map(({ sourceResumeId, archivedAt, builderDraft, ...resume }) => ({
       ...resume,
       ...(sourceResumeId && { sourceResumeId }),
       ...(archivedAt && { archivedAt }),
+      ...(builderDraft && { builderDraft }),
     }));
   }
 

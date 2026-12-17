@@ -7,12 +7,12 @@ import { VersionForm } from "./version-form";
 
 export const metadata: Metadata = { title: "Compare versions" };
 
-export default async function VersionsPage() {
-  const options = await comparisonOptions();
+export default async function VersionsPage({ searchParams }: { searchParams: Promise<{ before?: string; after?: string }> }) {
+  const [options, selection] = await Promise.all([comparisonOptions(), searchParams]);
   return (
     <AccountLayout title="Compare Versions" wide>
       <Link className={linkClass} href="/compare">Back to Compare</Link>
-      {options ? <VersionForm {...options} /> : <p className="mt-4" role="alert">The comparison options could not be loaded. Refresh to retry.</p>}
+      {options ? <VersionForm {...options} initial={selection} /> : <p className="mt-4" role="alert">The comparison options could not be loaded. Refresh to retry.</p>}
     </AccountLayout>
   );
 }

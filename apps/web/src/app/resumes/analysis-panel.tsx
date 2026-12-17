@@ -32,6 +32,7 @@ type Analysis = {
   editVersion: number;
   profile: Record<Section, ProfileEntry[]>;
   quality: Quality;
+  readOnly: boolean;
   edits: Record<Section, { entries: CandidateEntry[]; hidden: string[] }>;
 };
 type Editor = { section: Section; original?: ProfileEntry; name: string; details: string; bullets?: string[] };
@@ -193,7 +194,9 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
   return (
     <section className="mt-8 border-t border-border pt-6" aria-labelledby="analysis-title">
       <h2 id="analysis-title" className="text-xl font-semibold">Resume analysis</h2>
-      {analysis.provider === "disabled" ? (
+      {analysis.readOnly ? <p className="mt-2 text-sm text-ink-muted">
+        Open the <a className={linkClass} href={`/resume-editor?resumeId=${resumeId}`}>resume builder</a> to edit a draft or duplicate a saved version.
+      </p> : analysis.provider === "disabled" ? (
         <p id="analysis-transfer" className="mt-2 text-sm text-ink-muted">
           Analysis is unavailable. You can still review and edit your saved profile.
         </p>
@@ -223,7 +226,7 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
         </div>
       )}
       <ResumeQualityPanel quality={analysis.quality} provider={analysis.provider} resumeId={resumeId}
-        editVersion={analysis.editVersion} editing={Boolean(editor || coach || pending)} onReview={reviewEditorial} />
+        editVersion={analysis.editVersion} readOnly={analysis.readOnly} editing={Boolean(editor || coach || pending)} onReview={reviewEditorial} />
       <div className="mt-5 space-y-5">
         {sections.map((section) => (
           <section key={section} id={`resume-section-${section}`} tabIndex={-1} aria-label={labels[section]}>
@@ -250,7 +253,7 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
                       </ul>
                     </div>
                   )}
-                  <div className="mt-2 flex flex-wrap gap-4 text-sm">
+                  {!analysis.readOnly && <div className="mt-2 flex flex-wrap gap-4 text-sm">
                     <button type="button" className={linkClass} aria-label={`Edit ${entry.name}`}
                       disabled={pending !== null || Boolean(editor) || Boolean(coach)} onClick={() => setEditor({
                         section, original: entry, name: entry.name, details: entry.details ?? "",
@@ -263,11 +266,11 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
                       <button type="button" className={linkClass} disabled={pending !== null || Boolean(editor) || Boolean(coach)}
                         onClick={() => setCoach({ project: entry })}>Coach {entry.name}</button>
                     )}
-                  </div>
+                  </div>}
                 </li>
               ))}
             </ul>
-            {section === "projects" && (
+            {!analysis.readOnly && section === "projects" && (
               coach
                 ? <ProjectCoach project={coach.project} resumeId={resumeId} provider={analysis.provider}
                     saving={pending !== null} onSave={saveBullet} onClose={() => setCoach(null)} />
@@ -276,7 +279,7 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
                     Start Project Coach
                   </button>
             )}
-            {editor?.section === section ? (
+            {!analysis.readOnly && (editor?.section === section ? (
               <form onSubmit={submit} className="mt-3 space-y-3 rounded-lg border border-border p-3">
                 <div>
                   <label className="text-sm font-medium" htmlFor="entry-name">Entry name</label>
@@ -306,7 +309,7 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
               <button type="button" className={`${linkClass} mt-2 text-sm`}
                 disabled={pending !== null || Boolean(editor) || Boolean(coach)}
                 onClick={() => setEditor({ section, name: "", details: "" })}>Add entry to {labels[section]}</button>
-            )}
+            ))}
           </section>
         ))}
       </div>

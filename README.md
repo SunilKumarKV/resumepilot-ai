@@ -83,6 +83,10 @@ Select **Analyze Job Description** and confirm the transfer to draft requirement
 
 Edit the draft, select **Save job description**, then use **Compare this job**. Paste, document preview, editing and saving work with `AI_PROVIDER=disabled`. Use labeled synthetic lines such as `Title:` and `Required skills:` with the deterministic fake provider.
 
+### Resume builder and exports
+
+Start a blank resume, import a reviewed PDF or DOCX profile, or duplicate an existing resume in the builder. Drafts autosave and saved versions retain their content and formatting. See [Resume builder and exports](docs/resume-builder.md) for version restoration, templates, and PDF and DOCX downloads.
+
 ### Resume Quality and match evidence
 
 Resume Details includes a separate content rubric and optional editorial feedback. Private job comparisons display reviewed education and keyword evidence without changing the numeric match score. See [Resume Quality and matching policy](docs/resume-quality-matching.md) for the rubric, supported alternatives and a worked example.

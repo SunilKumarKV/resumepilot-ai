@@ -86,11 +86,11 @@ function Changes({ comparison }: { comparison: Comparison }) {
   );
 }
 
-export function VersionForm({ resumes, jobs, samples, campusJobs }: {
-  resumes: ResumeOption[]; jobs: JobOption[]; samples: JobOption[]; campusJobs: CampusJobOption[];
+export function VersionForm({ resumes, jobs, samples, campusJobs, initial }: {
+  resumes: ResumeOption[]; jobs: JobOption[]; samples: JobOption[]; campusJobs: CampusJobOption[]; initial?: { before?: string; after?: string };
 }) {
-  const [beforeId, setBeforeId] = useState("");
-  const [afterId, setAfterId] = useState("");
+  const [beforeId, setBeforeId] = useState(resumes.find(({ id }) => id === initial?.before)?.id ?? "");
+  const [afterId, setAfterId] = useState(resumes.find(({ id }) => id === initial?.after)?.id ?? "");
   const [job, setJob] = useState("");
   const [pending, setPending] = useState(false);
   const [missing, setMissing] = useState<Missing[]>([]);

@@ -14,13 +14,14 @@ class DashboardController {
   @Header("Cache-Control", "private, no-store")
   async summary(@Req() request: SessionRequest) {
     const { id: userId } = request.candidate;
-    const activeResume = { userId, archivedAt: null };
+    const publishedResume = { userId, builderDraft: false };
+    const activeResume = { ...publishedResume, archivedAt: null };
     const reviewed = { ...activeResume, analysis: { is: { OR: [
       { extraction: { not: Prisma.AnyNull } }, { edits: { not: Prisma.AnyNull } },
     ] } } };
     const [resumes, savedAnalyses, liveApplications, practiceApplications, latest, reviewedResume, latestReport, uploads, applications] =
       await this.db.$transaction([
-        this.db.resume.count({ where: { userId } }),
+        this.db.resume.count({ where: publishedResume }),
         this.db.savedAnalysis.count({ where: { userId } }),
         this.db.application.count({ where: { userId, sample: false } }),
         this.db.application.count({ where: { userId, sample: true } }),
@@ -30,7 +31,7 @@ class DashboardController {
           where: { userId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true },
         }),
         this.db.resume.findMany({
-          where: { userId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 3,
+          where: publishedResume, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 3,
           select: { id: true, fileName: true, createdAt: true },
         }),
         this.db.application.findMany({
