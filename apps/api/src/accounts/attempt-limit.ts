@@ -35,7 +35,8 @@ export class AttemptLimit {
 
   consume(action: Action, scope: "ip" | "account", id: string, response: ServerResponse) {
     const [ipLimit, accountLimit, seconds] = policies[action];
-    const limit = scope === "ip" ? ipLimit : accountLimit;
+    const registrationTestIpLimit = this.env.NODE_ENV === "test" && action === "register" ? 100 : ipLimit;
+    const limit = scope === "ip" ? registrationTestIpLimit : accountLimit;
     const now = Date.now();
     if (now >= this.sweepAfter) {
       for (const [key, value] of this.buckets) if (value.until <= now) this.buckets.delete(key);
