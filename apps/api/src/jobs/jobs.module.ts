@@ -1,3 +1,4 @@
+import { UploadScan, UploadScanModule } from "../resumes/document-scanner.js";
 import {
   Body, Controller, Delete, Get, Header, HttpCode, Inject, Module,
   NotFoundException, Param, Post, Put, Req, UploadedFile, UseFilters, UseGuards, UnprocessableEntityException,
@@ -41,7 +42,7 @@ function parseId(value: string): string {
 @UseGuards(SessionGuard)
 class JobsController {
   constructor(@Inject(DatabaseService) private readonly db: DatabaseService,
-    @Inject(AnalysisService) private readonly analysis: AnalysisService) {}
+    @Inject(AnalysisService) private readonly analysis: AnalysisService, @Inject(UploadScan) private readonly scan: UploadScan) {}
 
   @Get("intake")
   @Header("Cache-Control", "private, no-store")
@@ -56,7 +57,7 @@ class JobsController {
   @HttpCode(200)
   @Header("Cache-Control", "private, no-store")
   async extractDocument(@UploadedFile() file?: UploadedDocument) {
-    const { extractedText, format } = await extractUploadedDocument(file);
+    const { extractedText, format } = await extractUploadedDocument(this.scan, file);
     if (extractedText.length > 20_000) {
       throw new UnprocessableEntityException("The job description exceeds 20,000 characters. Shorten the document or paste the relevant sections.");
     }
@@ -167,7 +168,7 @@ class JobCatalogController {
 }
 
 @Module({
-  imports: [AccountsModule, DatabaseModule, AnalysisModule],
+  imports: [UploadScanModule, AccountsModule, DatabaseModule, AnalysisModule],
   providers: [UploadLimitInterceptor],
   controllers: [JobsController, JobCatalogController],
 })

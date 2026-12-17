@@ -1,3 +1,5 @@
+import { UploadScan, UploadScanModule } from "./document-scanner.js";
+import { recordPrivacyEvent } from "../privacy/privacy-event.js";
 import {
   Controller, Delete, Get, Header, HttpCode, Inject, InternalServerErrorException,
   Module, NotFoundException, Param, Post, Query, Req, UploadedFile, UseGuards,
@@ -30,7 +32,7 @@ function displayFileName(original: string): string {
 @Controller("resumes")
 @UseGuards(SessionGuard)
 class ResumesController {
-  constructor(@Inject(DatabaseService) private readonly database: DatabaseService) {}
+  constructor(@Inject(DatabaseService) private readonly database: DatabaseService, @Inject(UploadScan) private readonly scan: UploadScan) {}
 
   @Post()
   @RateLimit("upload")
@@ -38,7 +40,7 @@ class ResumesController {
   @DocumentUpload()
   @Header("Cache-Control", "private, no-store")
   async upload(@Req() request: SessionRequest, @UploadedFile() file?: UploadedDocument) {
-    const { format, extractedText, originalName, size } = await extractUploadedDocument(file);
+    const { format, extractedText, originalName, size } = await extractUploadedDocument(this.scan, file);
 
     try {
       return await this.database.resume.create({
@@ -120,15 +122,16 @@ class ResumesController {
   @HttpCode(204)
   @Header("Cache-Control", "private, no-store")
   async remove(@Req() request: SessionRequest, @Param("id") id: string) {
-    const { count } = await this.database.resume.deleteMany({
-      where: { id: resumeId(id), userId: request.candidate.id },
+    await this.database.$transaction(async (tx) => {
+      const { count } = await tx.resume.deleteMany({ where: { id: resumeId(id), userId: request.candidate.id } });
+      if (!count) throw new NotFoundException("Resume not found.");
+      await recordPrivacyEvent(tx, request.candidate.id, "resume_deleted");
     });
-    if (!count) throw new NotFoundException("Resume not found.");
   }
 }
 
 @Module({
-  imports: [AccountsModule, DatabaseModule],
+  imports: [UploadScanModule, AccountsModule, DatabaseModule],
   controllers: [ResumesController],
   providers: [UploadLimitInterceptor],
 })

@@ -1,3 +1,4 @@
+import { recordPrivacyEvent } from "../privacy/privacy-event.js";
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, UnauthorizedException } from "@nestjs/common";
 import { createHash, randomBytes } from "node:crypto";
 import { DatabaseService } from "../database/database.module.js";
@@ -113,6 +114,7 @@ export class AccountLifecycle {
       const result = await tx.user.deleteMany({ where: { id, passwordHash: current.passwordHash, email: current.email } });
       if (!result.count) throw new ConflictException("Account changed. Try again.");
       await tx.placementInvitation.deleteMany({ where: { email: current.email } });
+      await recordPrivacyEvent(tx, null, "account_deleted");
     }));
   }
 

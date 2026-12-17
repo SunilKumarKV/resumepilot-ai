@@ -432,3 +432,17 @@ The original baseline totals are unchanged. See [Resume builder and exports](res
 | 67–73 | Two templates, a live preview, keyboard section and entry ordering, and supported typography and accent settings are available. Drag-and-drop ordering and unrestricted layout controls remain outside this change. |
 | 74–76, 78–79 | [Private export routes](../apps/api/src/documents/resume-editor.controller.ts) render the selected snapshot as selectable-text PDF and Word DOCX. [Tests](../apps/api/test/features.test.mjs) cover older snapshots, preserved URL links, access checks, and DOCX re-import. |
 | 77 | Secure sharing links remain scheduled for PR 28. |
+
+## Changes in PR 28
+
+The original baseline totals are unchanged. [Resume sharing and data lifecycle](resume-sharing-privacy.md) records deployment dependencies.
+
+| IDs | PR 28 status and evidence |
+| --- | --- |
+| 77 | Implemented. [Share routes](../apps/api/src/privacy/shares.module.ts) bind digest-only links to one saved version and enforce expiry, revocation and download permissions. Chromium covers a signed-out view and revoked access. |
+| 148–155, 159–160 | Existing password, session, Origin and ownership controls remain in place. Public responses contain only a deliberately shared snapshot. URL fragments, no-referrer headers and no-store responses reduce disclosure. |
+| 156 | Scanner integration implemented through the [shared upload adapter](../apps/api/src/resumes/document-scanner.ts). Synthetic rejection and outage tests pass. Production ClamAV configuration and signature freshness require verification. |
+| 157–158 | Encryption at rest and hosted TLS require deployment evidence. |
+| 161–162 | Deletion invalidates share links through database cascades. Verification covers version and account deletion and existing report/application behavior. |
+| 163 | Live database behavior is documented. Deployment backup periods, restore procedures and scheduled pruning remain unverified. |
+| 164–165 | Versioned per-action consent and minimal database audit events are implemented. Verify operator access and retention in deployment. |
