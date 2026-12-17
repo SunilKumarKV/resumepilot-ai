@@ -11,10 +11,10 @@ import { emptyExtraction } from "../dist/analysis/schema.js";
 import { DatabaseService } from "../dist/database/database.module.js";
 
 const facts = { title: "Campus timetable app" };
-async function setup(t) {
-  const previous = { AI_PROVIDER: process.env.AI_PROVIDER, AI_TIMEOUT_MS: process.env.AI_TIMEOUT_MS };
-  process.env.AI_PROVIDER = "fake";
-  process.env.AI_TIMEOUT_MS = "150";
+async function setup(t, overrides = {}) {
+  const configuration = { AI_PROVIDER: "fake", AI_TIMEOUT_MS: "150", ...overrides };
+  const previous = Object.fromEntries(Object.keys(configuration).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, configuration);
   let app;
   try {
     app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
@@ -239,4 +239,122 @@ test("builder snapshots survive edits and restore, with selectable PDF and re-im
   assert.equal(uploaded.status, 201);
   const reimported = await (await request(`/resumes/${(await uploaded.json()).id}`, { cookie: owner.cookie })).json();
   assert.match(reimported.extractedText, /Synthetic version one[\s\S]*Projects[\s\S]*Campus timetable app[\s\S]*Skills[\s\S]*TypeScript/u);
+});
+
+test("shared versions are pinned, expiring, revocable and limited to their public fields", async (t) => {
+  const { request, owner, other, resume, db } = await setup(t);
+  const consent = await request(`/resumes/${resume.id}/analysis`, { method: "POST", cookie: owner.cookie, body: { consent: true, provider: "fake" } });
+  assert.equal(consent.status, 200);
+  const event = await db.privacyEvent.findFirstOrThrow({ where: { userId: owner.id, action: "consent_fake_resume" } });
+  assert.equal(event.policy, "2026-12-17.1");
+  assert.deepEqual(Object.keys(event).sort(), ["action", "createdAt", "id", "policy", "userId"]);
+  const path = `/resume-editor/${resume.id}`;
+  const createVersion = await request(`${path}/versions`, { cookie: owner.cookie, method: "POST", body: { revision: 0 } });
+  assert.equal(createVersion.status, 201);
+  const version = await createVersion.json();
+  const shares = `/resume-editor/${version.id}/shares`;
+  const create = (cookie, download = false, target = shares) => request(target, {
+    method: "POST", cookie, body: { hours: 1, download, confirmed: true },
+  });
+  assert.equal((await create(other.cookie)).status, 404);
+  assert.equal((await create(owner.cookie, false, `${path}/shares`)).status, 400);
+  const issued = await (await create(owner.cookie)).json();
+  assert.match(issued.token, /^[A-Za-z0-9_-]{43}$/u);
+  const record = await db.resumeShare.findUniqueOrThrow({ where: { id: issued.id } });
+  assert.notEqual(record.digest, issued.token);
+  assert.equal(record.digest.length, 64);
+  const list = await request(shares, { cookie: owner.cookie });
+  assert.ok(!(await list.text()).includes(issued.token));
+  const view = (token) => request("/shared-resume/view", { method: "POST", body: { token } });
+  const download = (token, format = "pdf") => request("/shared-resume/download", { method: "POST", body: { token, format } });
+  const reply = await view(issued.token);
+  assert.match(reply.headers.get("cache-control"), /no-store/u);
+  assert.equal(reply.headers.get("referrer-policy"), "no-referrer");
+  const original = await reply.json();
+  assert.deepEqual(Object.keys(original).sort(), ["content", "download", "expiresAt"]);
+  assert.deepEqual(Object.keys(original.content).sort(), ["order", "sections", "settings", "summary", "title"]);
+  assert.equal((await download(issued.token)).status, 404);
+
+  const draft = await (await request(path, { cookie: owner.cookie })).json();
+  await request(path, { method: "PATCH", cookie: owner.cookie, body: {
+    revision: draft.revision, sections: draft.sections, title: "Private draft change",
+  } });
+  assert.deepEqual(await (await view(issued.token)).json(), original);
+
+  const revoke = (cookie) => request(`${shares}/${issued.id}/revoke`, { method: "POST", cookie });
+  assert.equal((await revoke(other.cookie)).status, 404);
+  assert.equal((await revoke(owner.cookie)).status, 204);
+  assert.equal((await revoke(owner.cookie)).status, 204);
+  assert.equal((await view(issued.token)).status, 404);
+  const enabled = await (await create(owner.cookie, true)).json();
+  assert.equal((await download(enabled.token)).headers.get("content-type"), "application/pdf");
+  assert.match((await download(enabled.token, "docx")).headers.get("content-type"), /wordprocessingml/u);
+  await db.resumeShare.update({ where: { id: enabled.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+  assert.equal((await view(enabled.token)).status, 404);
+  assert.equal((await download(enabled.token)).status, 404);
+  const job = await request("/jobs", { method: "POST", cookie: owner.cookie, body: {
+    title: "Synthetic sharing job", description: "Synthetic comparison", requiredSkills: ["Git"],
+  } }).then((response) => response.json());
+  const selection = { resumeId: version.id, jobId: job.id, jobSource: "private" };
+  const comparison = await request("/compare", { method: "POST", cookie: owner.cookie, body: selection }).then((response) => response.json());
+  const saved = await request("/saved-analyses", { method: "POST", cookie: owner.cookie, body: {
+    ...selection, comparisonToken: comparison.comparisonToken, requestId: randomUUID(),
+  } });
+  assert.equal(saved.status, 200);
+  const report = await saved.json();
+  const deleted = await (await create(owner.cookie, true)).json();
+  assert.equal((await request(`/resumes/${version.id}`, { method: "DELETE", cookie: owner.cookie })).status, 204);
+  assert.equal((await view(deleted.token)).status, 404);
+  assert.equal(await db.resumeShare.count({ where: { resumeId: version.id } }), 0);
+  assert.equal((await request(`/saved-analyses/${report.id}`, { cookie: owner.cookie })).status, 404);
+
+  const second = await request(`${path}/versions`, { cookie: owner.cookie, method: "POST", body: { revision: 1 } }).then((response) => response.json());
+  const whenAccountDeleted = await (await create(owner.cookie, true, `/resume-editor/${second.id}/shares`)).json();
+  const deletion = await request("/account", { method: "DELETE", cookie: owner.cookie, body: { currentPassword: "Synthetic-Project-2026" } });
+  assert.equal(deletion.status, 204);
+  assert.equal((await view(whenAccountDeleted.token)).status, 404);
+  assert.equal(await db.resumeShare.count({ where: { resumeId: second.id } }), 0);
+});
+
+test("document scan errors reject before parsing and wipe the upload buffer", async () => {
+  const { UploadScan } = await import("../dist/resumes/document-scanner.js");
+  const { extractUploadedDocument } = await import("../dist/resumes/document-upload.js");
+  for (const [fake, code] of [
+    [{ async scan() { return "infected"; } }, "unsafe_document"],
+    [{ async scan() { throw new Error("private scanner details"); } }, "scanner_unavailable"],
+    [null, "scanner_unavailable"],
+  ]) {
+    const file = { originalname: "test.pdf", buffer: Buffer.from("synthetic invalid parser bytes"), size: 30 };
+    await assert.rejects(extractUploadedDocument(new UploadScan(fake, { UPLOAD_SCAN_REQUIRED: true }), file),
+      (error) => error.getResponse().code === code);
+    assert.ok(file.buffer.every((byte) => byte === 0));
+  }
+});
+
+test("both upload routes reject an unsafe document or scanner outage without persisting data", async (t) => {
+  const { createServer } = await import("node:net");
+  let unavailable = false;
+  const scanner = createServer((socket) => {
+    socket.on("error", () => {});
+    if (unavailable) socket.destroy();
+    else socket.once("data", () => socket.end("stream: synthetic signature FOUND\0"));
+  });
+  await new Promise((resolve) => scanner.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => scanner.close(resolve)));
+  const { db, owner, request } = await setup(t, {
+    CLAMD_HOST: "127.0.0.1", CLAMD_PORT: String(scanner.address().port), UPLOAD_SCAN_REQUIRED: "true",
+  });
+  const before = await db.resume.count({ where: { userId: owner.id } });
+  for (const [mode, status, code] of [[false, 422, "unsafe_document"], [true, 503, "scanner_unavailable"]]) {
+    unavailable = mode;
+    for (const endpoint of ["/resumes", "/jobs/extract-document"]) {
+      const body = new FormData();
+      body.set("file", new Blob(["Synthetic content that would fail PDF parsing"]), "fixture.pdf");
+      const reply = await request(endpoint, { cookie: owner.cookie, method: "POST", body });
+      assert.equal(reply.status, status);
+      assert.equal((await reply.json()).code, code);
+    }
+  }
+  assert.equal(await db.resume.count({ where: { userId: owner.id } }), before);
+  assert.equal(await db.jobDescription.count({ where: { userId: owner.id } }), 0);
 });

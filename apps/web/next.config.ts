@@ -7,9 +7,13 @@ const nextConfig: NextConfig = {
   experimental: { agentUpgrade: false, proxyTimeout: 120_000 },
   async headers() {
     const noIndex = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
-    return publicSite().indexable
+    const indexing = publicSite().indexable
       ? privateRoutes.map((path) => ({ source: `${path}/:path*`, headers: noIndex }))
       : [{ source: "/:path*", headers: noIndex }];
+    const share = [...noIndex, { key: "Referrer-Policy", value: "no-referrer" },
+      { key: "Cache-Control", value: "private, no-store" }];
+    return [...indexing, ...["/shared-resume", "/api/shared-resume/:path*", "/api/resume-editor/:id/shares/:path*"]
+      .map((source) => ({ source, headers: share }))];
   },
   async rewrites() {
     const origin = apiOrigin();
@@ -29,6 +33,10 @@ const nextConfig: NextConfig = {
       "/resume-editor/:id/pdf",
       "/resume-editor/:id/docx",
       "/resume-editor/:id/restore",
+      "/resume-editor/:id/shares",
+      "/resume-editor/:id/shares/:shareId/revoke",
+      "/shared-resume/view",
+      "/shared-resume/download",
       "/notifications",
       "/notifications/preferences",
       "/notifications/read-all",

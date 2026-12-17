@@ -1,3 +1,4 @@
+import { recordPrivacyEvent } from "../privacy/privacy-event.js";
 import { editorialOptions, resumeQuality, selectEditorial } from "./resume-quality.js";
 import { jobAnalysisRequest, verifyJobDraft } from "../jobs/job-analysis.js";
 import {
@@ -151,6 +152,7 @@ export class AnalysisService {
       if (!resume) throw missingResume();
       const text = prepareResume(resume.extractedText);
       if (!text) throw new UnprocessableEntityException("This resume has no usable text after contact and instruction filtering.");
+      await recordPrivacyEvent(this.db, userId, `consent_${this.provider.name}_resume`);
       const extraction = await this.extract(this.provider, text, resume.extractedText);
 
       let count: number;
@@ -201,6 +203,7 @@ export class AnalysisService {
     this.limit(userId);
     const ai = this.provider;
     const facts = { title, problem, tools, contribution, result, measurement };
+    await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_coach`);
     const bullets = await this.withProvider(
       async (signal) => reviewBullets(await ai.draftProject(facts, signal), facts),
       "Project drafting took too long. Retry Generate Bullets. Your details are still in the form.",
@@ -248,6 +251,7 @@ export class AnalysisService {
         minimumExperienceYears: requirements.minimumExperienceYears,
       },
     };
+    await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_tailoring`);
     const suggestions = await this.withProvider(
       async (signal) => reviewTailoring(await ai.tailor(submitted, signal), facts),
       "Drafting took too long. Retry Generate draft.",
@@ -289,6 +293,7 @@ export class AnalysisService {
     if (ai.name !== selection.provider) throw new ConflictException("The provider changed. Reload and review the transfer.");
     this.limit(userId);
     const role = prepareResume(title);
+    await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_cover_letter`);
     const suggestions = await this.withProvider((signal) => ai.tailor({
       facts, requirements: { title: role, requiredSkills: requiredSkills.map(prepareResume), preferredSkills: preferredSkills.map(prepareResume),
         minimumExperienceYears: job?.minimumExperienceYears ?? null, ...(description && { context: prepareResume(description).slice(0, 4000) }) },
@@ -370,6 +375,7 @@ export class AnalysisService {
     }
 
     this.limit(userId);
+    await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_interview`);
     const questions = await this.withProvider(
       async (signal) => reviewPractice(await ai.interviewPractice(facts, signal), facts),
       "Interview practice took too long. Retry Generate Questions with your current selections.",
@@ -410,6 +416,7 @@ export class AnalysisService {
     const options = editorialOptions(resume.extractedText, profile);
     if (!options.length) return { suggestions: [], editVersion: resume.analysis?.editVersion ?? 0 };
     this.limit(userId);
+    await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_editorial`);
     const suggestions = await this.withProvider(
       async (signal) => selectEditorial(await ai.editorial(options.map(({ id, kind, original }) => ({ id, kind, excerpt: original })), signal), options),
       "Editorial feedback timed out. Try again.",
@@ -430,6 +437,7 @@ export class AnalysisService {
     const { description, provider } = parsed.data;
     if (provider !== ai.name) throw new ConflictException("The provider changed. Reload and review the transfer.");
     this.limit(userId);
+    await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_job`);
     return this.withProvider(
       async (signal) => verifyJobDraft(await ai.analyzeJob(description, signal), description),
       "Job analysis timed out. Retry or enter the requirements manually.",

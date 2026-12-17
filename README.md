@@ -83,6 +83,10 @@ Select **Analyze Job Description** and confirm the transfer to draft requirement
 
 Edit the draft, select **Save job description**, then use **Compare this job**. Paste, document preview, editing and saving work with `AI_PROVIDER=disabled`. Use labeled synthetic lines such as `Title:` and `Required skills:` with the deterministic fake provider.
 
+### Resume sharing and upload privacy
+
+Share a saved version from the resume editor with an expiring, revocable link. See [sharing and data lifecycle](docs/resume-sharing-privacy.md) for scanner setup, AI disclosures and deployment checks.
+
 ### Resume builder and exports
 
 Start a blank resume, import a reviewed PDF or DOCX profile, or duplicate an existing resume in the builder. Drafts autosave and saved versions retain their content and formatting. See [Resume builder and exports](docs/resume-builder.md) for version restoration, templates, and PDF and DOCX downloads.

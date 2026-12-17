@@ -190,7 +190,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
             disabled={busy || Boolean(confirmation)} ref={fileInput} className="sr-only"
             aria-describedby={error ? "resume-file-hint resume-file-error" : "resume-file-hint"} aria-invalid={Boolean(error)}
             onChange={(event) => choose(event.currentTarget.files)} />
-          <p id="resume-file-hint" className="text-sm text-ink-muted">Drop a text-based PDF or DOCX up to 5 MiB, or choose it from your device.</p>
+          <p id="resume-file-hint" className="text-sm text-ink-muted">Drop a text-based PDF or DOCX up to 5 MiB, or choose it from your device. <Link className={linkClass} href="/data-privacy">What we store</Link></p>
           <Button variant="secondary" onClick={() => fileInput.current?.click()} disabled={busy || Boolean(confirmation)}>
             <Upload aria-hidden="true" className="size-4" /> Choose file
           </Button>

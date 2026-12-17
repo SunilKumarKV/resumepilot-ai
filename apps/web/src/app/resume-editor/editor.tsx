@@ -10,6 +10,8 @@ import { Input } from "../../components/ui/input";
 import { Select } from "../../components/ui/select";
 import { Textarea } from "../../components/ui/textarea";
 import { linkClass } from "../../components/form-feedback";
+import { ResumePreview } from "./resume-preview";
+import { ShareVersion } from "./share-version";
 import { candidateApi } from "../../lib/candidate-api";
 
 const labels = { skills: "Skills", education: "Education", projects: "Projects", internships: "Internships", workExperience: "Work experience", certifications: "Certifications" };
@@ -19,7 +21,7 @@ const accents = { ink: "Ink", teal: "Teal", navy: "Navy" };
 type Section = keyof typeof labels;
 type Entry = { name: string; details: string | null; bullets: string[] };
 type Settings = { template: keyof typeof templates; typography: keyof typeof fonts; accent: keyof typeof accents };
-type Content = { title: string; summary: string; sections: Record<Section, Entry[]>; order: Section[]; settings: Settings };
+export type Content = { title: string; summary: string; sections: Record<Section, Entry[]>; order: Section[]; settings: Settings };
 type Version = { id: string; fileName: string; createdAt: string; immutable: boolean; archived: boolean };
 type SaveInfo = { revision: number; readiness: { score: number | null } };
 export type Draft = Content & SaveInfo & { versions: Version[]; immutable: boolean; rootId: string };
@@ -31,29 +33,6 @@ function move<T>(items: T[], from: number, direction: -1 | 1) {
   return next;
 }
 
-function Preview({ content }: { content: Content }) {
-  const { template, typography, accent } = content.settings;
-  const colors = { ink: "text-slate-900", teal: "text-teal-900", navy: "text-blue-900" };
-  const sizes = { compact: "text-xs", standard: "text-sm", large: "text-base" };
-  const modern = template === "modern";
-  return <section aria-label="Live resume preview" className="min-w-0 rounded-xl border border-border p-3 xl:sticky xl:top-24">
-    <h2 className="mb-2 font-semibold">Live preview</h2>
-    <div className={`space-y-4 rounded border border-slate-200 bg-white p-4 text-slate-900 wrap-anywhere sm:p-6 ${sizes[typography]}`}>
-      <h3 className={`font-semibold ${colors[accent]} ${modern ? "border-b border-current pb-2 text-center text-2xl" : "text-xl"}`}>
-        {content.title || "Resume title"}
-      </h3>
-      {content.summary && <div><h4 className={`font-semibold ${colors[accent]}`}>Summary</h4><p className="whitespace-pre-wrap">{content.summary}</p></div>}
-      {content.order.filter((section) => content.sections[section].length > 0).map((section) => <div key={section}>
-        <h4 className={`mb-1 font-semibold ${colors[accent]}`}>{labels[section]}</h4>
-        {content.sections[section].map(({ name, details, bullets }, index) => <div key={index} className="mb-2">
-          <p className="font-medium">{name || "Untitled entry"}</p>
-          {details && <p className="whitespace-pre-wrap">{details}</p>}
-          {bullets.some(Boolean) && <ul className="list-disc pl-5">{bullets.map((line, at) => line ? <li key={at}>{line}</li> : null)}</ul>}
-        </div>)}
-      </div>)}
-    </div>
-  </section>;
-}
 
 export function Editor({ id, initial }: { id: string; initial: Draft }) {
   const router = useRouter();
@@ -215,7 +194,7 @@ export function Editor({ id, initial }: { id: string; initial: Draft }) {
           }}>Add section</Button>
         </div>}
       </div>}
-      <Preview content={content} />
+      <ResumePreview content={content} />
     </div>
 
     <section aria-labelledby="editor-readiness">
@@ -233,6 +212,7 @@ export function Editor({ id, initial }: { id: string; initial: Draft }) {
         <a className={linkClass} href={`/api/resume-editor/${id}/docx`}>Download resume DOCX</a>
       </>}
     </div>
+    {immutable && <ShareVersion id={id} />}
     <section aria-labelledby="version-history"><h2 id="version-history" className="font-semibold">Version history</h2>
       <ul className="mt-2 space-y-2">{versions.map((version) => <li key={version.id} className="wrap-anywhere">
         {dirty ? version.fileName : <Link className={linkClass} href={`/resume-editor?resumeId=${version.id}`}>{version.fileName}</Link>}

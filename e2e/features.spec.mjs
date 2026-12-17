@@ -247,6 +247,31 @@ test("imports a builder draft, reorders it and exports a restored immutable vers
   await expect(page).not.toHaveURL(earlierURL);
   await expect(preview.getByRole("heading", { name: "Builder first" })).toBeVisible();
 
+  await test.step("share the saved version with a signed-out recipient, then revoke it", async () => {
+    const shares = page.getByRole("region", { name: "Share saved version" });
+    await shares.getByLabel(/I reviewed the version/).check();
+    await shares.getByRole("button", { name: "Create share link" }).click();
+    const issued = shares.getByLabel("New share link");
+    await expect(issued).toHaveValue(/shared-resume#/u);
+    const link = await issued.inputValue();
+    const recipient = await page.context().browser().newContext();
+    try {
+      const anonymous = await recipient.newPage();
+      const response = await anonymous.goto(link);
+      expect(response.headers()["referrer-policy"]).toBe("no-referrer");
+      await expect(anonymous.getByRole("region", { name: "Shared resume preview" })).toContainText("Builder first");
+      await expect(anonymous.getByRole("heading", { name: "Builder second" })).toHaveCount(0);
+      await expect(anonymous.getByRole("button", { name: "Download PDF" })).toHaveCount(0);
+      expect(anonymous.url()).not.toContain("#");
+      await shares.getByRole("button", { name: "Revoke link" }).click();
+      await expect(shares.getByText("Share link revoked.")).toBeVisible();
+      await anonymous.goto(link);
+      await expect(anonymous.getByRole("main").getByRole("alert")).toContainText("This resume link is unavailable");
+    } finally {
+      await recipient.close();
+    }
+  });
+
   const pdf = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download resume PDF" }).click();
   expect((await pdf).suggestedFilename()).toBe("resumepilot-resume.pdf");

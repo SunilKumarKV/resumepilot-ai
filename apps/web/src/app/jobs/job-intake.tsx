@@ -4,7 +4,7 @@ import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { candidateApi } from "../../lib/candidate-api";
 import { expireSession } from "../../lib/session-feedback";
-import { readError } from "../../components/form-feedback";
+import { linkClass, readError } from "../../components/form-feedback";
 import { Button } from "../../components/ui/button";
 import { Field } from "../../components/ui/field";
 import { Input } from "../../components/ui/input";
@@ -125,6 +125,7 @@ export function JobIntake({ description, onDocument, onAnalysis, onBusyChange }:
               onChange={(event) => setConsent(event.target.checked)} />
             {provider === "gemini" ? "Send only the job description text to Gemini for analysis." : "Analyze with the local demo provider. This sends no text to an external provider."}
           </label>
+          <a className={linkClass} href="/data-privacy">AI data use</a>
           <Button variant="secondary" loading={operation === "analyze"} disabled={!description.trim() || !consent || Boolean(operation)}
             onClick={analyze}>Analyze Job Description</Button>
         </div>}
