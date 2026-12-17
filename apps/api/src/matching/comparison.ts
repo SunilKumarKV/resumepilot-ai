@@ -6,6 +6,7 @@ import { review } from "../analysis/schema.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { campusJobWhere } from "../placement/access.js";
 import { explainGaps } from "./gaps.js";
+import { reviewedEvidence } from "./reviewed-evidence.js";
 import { scoreMatch } from "./score.js";
 
 export const comparisonInput = z.strictObject({
@@ -48,21 +49,23 @@ export function comparisonJob(db: Prisma.TransactionClient, userId: string, { jo
   if (jobSource === "campus") return db.campusJob.findUnique({ where: { id: jobId, ...campusJobWhere(userId) }, select });
   return jobSource === "sample"
     ? db.catalogJob.findUnique({ where: { id: jobId }, select })
-    : db.jobDescription.findUnique({ where: { id: jobId, userId }, select: { ...select, practice: true } });
+    : db.jobDescription.findUnique({ where: { id: jobId, userId }, select: { ...select, practice: true, requirements: true } });
 }
 
 export function evaluateComparison(
   resume: { id: string; fileName: string },
   { jobId, jobSource }: JobSelection,
-  requirements: Parameters<typeof scoreMatch>[1],
+  requirements: Parameters<typeof scoreMatch>[1] & { reviewedRequirements?: unknown; requirements?: unknown },
   profile: EffectiveProfile,
 ) {
   const match = scoreMatch(profile, requirements);
+  const evidence = reviewedEvidence(profile, requirements, requirements.reviewedRequirements ?? requirements.requirements);
   return {
     resume,
     job: { id: jobId, title: requirements.title, source: jobSource },
     ...match,
     gaps: explainGaps(match),
+    ...(evidence && { reviewedEvidence: evidence }),
   };
 }
 
@@ -76,12 +79,15 @@ export async function buildComparison(db: Prisma.TransactionClient, userId: stri
 
   const { profile, schemaVersion, revision } = effectiveProfile(resume.analysis);
   const { updatedAt, title, requiredSkills, preferredSkills, minimumExperienceYears, experienceNote } = job;
-  const requirements = { title, requiredSkills, preferredSkills, minimumExperienceYears, experienceNote };
+  const reviewedRequirements = "requirements" in job ? job.requirements : null;
+  const requirements = { title, requiredSkills, preferredSkills, minimumExperienceYears, experienceNote,
+    ...(reviewedRequirements ? { reviewedRequirements } : {}),
+  };
   const practice = input.jobSource === "sample" || ("practice" in job && job.practice === true);
   const result = evaluateComparison({ id: resumeId, fileName: resume.fileName }, input, requirements, profile);
 
-  // Excerpts belong in the scored evidence only. Preserve the profile values the
-  // current policy can read, without copying the resume or unrelated sections.
+  // Excerpts belong in the result evidence. Preserve the profile values the
+  // scoring policy can read, without copying the resume or unrelated sections.
   const role = ({ name, details }: { name: string; details: string | null }) => ({ name, details });
   const snapshot = {
     schemaVersion: 1,

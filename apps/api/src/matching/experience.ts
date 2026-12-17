@@ -1,5 +1,6 @@
 import { normalizeEvidence } from "../analysis/schema.js";
 import type { ProfileEntry } from "../analysis/schema.js";
+import { phraseBoundary } from "./skills.js";
 
 const months = [
   "january", "february", "march", "april", "may", "june",
@@ -26,12 +27,6 @@ function ranges(entry: ProfileEntry): Interval[] {
       end: monthNumber(to) + 1, // The stated end month is included.
     })).filter(({ start, end }) => start >= 1900 * 12 && start < end),
   );
-}
-
-function phraseBoundary(phrase: string): RegExp {
-  const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  // Treat language-name punctuation as part of a token, e.g. C and C++.
-  return new RegExp(`(?<![\\p{L}\\p{N}_+#])${escaped}(?![\\p{L}\\p{N}_+#])`, "u");
 }
 
 function monthLabel(index: number): string {

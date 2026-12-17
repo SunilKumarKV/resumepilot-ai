@@ -43,6 +43,15 @@ class AnalysisController {
     return this.analysis.generate(checkedId(id), request.candidate.id, body);
   }
 
+  @Post("editorial")
+  @HttpCode(200)
+  @UseGuards(OriginGuard)
+  @Header("Cache-Control", "private, no-store")
+  @RateLimit("ai")
+  editorial(@Req() request: SessionRequest, @Param("id") id: string, @Body() body: unknown) {
+    return this.analysis.editorial(checkedId(id), request.candidate.id, body);
+  }
+
   @Post("project-coach")
   @HttpCode(200)
   @UseGuards(OriginGuard)

@@ -21,6 +21,8 @@ type ExperienceComponent = Weight & {
   reason: string;
   evidence: Array<Evidence & { from: string; to: string }>;
 };
+type ReviewedOutcome = { name: string; status: "evidenced" | "unevidenced" | "ambiguous"; reason: string; excerpts: string[] };
+
 export type MatchResult = {
   resume: { id: string; fileName: string };
   job: { id: string; title: string; source: "private" | "sample" | "campus" };
@@ -31,6 +33,7 @@ export type MatchResult = {
   applicableBaseWeight: number;
   rawPoints: number;
   gaps: GapGroup[];
+  reviewedEvidence?: { education: ReviewedOutcome[]; keywords: ReviewedOutcome[] };
   components: { required: SkillComponent; preferred: SkillComponent; experience: ExperienceComponent };
 };
 
@@ -128,6 +131,19 @@ function CoverageBars({ components }: { components: MatchResult["components"] })
   </dl>;
 }
 
+function ReviewedEvidence({ title, items }: { title: string; items: ReviewedOutcome[] }) {
+  if (!items.length) return null;
+  return <section aria-label={title} className="rounded-lg border border-border p-4">
+    <h3 className="font-semibold">{title}</h3>
+    <p className="text-sm text-ink-muted">Evidence for review. This breakdown adds no score points.</p>
+    <ul className="mt-3 space-y-3">{items.map(({ name, status, reason, excerpts }) => <li key={name} className="wrap-anywhere">
+      <p className="font-medium">{name} · {status === "ambiguous" ? "Review needed" : status === "evidenced" ? "Evidenced" : "Unevidenced"}</p>
+      <p className="text-sm">{reason}</p>
+      {excerpts.map((excerpt) => <blockquote key={excerpt} className="mt-1 border-l-2 border-link pl-3 text-sm">{excerpt}</blockquote>)}
+    </li>)}</ul>
+  </section>;
+}
+
 export function MatchResultView({ result, example = false }: { result: MatchResult; example?: boolean }) {
   const { required, preferred, experience } = result.components;
   const points = [required, preferred, experience].filter((component) => component.coverage !== null)
@@ -159,6 +175,10 @@ export function MatchResultView({ result, example = false }: { result: MatchResu
       <SkillBreakdown title="Required skills" component={required} />
       <SkillBreakdown title="Preferred skills" component={preferred} />
       <ExperienceBreakdown component={experience} />
+      {result.reviewedEvidence && <>
+        <ReviewedEvidence title="Education evidence" items={result.reviewedEvidence.education} />
+        <ReviewedEvidence title="Keyword evidence" items={result.reviewedEvidence.keywords} />
+      </>}
     </section>
   );
 }

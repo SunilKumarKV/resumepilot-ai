@@ -407,3 +407,16 @@ Baseline rows and totals are unchanged. These updates apply to candidate-owned J
 | 37–40 | Implemented in code. Education, responsibilities, industry and keywords retain excerpt-backed drafts and editable saved review notes. They do not change the current scoring rules. |
 
 The [API tests](../apps/api/test/jobs.test.mjs) cover the fake provider, invalid or unsupported output, private saving, and manual entry with AI disabled. Live Gemini output quality was not part of local verification.
+
+## Changes in PR 26
+
+The original baseline counts remain unchanged. See the [Resume Quality rubric and matching policy](resume-quality-matching.md) for the worked examples and limits.
+
+| IDs | PR 26 evidence and remaining coverage |
+| --- | --- |
+| 15–19 | Structured analysis and ATS Readiness remain separate. Resume Quality scores section and contribution signals; the reviewed keyword breakdown explains evidenced and unevidenced terms. Broader keyword optimization remains partial. |
+| 20–23, 26, 28–30 | Optional [editorial feedback](../apps/api/src/analysis/resume-quality.ts) covers selected grammar and wording patterns, action phrasing, summaries and requests for verifiable outcomes. It explains strengths and prioritized improvements. Comprehensive copyediting, spelling detection, and a complete action-verb recommendation system remain partial. |
+| 24–25, 27 | The quality review adds text signals and recognizes academic work. Layout analysis remains partial; relevant experience scoring keeps its existing dated-evidence rules. |
+| 31–40 | PR 25 intake and extraction remain the source of candidate-reviewed job fields. Matching now consumes reviewed education and keywords. |
+| 41–47, 49–53 | [Matching evidence](../apps/api/src/matching/reviewed-evidence.ts) checks education, explicit alternatives and keywords without contributing numeric weight. [Tests](../apps/api/test/resume-quality.test.mjs) cover fresher evidence, ambiguity and aliases. The existing scoring and recommendation routes retain policy 1.0.0, and history tests verify stable snapshots. |
+| 48 | Semantic matching and embeddings remain scheduled for PR 34. |

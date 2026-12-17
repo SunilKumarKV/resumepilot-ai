@@ -165,3 +165,49 @@ test("saves a manual pasted job when the UI reports AI disabled", async ({ page,
   await page.getByRole("button", { name: "Save job description" }).click();
   await expect(page.getByRole("main").getByText("Job description saved.", { exact: true })).toBeVisible();
 });
+
+test("reviews Resume Quality and opens score-neutral job evidence alongside an older saved report", async ({ page, baseURL }) => {
+  const { headers } = await account(page, baseURL);
+  const resumeId = await resume(page, headers);
+  const analysisURL = `/api/resumes/${resumeId}/analysis`;
+  const analysis = await (await page.request.get(analysisURL)).json();
+  const sections = { ...analysis.edits,
+    education: { hidden: [], entries: [{ id: randomUUID(), name: "B.Tech", details: "Computer Science" }] },
+    skills: { hidden: [], entries: [{ id: randomUUID(), name: "JS", details: null }] },
+    projects: { hidden: [], entries: [{ id: randomUUID(), name: "Campus timetable", details: "I built a web application using JS." }] },
+  };
+  expect((await page.request.patch(analysisURL, { headers, data: { editVersion: analysis.editVersion, edits: sections } })).status()).toBe(200);
+  const fields = { title: "Synthetic quality comparison", description: "Synthetic platform role", requiredSkills: ["JavaScript", "SQL"] };
+  const job = await (await page.request.post("/api/jobs", { headers, data: fields })).json();
+  const compareURL = `/compare?resumeId=${resumeId}&jobSource=private&jobId=${job.id}`;
+  await page.goto(compareURL);
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  const result = page.getByRole("region", { name: "Resume-to-job match", exact: true });
+  await expect(result.getByLabel("Score calculation")).toContainText("50%");
+  await page.getByRole("button", { name: "Save Analysis", exact: true }).click();
+  const oldReport = page.getByRole("link", { name: "Open saved report", exact: true });
+  await expect(oldReport).toBeVisible();
+  const savedURL = await oldReport.getAttribute("href");
+
+  await page.goto(`/resumes?resumeId=${resumeId}`);
+  const quality = page.getByRole("region", { name: "Resume Quality", exact: true });
+  await expect(quality.getByText(/Assessment coverage 100/)).toBeVisible();
+  await quality.getByRole("button", { name: "Get editorial feedback" }).click();
+  await expect(quality.getByText("Action verbs", { exact: true })).toBeVisible();
+  await quality.getByRole("button", { name: "Review in profile editor" }).click();
+  await expect(page.getByLabel("Details (optional)", { exact: true })).toHaveValue("Built a web application using JS.");
+  await page.getByRole("button", { name: "Save correction", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Resume analysis", exact: true }).getByText("Correction saved.", { exact: true })).toBeVisible();
+
+  expect((await page.request.put(`/api/jobs/${job.id}`, { headers, data: {
+    ...fields, requirements: { education: "Bachelor degree in Computer Science", keywords: "JavaScript, JS, Git", experience: "", responsibilities: "", industry: "" },
+  } })).status()).toBe(200);
+  await page.goto(compareURL);
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(result.getByRole("region", { name: "Education evidence" })).toContainText("B.Tech");
+  await expect(result.getByRole("region", { name: "Keyword evidence" })).toContainText("Git · Unevidenced");
+  await expect(result.getByLabel("Score calculation")).toContainText("50%");
+  await page.goto(savedURL);
+  await expect(result.getByLabel("Score calculation")).toContainText("50%");
+  await expect(result.getByRole("region", { name: "Keyword evidence" })).toHaveCount(0);
+});
