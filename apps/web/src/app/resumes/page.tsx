@@ -23,7 +23,7 @@ export default async function ResumesPage({ searchParams }: { searchParams: Prom
     headers: { Cookie: `${session.name}=${session.value}` },
     cache: "no-store" as const,
   };
-  const response = await fetch(`${origin}/resumes`, options).catch(() => null);
+  const response = await fetch(`${origin}/resumes?includeArchived=true`, options).catch(() => null);
   if (response?.status === 401) await redirectExpiredSession();
   if (!response?.ok) {
     return (

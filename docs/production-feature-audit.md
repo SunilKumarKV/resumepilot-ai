@@ -1,0 +1,363 @@
+# Production feature audit
+
+Baseline: `ad2744edfecfa0daef9e743ceece64180c723c14` on `main`. Global IDs follow the order of the 235 roadmap items, which restart numbering in each section. Statuses reflect source and configuration evidence at the baseline. Deployment verification requires access to the named environment.
+
+Baseline totals: 85 implemented in code, 56 partial, 88 missing, 6 requiring environment verification.
+
+## 1. Core Resume Management
+
+Accounts, profiles, resumes, and analysis modules. PDF ingestion, contact detection, and draft revisions exist. DOCX upload, full personal-field extraction, and comprehensive version history remain gaps.
+
+| ID | Feature | Baseline |
+| --- | --- | --- |
+| 1 | User registration and login | Implemented in code |
+| 2 | User profile management | Implemented in code |
+| 3 | Resume upload (PDF, DOCX) | Partial |
+| 4 | Resume text extraction | Implemented in code |
+| 5 | Resume parsing into structured JSON | Implemented in code |
+| 6 | Personal information extraction | Partial |
+| 7 | Education details extraction | Implemented in code |
+| 8 | Work experience extraction | Implemented in code |
+| 9 | Skills extraction | Implemented in code |
+| 10 | Projects and certifications extraction | Implemented in code |
+| 11 | Multiple resume management | Implemented in code |
+| 12 | Resume version history | Partial |
+| 13 | Resume editing and updating | Implemented in code |
+| 14 | Resume deletion and archive functionality | Partial |
+
+## 2. AI-Powered Resume Analysis
+
+Analysis, matching, readability and readiness services. ATS diagnostics and job-specific suggestions exist. Editorial quality, grammar, action verbs, and a consolidated strengths report need work.
+
+| ID | Feature | Baseline |
+| --- | --- | --- |
+| 15 | AI-based resume analysis | Implemented in code |
+| 16 | Resume quality scoring (0–100) | Partial |
+| 17 | ATS compatibility scoring | Implemented in code |
+| 18 | Keyword optimization analysis | Partial |
+| 19 | Missing skills identification | Implemented in code |
+| 20 | Grammar and spelling detection | Missing |
+| 21 | Weak sentence identification | Missing |
+| 22 | Achievement-based content suggestions | Partial |
+| 23 | Action verb recommendations | Missing |
+| 24 | Resume formatting analysis | Partial |
+| 25 | Section completeness validation | Implemented in code |
+| 26 | Professional summary evaluation | Partial |
+| 27 | Experience relevance analysis | Partial |
+| 28 | Resume improvement recommendations | Partial |
+| 29 | Resume strengths and weaknesses report | Missing |
+| 30 | AI-generated improvement suggestions | Implemented in code |
+
+## 3. Job Description Analysis
+
+Jobs module and validated structured fields. Candidates paste descriptions and enter requirements. Automatic extraction from job content and document upload remain gaps.
+
+| ID | Feature | Baseline |
+| --- | --- | --- |
+| 31 | Job description upload | Partial |
+| 32 | Job description text extraction | Partial |
+| 33 | Job role identification | Missing |
+| 34 | Required skills extraction | Missing |
+| 35 | Preferred skills extraction | Missing |
+| 36 | Experience requirements extraction | Missing |
+| 37 | Education requirements extraction | Missing |
+| 38 | Job responsibilities extraction | Missing |
+| 39 | Industry and domain identification | Missing |
+| 40 | Job description keyword extraction | Missing |
+
+## 4. AI Resume–Job Matching Engine
+
+Matching score, evidence, gaps, shortlist, and resume ranking. Required/preferred skill gaps exist. Education matching, broader keyword extraction, and embeddings remain gaps.
+
+| ID | Feature | Baseline |
+| --- | --- | --- |
+| 41 | Resume and job description comparison | Implemented in code |
+| 42 | Resume-job match percentage | Implemented in code |
+| 43 | Skills matching analysis | Implemented in code |
+| 44 | Missing keyword detection | Partial |
+| 45 | Experience relevance matching | Implemented in code |
+| 46 | Education relevance matching | Missing |
+| 47 | Technical skill gap analysis | Implemented in code |
+| 48 | Semantic similarity matching using embeddings | Missing |
+| 49 | Job-specific resume recommendations | Implemented in code |
+| 50 | Match explanation with supporting evidence | Implemented in code |
+| 51 | Match score breakdown | Implemented in code |
+| 52 | Multiple job comparison | Implemented in code |
+| 53 | Job-specific resume ranking | Implemented in code |
+
+## 5. AI Resume Optimization
+
+Tailoring and Project Coach. Drafts support review, manual edits and fact checks. Skills-section suggestions and a general keyword workflow remain gaps.
+
+| ID | Feature | Baseline |
+| --- | --- | --- |
+| 54 | AI-generated professional summary | Implemented in code |
+| 55 | Job-specific resume rewriting | Implemented in code |
+| 56 | Experience bullet point optimization | Implemented in code |
+| 57 | ATS-friendly keyword insertion suggestions | Partial |
+| 58 | Skills section optimization | Missing |
+| 59 | Project description enhancement | Implemented in code |
+| 60 | Achievement quantification suggestions | Partial |
+| 61 | Resume content personalization | Implemented in code |
+| 62 | Job-specific resume tailoring | Implemented in code |
+| 63 | Before-and-after content comparison | Implemented in code |
+| 64 | Accept/reject AI suggestions | Implemented in code |
+| 65 | Human-in-the-loop editing | Implemented in code |
+| 66 | AI hallucination and factual consistency checks | Partial |
+
+## 6. Resume Builder
+
+Resume editor and document routes. PDF generation and downloads exist. Template selection, live layout tools, DOCX export and secure resume-sharing links remain gaps.
+
+| ID | Feature | Baseline |
+| --- | --- | --- |
+| 67 | Multiple professional resume templates | Partial |
+| 68 | ATS-friendly resume templates | Partial |
+| 69 | Drag-and-drop resume editor | Missing |
+| 70 | Real-time resume preview | Missing |
+| 71 | Section reordering | Missing |
+| 72 | Custom font and color settings | Partial |
+| 73 | Multiple resume layouts | Partial |
+| 74 | PDF resume generation | Implemented in code |
+| 75 | DOCX resume generation | Missing |
+| 76 | Resume download | Implemented in code |
+| 77 | Resume sharing through secure links | Missing |
+| 78 | Resume duplication | Partial |
+| 79 | Resume export and import | Partial |
+
+## 7. AI Interview Preparation
+
+Interview practice generates role-specific technical and behavioral prompts with answer outlines. Dedicated HR and STAR workflows, mock sessions, evaluation and a preparation plan remain gaps.
+
+| ID | Feature | Baseline |
+| --- | --- | --- |
+| 80 | Job-specific interview question generation | Implemented in code |
+| 81 | Technical interview questions | Implemented in code |
+| 82 | HR interview questions | Partial |
+| 83 | Behavioral interview questions | Implemented in code |
+| 84 | STAR-based answer suggestions | Partial |
+| 85 | AI mock interview | Missing |
+| 86 | Interview answer evaluation | Missing |
+| 87 | Communication improvement suggestions | Missing |
+| 88 | Technical knowledge gap identification | Missing |
+| 89 | Interview preparation score | Missing |
+| 90 | Personalized interview preparation roadmap | Missing |
+
+## 8. AI Career Assistant
+
+Job-gap guidance offers limited learning prompts. Career chat, salary data, goal tracking and learning plans are missing.
+
+| ID | Feature | Baseline |
+| --- | --- | --- |
+| 91 | AI career chatbot | Missing |
+| 92 | Career path recommendations | Missing |
+| 93 | Skill gap identification | Partial |
+| 94 | Learning resource recommendations | Missing |
+| 95 | Role transition recommendations | Missing |
+| 96 | Career growth suggestions | Missing |
+| 97 | Salary insights based on role and experience | Missing |
+| 98 | Career goal tracking | Missing |
+| 99 | Personalized learning roadmap | Missing |
+| 100 | Certification recommendations | Missing |
+
+## 9. Job Search and Application Tracking
+
+Live jobs, Applications and Job Alerts. Campus publishing works and an external-source contract exists. External sync, interview calendars and comprehensive application outcome analytics remain gaps.
+
+| ID | Feature | Baseline |
+| --- | --- | --- |
+| 101 | Job search dashboard | Implemented in code |
+| 102 | Job listing integration through authorized APIs | Partial |
+| 103 | Job filtering by location | Implemented in code |
+| 104 | Job filtering by experience | Implemented in code |
+| 105 | Job filtering by skills | Implemented in code |
+| 106 | Save jobs | Implemented in code |
+| 107 | Track job applications | Implemented in code |
+| 108 | Application status management | Implemented in code |
+| 109 | Interview schedule management | Missing |
+| 110 | Job deadline reminders | Implemented in code |
+| 111 | Application history | Implemented in code |
+| 112 | Job-specific resume association | Implemented in code |
+| 113 | Application success analytics | Partial |
+
+## 10. Production-Level Backend Architecture
+
+NestJS modules, session and Origin guards, error filter, job-alert worker, Prisma and upload limits. Opaque sessions are deployed in code. JWT, refresh rotation, API versioning, async AI, and OpenAPI need dedicated work.
+
+| ID | Feature | Baseline |
+| --- | --- | --- |
+| 114 | REST API architecture | Implemented in code |
+| 115 | Modular backend architecture | Implemented in code |
+| 116 | Authentication and authorization | Implemented in code |
+| 117 | JWT-based authentication | Missing |
+| 118 | Refresh token rotation | Missing |
+| 119 | Role-based access control | Partial |
+| 120 | Request validation | Implemented in code |
+| 121 | Centralized exception handling | Implemented in code |
+| 122 | API versioning | Missing |
+| 123 | Rate limiting | Partial |
+| 124 | Background job processing | Implemented in code |
+| 125 | Async AI processing | Missing |
+| 126 | File upload validation | Implemented in code |
+| 127 | Secure file storage | Partial |
+| 128 | API documentation using Swagger/OpenAPI | Missing |
+| 129 | Database indexing and query optimization | Partial |
+| 130 | Database migration management | Implemented in code |
+
+## 11. AI/LLM Engineering
+
+Gemini and fake providers, task prompts and validated structured responses exist. Embeddings, retrieval, fallbacks, accounting, evaluation, version registry and AI telemetry remain gaps.
+
+| ID | Feature | Baseline |
+| --- | --- | --- |
+| 131 | LLM integration (OpenAI or other providers) | Implemented in code |
+| 132 | Prompt engineering framework | Partial |
+| 133 | Structured JSON output generation | Implemented in code |
+| 134 | LLM response validation | Implemented in code |
+| 135 | Embedding generation | Missing |
+| 136 | Vector database integration | Missing |
+| 137 | Semantic search | Missing |
+| 138 | Retrieval-Augmented Generation (RAG) | Missing |
+| 139 | LLM fallback mechanism | Missing |
+| 140 | Token usage tracking | Missing |
+| 141 | AI response caching | Missing |
+| 142 | Model selection based on task complexity | Missing |
+| 143 | Prompt version management | Missing |
+| 144 | AI evaluation framework | Missing |
+| 145 | Hallucination monitoring | Missing |
+| 146 | LLM latency monitoring | Missing |
+| 147 | AI cost optimization | Missing |
+
+## 12. Security and Privacy
+
+Account lifecycle, ownership and private response rules, upload validation, and minimal error reporting. Hosting encryption and TLS require deployment evidence. Durable consent, retention enforcement, audit logs and malware scanning remain gaps.
+
+| ID | Feature | Baseline |
+| --- | --- | --- |
+| 148 | Password hashing | Implemented in code |
+| 149 | Secure authentication | Implemented in code |
+| 150 | Input sanitization | Partial |
+| 151 | SQL injection prevention | Implemented in code |
+| 152 | XSS protection | Partial |
+| 153 | CSRF protection where applicable | Implemented in code |
+| 154 | Secure API access | Implemented in code |
+| 155 | File type and file size validation | Implemented in code |
+| 156 | Malware scanning for uploaded files | Missing |
+| 157 | Encryption at rest | Environment verification |
+| 158 | HTTPS and TLS | Environment verification |
+| 159 | Sensitive data masking in logs | Partial |
+| 160 | User data isolation | Implemented in code |
+| 161 | Account deletion | Implemented in code |
+| 162 | Resume data deletion | Implemented in code |
+| 163 | Data retention policies | Partial |
+| 164 | Privacy consent management | Partial |
+| 165 | Audit logging | Missing |
+
+## 13. Admin Dashboard and Analytics
+
+Placement and health modules offer limited operational views and monitoring hooks. A platform-wide admin console and management workflows are missing.
+
+| ID | Feature | Baseline |
+| --- | --- | --- |
+| 166 | Admin dashboard | Missing |
+| 167 | User management | Missing |
+| 168 | Subscription management | Missing |
+| 169 | Resume processing analytics | Missing |
+| 170 | AI usage analytics | Missing |
+| 171 | API request analytics | Missing |
+| 172 | Failed processing monitoring | Partial |
+| 173 | User activity monitoring | Partial |
+| 174 | System health monitoring | Partial |
+| 175 | Model performance analytics | Missing |
+| 176 | Feedback management | Missing |
+| 177 | Prompt management | Missing |
+| 178 | Feature configuration management | Missing |
+
+## 14. Subscription and Payment Integration
+
+No billing models or payment modules. Plan and entitlement models, renewal, invoices, AI quotas, gateway sandbox integration and live credentials are separate work.
+
+| ID | Feature | Baseline |
+| --- | --- | --- |
+| 179 | Free subscription plan | Missing |
+| 180 | Premium subscription plan | Missing |
+| 181 | Monthly and yearly billing | Missing |
+| 182 | Payment gateway integration | Missing |
+| 183 | Razorpay integration for India | Missing |
+| 184 | Stripe integration for international payments | Missing |
+| 185 | Subscription renewal | Missing |
+| 186 | Payment history | Missing |
+| 187 | Invoice generation | Missing |
+| 188 | Usage-based AI limits | Missing |
+| 189 | Subscription cancellation | Missing |
+| 190 | Payment failure handling | Missing |
+
+## 15. Testing and Quality Assurance
+
+API tests, web component tests, Playwright, and CI. Synthetic fixtures and schema checks cover some AI and parsing behaviors. Quality benchmarks, load, stress and broader defensive verification are gaps.
+
+| ID | Feature | Baseline |
+| --- | --- | --- |
+| 191 | Unit testing | Implemented in code |
+| 192 | Integration testing | Implemented in code |
+| 193 | API testing | Implemented in code |
+| 194 | Frontend component testing | Implemented in code |
+| 195 | End-to-end testing | Implemented in code |
+| 196 | Authentication testing | Implemented in code |
+| 197 | File upload testing | Implemented in code |
+| 198 | AI output evaluation | Partial |
+| 199 | Resume parsing accuracy testing | Partial |
+| 200 | ATS scoring evaluation | Implemented in code |
+| 201 | Load testing | Missing |
+| 202 | Stress testing | Missing |
+| 203 | Security testing | Partial |
+| 204 | Regression testing | Implemented in code |
+
+## 16. DevOps and Production Deployment
+
+Dockerfile, Compose, GitHub Actions, Render and Vercel config, health endpoints and monitoring hook. Hosted deployment, database, ingress/TLS, backups and rollback need environment evidence. Redis and object storage are missing.
+
+| ID | Feature | Baseline |
+| --- | --- | --- |
+| 205 | Docker containerization | Implemented in code |
+| 206 | Docker Compose for local development | Implemented in code |
+| 207 | CI/CD pipeline | Implemented in code |
+| 208 | GitHub Actions integration | Implemented in code |
+| 209 | Development, staging, and production environments | Partial |
+| 210 | Cloud deployment (AWS/Azure/GCP) | Environment verification |
+| 211 | Managed database deployment | Environment verification |
+| 212 | Redis deployment | Missing |
+| 213 | Object storage integration | Missing |
+| 214 | Nginx or managed ingress | Partial |
+| 215 | Domain and SSL configuration | Environment verification |
+| 216 | Centralized application logging | Partial |
+| 217 | Error tracking | Partial |
+| 218 | Performance monitoring | Partial |
+| 219 | Automated database backups | Environment verification |
+| 220 | Disaster recovery strategy | Partial |
+| 221 | Horizontal scaling | Missing |
+| 222 | Health checks and readiness probes | Implemented in code |
+| 223 | Zero-downtime deployment strategy | Partial |
+
+## 17. Advanced AI Features
+
+Existing task-specific AI modules provide some behavior. Agent orchestration and continuous evaluation are missing. Candidate review and contextual recommendations already exist.
+
+| ID | Feature | Baseline |
+| --- | --- | --- |
+| 224 | Multi-agent AI architecture | Missing |
+| 225 | Resume analyzer agent | Partial |
+| 226 | Job analyzer agent | Missing |
+| 227 | Resume optimizer agent | Partial |
+| 228 | Career advisor agent | Partial |
+| 229 | Interview preparation agent | Partial |
+| 230 | Agent orchestration workflow | Missing |
+| 231 | Human approval checkpoints | Implemented in code |
+| 232 | Context-aware AI recommendations | Implemented in code |
+| 233 | Personalized resume intelligence | Partial |
+| 234 | AI-powered career insights | Missing |
+| 235 | Continuous evaluation of AI agents | Missing |
+
+## Changes in this branch
+
+- Feature 14 now supports reversible archiving in the resume library. An archived resume remains accessible to its owner and keeps its saved reports and application references.

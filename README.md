@@ -66,6 +66,11 @@ Sign in and open [Resumes](http://localhost:3000/resumes) to upload one unencryp
 
 Each upload gets its own ID. PostgreSQL retains the candidate association, display filename, file size, creation time, and extracted plain text. The API parses the original in memory and releases it after extraction. The library is private to the signed-in candidate, and deleting a resume removes its saved text and metadata.
 
+Use **Archive** in a resume's actions menu to move it out of the active
+library. Enable **Show archived resumes** to preview, restore, or permanently
+delete it. Saved comparisons, application links, and resume text remain
+available while the resume is archived.
+
 ### Resume readability checks
 
 See [ATS Readiness rubric and worked example](docs/ats-readiness.md) for points, coverage, and comparing two uploads.

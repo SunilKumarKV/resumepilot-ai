@@ -20,9 +20,9 @@ import { ReadabilityPanel } from "./readability-panel";
 import { ReadinessComparison } from "./readiness-comparison";
 import type { Readiness } from "./readability-panel";
 
-export type ResumeMetadata = { id: string; fileName: string; fileSize: number; createdAt: string; sourceResumeId?: string | null };
+export type ResumeMetadata = { id: string; fileName: string; fileSize: number; createdAt: string; sourceResumeId?: string | null; archivedAt?: string | null };
 export type ResumeDetail = ResumeMetadata & { extractedText: string; readiness: Readiness; tailoring?: { jobTitle: string; suggestions: { kind: string; original: string; text: string }[] } | null };
-type Operation = "upload" | "preview";
+type Operation = "upload" | "preview" | "archive";
 
 const maxFileSize = 5 * 1024 * 1024;
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
@@ -39,6 +39,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
   const [dragOver, setDragOver] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [extracting, setExtracting] = useState(false);
+  const [showArchived, setShowArchived] = useState(Boolean(initialPreview?.archivedAt));
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"recent" | "score" | "name">("recent");
   const cards = parseResumeCardState(useSyncExternalStore(subscribeResumeCards, resumeCardSnapshot, () => "{}"));
@@ -148,8 +149,23 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
     });
   }
 
+  async function changeArchive(resume: ResumeMetadata) {
+    await run("archive", async () => {
+      const restoring = Boolean(resume.archivedAt);
+      const response = await fetch(`/api/resumes/${resume.id}/archive`, {
+        method: restoring ? "DELETE" : "POST",
+      });
+      if (!await checkResponse(response)) return;
+      setResumes((current) => current.map((item) =>
+        item.id === resume.id ? { ...item, archivedAt: restoring ? null : new Date().toISOString() } : item));
+      setPreview((current) => current?.id === resume.id ? null : current);
+      toast.success(restoring ? "Resume restored." : "Resume archived.");
+    });
+  }
+
   const busy = operation !== null || deleting;
-  const shown = optimisticResumes.filter(({ fileName }) => fileName.toLowerCase().includes(query.trim().toLowerCase()))
+  const shown = optimisticResumes.filter(({ archivedAt, fileName }) =>
+    Boolean(archivedAt) === showArchived && fileName.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => {
       const recent = b.createdAt.localeCompare(a.createdAt);
       if (sort === "name") return a.fileName.localeCompare(b.fileName) || recent;
@@ -196,6 +212,10 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
 
       <section aria-labelledby="resume-library-title" className="mt-8">
         <h2 id="resume-library-title" className="text-xl font-semibold">Uploaded resumes</h2>
+        <label className="mt-3 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
+          Show archived resumes
+        </label>
         {!!optimisticResumes.length && <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_10rem]">
           <label className="text-sm font-semibold">Search resumes
             <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
@@ -206,7 +226,9 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
             </Select>
           </label>
         </div>}
-        {shown.length === 0 ? optimisticResumes.length === 0 ? (
+        {shown.length === 0 ? showArchived && !query.trim() ? (
+          <EmptyState message="No archived resumes." action={{ label: "Show active resumes", onClick: () => setShowArchived(false) }} />
+        ) : !optimisticResumes.some((resume) => Boolean(resume.archivedAt) === showArchived) ? (
           <EmptyState message="No resumes uploaded yet." action={{ label: "Select a resume PDF", onClick: () => fileInput.current?.click() }} />
         ) : <EmptyState message="No resumes match your search." action={{ label: "Clear search", onClick: () => setQuery("") }} /> : (
           <ul className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3">
@@ -236,7 +258,11 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
                       <Ellipsis aria-hidden="true" className="size-5" />
                     </summary>
                     <div className="absolute end-0 z-10 mt-1 grid w-36 gap-2 rounded-lg border border-border-strong bg-surface p-3 text-sm shadow-md">
-                      <Link className={linkClass} href={`/compare?resumeId=${resume.id}`}>Compare resume</Link>
+                      {!resume.archivedAt && <Link className={linkClass} href={`/compare?resumeId=${resume.id}`}>Compare resume</Link>}
+                      <button type="button" className={`${linkClass} text-left`}
+                        disabled={busy || Boolean(confirmation)} onClick={() => void changeArchive(resume)}>
+                        {resume.archivedAt ? "Restore" : "Archive"}
+                      </button>
                       <button type="button" className="text-left font-semibold text-danger hover:underline"
                         disabled={busy || Boolean(confirmation)} aria-label={`Delete ${resume.fileName}`}
                         onClick={() => setConfirmation(resume)}>Delete</button>

@@ -29,7 +29,7 @@ export class LiveRecommendationsController {
     const userId = request.candidate.id;
     const [resumes, profile] = await Promise.all([
       this.db.resume.findMany({
-        where: { userId, analysis: { is: { OR: [
+        where: { userId, archivedAt: null, analysis: { is: { OR: [
           { extraction: { not: Prisma.AnyNull } }, { edits: { not: Prisma.AnyNull } },
         ] } } },
         orderBy: [{ createdAt: "desc" }, { id: "asc" }], select: { id: true, fileName: true },

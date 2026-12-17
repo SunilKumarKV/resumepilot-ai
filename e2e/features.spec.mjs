@@ -19,6 +19,28 @@ async function resume(page, headers) {
   return (await upload.json()).id;
 }
 
+test("archives and restores a resume in the library", async ({ page, baseURL }) => {
+  const { headers } = await account(page, baseURL);
+  await resume(page, headers);
+  await page.goto("/resumes");
+
+  const resumeHeading = page.getByRole("heading", { name: "Draft.pdf", exact: true });
+  const archiveFilter = page.getByRole("checkbox", { name: "Show archived resumes" });
+  await page.getByLabel("Actions for Draft.pdf").click();
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(resumeHeading).toHaveCount(0);
+
+  await page.reload();
+  await archiveFilter.check();
+  await expect(resumeHeading).toBeVisible();
+  await page.getByLabel("Actions for Draft.pdf").click();
+  await page.getByRole("button", { name: "Restore", exact: true }).click();
+  await expect(resumeHeading).toHaveCount(0);
+
+  await page.reload();
+  await expect(resumeHeading).toBeVisible();
+});
+
 test("edits a draft, publishes a new version and exports a PDF", async ({ page, baseURL }) => {
   const { headers } = await account(page, baseURL);
   const id = await resume(page, headers);
