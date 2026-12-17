@@ -1,0 +1,83 @@
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { expect, test } from "@playwright/test";
+
+const password = "Synthetic-Feature-Password-2026";
+
+async function account(page, baseURL) {
+  const headers = { Origin: baseURL };
+  const email = `features-${randomUUID()}@example.test`;
+  expect((await page.request.post("/api/auth/register", { headers, data: { email, password, displayName: "Feature Candidate" } })).status()).toBe(201);
+  expect((await page.request.post("/api/auth/login", { headers, data: { email, password } })).status()).toBe(200);
+  return { email, headers };
+}
+
+async function resume(page, headers) {
+  const buffer = await readFile(new URL("../apps/api/test/fixtures/resume-text.pdf", import.meta.url));
+  const upload = await page.request.post("/api/resumes", { headers, multipart: { file: { buffer, name: "Draft.pdf", mimeType: "application/pdf" } } });
+  expect(upload.status()).toBe(201);
+  return (await upload.json()).id;
+}
+
+test("edits a draft, publishes a new version and exports a PDF", async ({ page, baseURL }) => {
+  const { headers } = await account(page, baseURL);
+  const id = await resume(page, headers);
+  await page.goto(`/resume-editor?resumeId=${id}`);
+  await page.getByLabel("Resume title").fill("Edited resume");
+  await expect(page.getByText("Draft saved.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Save as resume version" }).click();
+  await expect(page.getByRole("link", { name: "Edited resume.pdf" })).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download resume PDF" }).click();
+  expect((await download).suggestedFilename()).toBe("resumepilot-resume.pdf");
+  await page.reload();
+  await expect(page.getByLabel("Resume title")).toHaveValue("Edited resume");
+});
+
+test("generates, edits and exports a saved cover letter", async ({ page, baseURL }) => {
+  const { headers } = await account(page, baseURL);
+  const id = await resume(page, headers);
+  await page.goto(`/resume-editor?resumeId=${id}`);
+  await page.getByText("Projects (0)", { exact: true }).click();
+  await page.getByRole("button", { name: "Add entry" }).filter({ visible: true }).click();
+  await page.getByLabel("Name", { exact: true }).filter({ visible: true }).fill("Campus timetable app");
+  await expect(page.getByText("Draft saved.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Save as resume version" }).click();
+  await expect(page.getByRole("link", { name: "Draft.pdf", exact: true })).toHaveCount(2);
+  const version = await page.getByRole("link", { name: "Draft.pdf", exact: true }).first().getAttribute("href");
+  await page.goto("/cover-letters");
+  await page.getByLabel("Resume", { exact: true }).selectOption(new URL(version, baseURL).searchParams.get("resumeId"));
+  await page.getByLabel("Job", { exact: true }).selectOption("paste");
+  await page.getByLabel("Job title").fill("Junior Developer");
+  await page.getByLabel("Job description").fill("Build timetable features");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Generate cover letter" }).click();
+  await expect(page.getByLabel("Letter text")).toHaveValue(/Campus timetable app/);
+  await page.getByLabel("Letter text").fill("Candidate-approved letter");
+  await page.getByRole("button", { name: "Save edits" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download PDF" }).click();
+  expect((await download).suggestedFilename()).toBe("resumepilot-cover-letter.pdf");
+});
+
+test("opens the inbox and marks a private account notice read", async ({ page, baseURL }) => {
+  const { email, headers } = await account(page, baseURL);
+  await page.goto("/notifications");
+  await expect(page.getByText("There are no notifications yet.")).toBeVisible();
+  const response = await page.request.get("/api/notifications");
+  expect(await response.json()).toMatchObject({ unread: 0, emailEnabled: false });
+  const newPassword = `${password}-new`;
+  const change = await page.request.patch("/api/account/password", { headers, data: { currentPassword: password, password: newPassword } });
+  expect(change.status()).toBe(204);
+  expect((await page.request.post("/api/auth/login", { headers, data: { email, password: newPassword } })).status()).toBe(200);
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Your password was changed" })).toBeVisible();
+  await page.getByRole("button", { name: "Mark read", exact: true }).click();
+  await expect(page.getByText("0 unread", { exact: true })).toBeVisible();
+});
+
+test("monitoring is silent by default", async ({ page, baseURL }) => {
+  test.skip(Boolean(process.env.ERROR_MONITOR_URL || process.env.E2E_BASE_URL), "Requires default local monitoring configuration.");
+  await page.goto("/");
+  expect((await page.request.post("/api/error-monitor", { headers: { Origin: baseURL } })).status()).toBe(204);
+});

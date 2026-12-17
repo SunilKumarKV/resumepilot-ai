@@ -1,3 +1,6 @@
+import { createAccountMail } from "../accounts/mail.js";
+import { loadEnvironment } from "../config/environment.js";
+import { deliverJobAlertEmails } from "./email.js";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client.js";
 import { runJobAlerts } from "./worker.js";
@@ -10,7 +13,11 @@ if (!process.env.DATABASE_URL) {
   try {
     const { digests, deadlines, errors } = await runJobAlerts(db);
     console.log(`Job alerts: ${digests} new matches, ${deadlines} deadline reminders, ${errors} failed checks.`);
-    if (errors) process.exitCode = 1;
+    const env = loadEnvironment();
+    const driver = env.MAIL_DRIVER ?? (env.NODE_ENV === "development" ? "console" : "disabled");
+    const mailErrors = driver !== "disabled" ? await deliverJobAlertEmails(db, createAccountMail(env), env.WEB_ORIGIN) : 0;
+    if (mailErrors) console.warn("Some job alert emails could not be delivered.");
+    if (errors || mailErrors) process.exitCode = 1;
   } catch {
     console.error("Job alerts could not run. Check database connectivity and migrations.");
     process.exitCode = 1;

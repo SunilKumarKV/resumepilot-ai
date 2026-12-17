@@ -4,6 +4,8 @@ import {
   UnprocessableEntityException,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
+import { letterInput } from "../documents/document-input.js";
+import { sections } from "./schema.js";
 import { API_ENVIRONMENT } from "../config/environment.js";
 import type { Environment } from "../config/environment.js";
 import { DatabaseService } from "../database/database.module.js";
@@ -245,6 +247,52 @@ export class AnalysisService {
       "Draft suggestions could not be verified. Retry Generate draft.",
     );
     return { revision: context.token, suggestions, gaps: context.result.gaps };
+  }
+
+  async generateLetter(userId: string, body: unknown) {
+    const parsed = letterInput.safeParse(body);
+    if (!parsed.success) throw new BadRequestException("Choose a reviewed resume, job, tone and provider consent.");
+    const selection = parsed.data;
+    const resume = await ownedResume(this.db, selection.resumeId, userId);
+    if (!resume) throw missingResume();
+    const { profile } = effectiveProfile(resume.analysis);
+    const job = "jobId" in selection.job ? await comparisonJob(this.db, userId, selection.job) : null;
+    if ("jobId" in selection.job && !job) throw new NotFoundException("The selected job was not found.");
+    const pasted = "description" in selection.job ? selection.job : undefined;
+    const title = job?.title ?? pasted!.title;
+    const description = pasted?.description ?? "";
+    const requiredSkills = job?.requiredSkills ?? profile.skills.filter(({ name }) =>
+      description.toLowerCase().includes(name.toLowerCase())).map(({ name }) => name);
+    const preferredSkills = job?.preferredSkills ?? [];
+    const facts = tailoringFacts(profile, requiredSkills, preferredSkills);
+    // Include reviewed education and certifications when work evidence is sparse.
+    for (const section of sections) {
+      for (const fact of profile[section]) {
+        const text = prepareResume(fact.name);
+        if (facts.length >= 24 || !text || text.includes("[redacted]") ||
+            facts.some((existing) => existing.id === `${section}:${fact.id}`)) continue;
+        if (section === "education" || section === "certifications" || section === "skills") {
+          facts.push({ id: `${section}:${fact.id}`, section: "skills", text });
+        }
+      }
+    }
+    if (!facts.length) throw new BadRequestException("Review or add resume facts before generating a letter.");
+    const ai = this.provider;
+    if (!ai) throw new ServiceUnavailableException("Cover letters are unavailable until an AI provider is configured.");
+    if (ai.name !== selection.provider) throw new ConflictException("The provider changed. Reload and review the transfer.");
+    this.limit(userId);
+    const role = prepareResume(title);
+    const suggestions = await this.withProvider((signal) => ai.tailor({
+      facts, requirements: { title: role, requiredSkills: requiredSkills.map(prepareResume), preferredSkills: preferredSkills.map(prepareResume),
+        minimumExperienceYears: job?.minimumExperienceYears ?? null, ...(description && { context: prepareResume(description).slice(0, 4000) }) },
+    }, signal).then((output) => reviewTailoring(output, facts)),
+    "Cover letter generation timed out. Try again.", "Cover letter evidence could not be verified. Try again.");
+    const opening = selection.tone === "warm" ? "Hello," : "Dear hiring team,";
+    const closing = selection.tone === "concise" ? "Thank you for your consideration." : "Thank you for reviewing my application. I would welcome the opportunity to discuss my background.";
+    const evidence = [...new Set(suggestions.map(({ original }) => original))];
+    const letter = [opening, `I am applying for the ${role || "advertised"} role. My resume includes the following relevant background:`,
+      evidence.map((fact) => `• ${fact}`).join("\n"), closing, "Sincerely,"].join("\n\n");
+    return this.db.coverLetter.create({ data: { userId, resumeId: selection.resumeId, title, body: letter } });
   }
 
   async saveTailoring(id: string, userId: string, body: unknown) {

@@ -42,6 +42,10 @@ export default async function ResumesPage({ searchParams }: { searchParams: Prom
     <AccountLayout title="Resumes" action={<Link href="#resume-file" className={buttonStyles({ size: "sm" })}>Upload resume</Link>}>
       <Link href="/compare" className="mb-5 inline-block font-semibold text-link underline underline-offset-4">Compare a resume and job</Link>
       <Link href="/recommendations" className="mb-5 ml-4 inline-block font-semibold text-link underline underline-offset-4">Recommendations</Link>
+      <div className="mb-5 flex flex-wrap gap-4 text-sm font-semibold text-link underline underline-offset-4">
+        <Link href={preview ? `/resume-editor?resumeId=${preview.id}` : "/resume-editor"}>Open resume editor</Link>
+        <Link href="/cover-letters">Cover letters</Link>
+      </div>
       <ResumeLibrary key={preview?.id} initialResumes={resumes} initialPreview={preview} />
     </AccountLayout>
   );

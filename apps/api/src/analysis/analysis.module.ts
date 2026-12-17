@@ -93,6 +93,7 @@ class InterviewPracticeController {
 
 @Module({
   imports: [AccountsModule, DatabaseModule],
+  exports: [AnalysisService],
   controllers: [AnalysisController, InterviewPracticeController],
   providers: [
     AnalysisService,

@@ -42,7 +42,7 @@ test("audits public and signed-in routes at mobile and desktop sizes", async ({ 
   for (const [theme, width] of [["light", 360], ["dark", 1440]]) {
     await page.emulateMedia({ colorScheme: theme });
     await page.setViewportSize({ width, height: 900 });
-    for (const path of ["/dashboard", "/resumes", "/jobs", "/compare", "/applications", "/placement", "/profile", "/settings"]) {
+    for (const path of ["/dashboard", "/resumes", "/jobs", "/compare", "/applications", "/placement", "/profile", "/settings", "/cover-letters", "/resume-editor", "/notifications"]) {
       await test.step(`${theme} ${path}`, async () => {
         await page.goto(path);
         expect(new URL(page.url()).pathname).toBe(path);

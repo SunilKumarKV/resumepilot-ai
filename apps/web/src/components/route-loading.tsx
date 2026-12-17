@@ -11,6 +11,9 @@ const layouts = {
   Jobs: { wide: true, hero: "h-24", columns: "grid-cols-1", cards: 3, height: "h-16" },
   Compare: { wide: true, hero: "", columns: "grid-cols-1 sm:grid-cols-2", cards: 2, height: "h-16" },
   Applications: { wide: true, hero: "h-20", columns: "grid-cols-1", cards: 2, height: "h-32" },
+  "Cover letters": { wide: true, hero: "", columns: "grid-cols-1 lg:grid-cols-2", cards: 2, height: "h-48" },
+  "Resume editor": { wide: true, hero: "h-16", columns: "grid-cols-1", cards: 6, height: "h-12" },
+  Notifications: { wide: false, hero: "h-10", columns: "grid-cols-1", cards: 2, height: "h-24" },
   "Placement Cell": { wide: true, hero: "h-72 sm:h-52", columns: "grid-cols-1", cards: 2, height: "h-24" },
 } as const;
 

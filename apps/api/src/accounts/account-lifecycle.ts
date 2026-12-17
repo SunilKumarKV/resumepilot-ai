@@ -78,9 +78,11 @@ export class AccountLifecycle {
           if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw invalidLink();
           throw error;
         }
+        await tx.accountNotice.create({ data: { userId: record.userId, kind: record.targetEmail ? "email_changed" : "email_verified" } });
         if (record.targetEmail) await tx.accountToken.deleteMany({ where: { userId: record.userId } });
       } else {
         await tx.user.update({ where: { id: record.userId }, data: { passwordHash } });
+        await tx.accountNotice.create({ data: { userId: record.userId, kind: "password_reset" } });
         await tx.session.deleteMany({ where: { userId: record.userId } });
         await tx.accountToken.deleteMany({ where: { userId: record.userId } });
       }
@@ -100,6 +102,7 @@ export class AccountLifecycle {
       if (!updated.count) throw new ConflictException("Account changed. Try again.");
       await tx.accountToken.deleteMany({ where: { userId: id } });
       await tx.session.deleteMany({ where: { userId: id } });
+      await tx.accountNotice.create({ data: { userId: id, kind: "password_changed" } });
     }));
   }
 
@@ -118,9 +121,9 @@ export class AccountLifecycle {
       where: { id },
       select: {
         email: true, emailVerifiedAt: true, createdAt: true, profile: true,
-        resumes: { select: { id: true, fileName: true, fileSize: true, createdAt: true, sourceResumeId: true, tailoring: true,
+        resumes: { select: { id: true, fileName: true, fileSize: true, createdAt: true, sourceResumeId: true, tailoring: true, editorDraft: true,
           analysis: { select: { extraction: true, edits: true, extractedAt: true, editedAt: true } } } },
-        savedAnalyses: { omit: { comparisonToken: true, requestId: true } }, applications: true, jobs: true, savedJobSearches: true, jobNotifications: true,
+        coverLetters: true, accountNotices: true, emailJobAlerts: true, savedAnalyses: { omit: { comparisonToken: true, requestId: true } }, applications: true, jobs: true, savedJobSearches: true, jobNotifications: true,
       },
     });
   }

@@ -48,23 +48,25 @@ const environmentSchema = z
 export const API_ENVIRONMENT = Symbol("API_ENVIRONMENT");
 export type Environment = z.infer<typeof environmentSchema>;
 
+export function loadEnvironment(): Environment {
+  const result = environmentSchema.safeParse({
+    ...process.env,
+    API_PORT: process.env.API_PORT ?? process.env.PORT ?? 4000,
+  });
+  if (!result.success) {
+    const fields = result.error.issues.map((issue) =>
+      issue.path.join("."),
+    );
+    throw new Error(`Invalid API environment: ${fields.join(", ")}`);
+  }
+  return result.data;
+}
+
 @Module({
   providers: [
     {
       provide: API_ENVIRONMENT,
-      useFactory: (): Environment => {
-        const result = environmentSchema.safeParse({
-          ...process.env,
-          API_PORT: process.env.API_PORT ?? process.env.PORT ?? 4000,
-        });
-        if (!result.success) {
-          const fields = result.error.issues.map((issue) =>
-            issue.path.join("."),
-          );
-          throw new Error(`Invalid API environment: ${fields.join(", ")}`);
-        }
-        return result.data;
-      },
+      useFactory: loadEnvironment,
     },
   ],
   exports: [API_ENVIRONMENT],
