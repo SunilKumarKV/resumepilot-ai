@@ -1,6 +1,6 @@
 import {
   BadRequestException, Controller, Delete, Get, Header, HttpCode, Inject, InternalServerErrorException,
-  Module, NotFoundException, Param, PayloadTooLargeException, Post, Req, UploadedFile, UseGuards, UseInterceptors,
+  Module, NotFoundException, Param, PayloadTooLargeException, Post, Query, Req, UploadedFile, UseGuards, UseInterceptors,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { z } from "zod";
@@ -74,13 +74,17 @@ class ResumesController {
 
   @Get()
   @Header("Cache-Control", "private, no-store")
-  async list(@Req() request: SessionRequest) {
+  async list(@Req() request: SessionRequest, @Query("includeArchived") includeArchived?: string) {
     const resumes = await this.database.resume.findMany({
-      where: { userId: request.candidate.id },
+      where: { userId: request.candidate.id, ...(includeArchived === "true" ? {} : { archivedAt: null }) },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      select: { ...metadata, sourceResumeId: true },
+      select: { ...metadata, sourceResumeId: true, archivedAt: true },
     });
-    return resumes.map(({ sourceResumeId, ...resume }) => sourceResumeId ? { ...resume, sourceResumeId } : resume);
+    return resumes.map(({ sourceResumeId, archivedAt, ...resume }) => ({
+      ...resume,
+      ...(sourceResumeId && { sourceResumeId }),
+      ...(archivedAt && { archivedAt }),
+    }));
   }
 
   @Get(":id")
@@ -88,11 +92,38 @@ class ResumesController {
   async detail(@Req() request: SessionRequest, @Param("id") id: string) {
     const resume = await this.database.resume.findUnique({
       where: { id: resumeId(id), userId: request.candidate.id },
-      select: { ...metadata, extractedText: true, sourceResumeId: true, tailoring: true },
+      select: { ...metadata, extractedText: true, sourceResumeId: true, tailoring: true, archivedAt: true },
     });
     if (!resume) throw new NotFoundException("Resume not found.");
     const readability = checkReadability(resume.extractedText);
     return { ...resume, readability, readiness: assessReadiness(resume.extractedText, readability) };
+  }
+
+  @Post(":id/archive")
+  @UseGuards(OriginGuard)
+  @HttpCode(204)
+  @Header("Cache-Control", "private, no-store")
+  archive(@Req() request: SessionRequest, @Param("id") id: string) {
+    return this.setArchive(request, id, new Date());
+  }
+
+  @Delete(":id/archive")
+  @UseGuards(OriginGuard)
+  @HttpCode(204)
+  @Header("Cache-Control", "private, no-store")
+  restore(@Req() request: SessionRequest, @Param("id") id: string) {
+    return this.setArchive(request, id, null);
+  }
+
+  private async setArchive(request: SessionRequest, id: string, archivedAt: Date | null) {
+    const where = { id: resumeId(id), userId: request.candidate.id };
+    const result = await this.database.resume.updateMany({
+      where: { ...where, archivedAt: archivedAt ? null : { not: null } },
+      data: { archivedAt },
+    });
+    if (!result.count && !await this.database.resume.findUnique({ where, select: { id: true } })) {
+      throw new NotFoundException("Resume not found.");
+    }
   }
 
   @Delete(":id")

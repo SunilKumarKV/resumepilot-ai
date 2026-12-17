@@ -44,6 +44,7 @@ const nextConfig: NextConfig = {
       "/profile",
       "/resumes",
       "/resumes/:id",
+      "/resumes/:id/archive",
       "/resumes/:id/analysis",
       "/resumes/:id/analysis/project-coach",
       "/jobs",

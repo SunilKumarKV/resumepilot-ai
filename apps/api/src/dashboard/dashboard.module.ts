@@ -14,7 +14,8 @@ class DashboardController {
   @Header("Cache-Control", "private, no-store")
   async summary(@Req() request: SessionRequest) {
     const { id: userId } = request.candidate;
-    const reviewed = { userId, analysis: { is: { OR: [
+    const activeResume = { userId, archivedAt: null };
+    const reviewed = { ...activeResume, analysis: { is: { OR: [
       { extraction: { not: Prisma.AnyNull } }, { edits: { not: Prisma.AnyNull } },
     ] } } };
     const [resumes, savedAnalyses, liveApplications, practiceApplications, latest, reviewedResume, latestReport, uploads, applications] =
@@ -23,7 +24,7 @@ class DashboardController {
         this.db.savedAnalysis.count({ where: { userId } }),
         this.db.application.count({ where: { userId, sample: false } }),
         this.db.application.count({ where: { userId, sample: true } }),
-        this.db.resume.findFirst({ where: { userId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true } }),
+        this.db.resume.findFirst({ where: activeResume, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true } }),
         this.db.resume.findFirst({ where: reviewed, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true } }),
         this.db.savedAnalysis.findFirst({
           where: { userId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true },
