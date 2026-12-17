@@ -6,7 +6,7 @@ import {
   UnprocessableEntityException,
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
-import { letterInput } from "../documents/document-input.js";
+import { editorMetadata, isSavedVersion, letterInput } from "../documents/document-input.js";
 import { sections } from "./schema.js";
 import { API_ENVIRONMENT } from "../config/environment.js";
 import type { Environment } from "../config/environment.js";
@@ -56,8 +56,10 @@ export class AnalysisService {
   }
 
   private async requireResume(id: string, userId: string) {
-    if (!await this.db.resume.findUnique({ where: { id, userId }, select: { id: true } })) {
-      throw missingResume();
+    const resume = await this.db.resume.findUnique({ where: { id, userId }, select: editorMetadata });
+    if (!resume) throw missingResume();
+    if (resume.builderDraft || isSavedVersion(resume)) {
+      throw new ConflictException("Open the resume editor to edit a draft or duplicate an immutable version.");
     }
   }
 
@@ -75,13 +77,14 @@ export class AnalysisService {
   async get(id: string, userId: string) {
     const resume = await this.db.resume.findUnique({
       where: { id, userId },
-      select: { extractedText: true, analysis: { select: savedFields } },
+      select: { ...editorMetadata, extractedText: true, analysis: { select: savedFields } },
     });
     if (!resume) throw missingResume();
     const analysis = resume.analysis;
     const reviewed = review(analysis?.extraction, analysis?.edits);
     return {
       provider: this.provider?.name ?? "disabled",
+      readOnly: resume.builderDraft || isSavedVersion(resume),
       extractedAt: analysis?.extractedAt ?? null,
       editedAt: analysis?.editedAt ?? null,
       editVersion: analysis?.editVersion ?? 0,

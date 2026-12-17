@@ -37,15 +37,22 @@ function printable(value: string) {
     .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "");
 }
 
-function writeUnicode(doc: PDFKit.PDFDocument, content: string) {
-    const runs: Array<{ font: keyof typeof fontPaths; text: string }> = [];
-    for (const char of content) {
+export function writeUnicode(doc: PDFKit.PDFDocument, content: string, options?: {
+  align?: "left" | "center"; links?: { text: string; link?: string }[];
+}) {
+  const runs: Array<{ font: keyof typeof fontPaths; text: string; link?: string }> = [];
+  for (const run of options?.links ?? [{ text: content }]) {
+    for (const char of run.text) {
       const last = runs.at(-1);
       const font = last && /[\p{M}\p{Join_Control}\s]/u.test(char) ? last.font : fontFor(char);
-      if (last?.font === font) last.text += char;
-      else runs.push({ font, text: char });
+      if (last?.font === font && last.link === run.link) last.text += char;
+      else runs.push({ font, text: char, link: run.link });
     }
-    runs.forEach((run, index) => doc.font(run.font).text(run.text, { continued: index < runs.length - 1, lineGap: 2 }));
+  }
+  runs.forEach((run, index) => doc.font(run.font).text(run.text, {
+    continued: index < runs.length - 1, lineGap: 2,
+    ...(options && { align: options.align, link: run.link ?? null, underline: Boolean(run.link) }),
+  }));
 }
 
 function writeReport(doc: PDFKit.PDFDocument, report: Report) {
@@ -124,7 +131,7 @@ function writeReport(doc: PDFKit.PDFDocument, report: Report) {
   }
 }
 
-function renderPdf(title: string, draw: (doc: PDFKit.PDFDocument) => void, footer: boolean): Promise<Buffer> {
+export function renderPdf(title: string, draw: (doc: PDFKit.PDFDocument) => void, footer: boolean): Promise<Buffer> {
   const doc = new PDFDocument({
     size: "A4", margins: { top: 58, bottom: 58, left: 54, right: 54 },
     bufferPages: true, info: { Title: title, Author: "ResumePilot AI" },

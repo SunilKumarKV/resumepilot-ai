@@ -267,7 +267,7 @@ test("extracts private DOCX text in paragraph, list and table order and redacts 
   assert.doesNotMatch(redacted, /candidate\.o'neil|987 65 4 3210/u);
   assert.match(redacted, /Campus timetable app/u);
 
-  const draft = await request(`/resume-editor/${id}/versions`, { method: "POST", cookie: owner.cookie });
+  const draft = await request(`/resume-editor/${id}/versions`, { method: "POST", cookie: owner.cookie, body: JSON.stringify({ revision: 0 }) });
   assert.equal(draft.status, 201);
   const { id: versionId } = await draft.json();
   const version = await request(`/resumes/${versionId}`, { cookie: owner.cookie });

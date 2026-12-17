@@ -420,3 +420,15 @@ The original baseline counts remain unchanged. See the [Resume Quality rubric an
 | 31–40 | PR 25 intake and extraction remain the source of candidate-reviewed job fields. Matching now consumes reviewed education and keywords. |
 | 41–47, 49–53 | [Matching evidence](../apps/api/src/matching/reviewed-evidence.ts) checks education, explicit alternatives and keywords without contributing numeric weight. [Tests](../apps/api/test/resume-quality.test.mjs) cover fresher evidence, ambiguity and aliases. The existing scoring and recommendation routes retain policy 1.0.0, and history tests verify stable snapshots. |
 | 48 | Semantic matching and embeddings remain scheduled for PR 34. |
+
+## Changes in PR 27
+
+The original baseline totals are unchanged. See [Resume builder and exports](resume-builder.md) for the workflows and rendering differences.
+
+| IDs | PR 27 evidence and remaining coverage |
+| --- | --- |
+| 11–13 | The private [builder](../apps/web/src/app/resume-editor) creates independent drafts, imports reviewed profiles, and duplicates resumes. Saved snapshots preserve order, settings and timestamps. Restoring makes a new version. Revision checks protect existing drafts. |
+| 54–66 | The builder carries candidate-approved tailoring wording and approved project bullets into editable drafts. The existing tailoring and editorial review workflows supply the candidate-approved inputs. General keyword insertion and broader optimization coverage stay partial. |
+| 67–73 | Two templates, a live preview, keyboard section and entry ordering, and supported typography and accent settings are available. Drag-and-drop ordering and unrestricted layout controls remain outside this change. |
+| 74–76, 78–79 | [Private export routes](../apps/api/src/documents/resume-editor.controller.ts) render the selected snapshot as selectable-text PDF and Word DOCX. [Tests](../apps/api/test/features.test.mjs) cover older snapshots, preserved URL links, access checks, and DOCX re-import. |
+| 77 | Secure sharing links remain scheduled for PR 28. |

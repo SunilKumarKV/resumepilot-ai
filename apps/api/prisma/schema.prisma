@@ -109,6 +109,8 @@ model Resume {
   sourceResume   Resume? @relation("TailoredVersions", fields: [sourceResumeId], references: [id], onDelete: Cascade)
   archivedAt DateTime? @map("archived_at")
   editorDraft Json? @map("editor_draft")
+  editorSnapshot Json? @map("editor_snapshot")
+  builderDraft Boolean @default(false) @map("builder_draft")
   editorRevision Int @default(0) @map("editor_revision")
   coverLetters CoverLetter[]
   tailoredVersions Resume[] @relation("TailoredVersions")

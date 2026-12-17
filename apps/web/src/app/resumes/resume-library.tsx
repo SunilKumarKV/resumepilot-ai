@@ -20,7 +20,7 @@ import { ReadabilityPanel } from "./readability-panel";
 import { ReadinessComparison } from "./readiness-comparison";
 import type { Readiness } from "./readability-panel";
 
-export type ResumeMetadata = { id: string; fileName: string; fileSize: number; format: "pdf" | "docx"; createdAt: string; sourceResumeId?: string | null; archivedAt?: string | null };
+export type ResumeMetadata = { id: string; fileName: string; fileSize: number; format: "pdf" | "docx"; createdAt: string; sourceResumeId?: string | null; archivedAt?: string | null; builderDraft?: boolean };
 export type ResumeDetail = ResumeMetadata & { extractedText: string; contactFields: { email: string | null; phone: string | null }; readiness: Readiness; tailoring?: { jobTitle: string; suggestions: { kind: string; original: string; text: string }[] } | null };
 type Operation = "upload" | "preview" | "archive";
 
@@ -239,7 +239,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
                   <div className="min-w-0">
                     <FileText aria-hidden="true" className="mb-2 size-5 text-link" />
                     <h3 className="wrap-anywhere font-semibold">{resume.fileName}</h3>
-                    {resume.sourceResumeId && <p className="text-sm text-ink-muted">Draft profile revision</p>}
+                    {(resume.sourceResumeId || resume.builderDraft) && <p className="text-sm text-ink-muted">{resume.builderDraft ? "Builder draft" : "Resume version"}</p>}
                   </div>
                   <div className="shrink-0 text-center">
                     <ScoreRing compact score={score ?? null} label="Readiness score" />
@@ -257,7 +257,8 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
                       <Ellipsis aria-hidden="true" className="size-5" />
                     </summary>
                     <div className="absolute end-0 z-10 mt-1 grid w-36 gap-2 rounded-lg border border-border-strong bg-surface p-3 text-sm shadow-md">
-                      {!resume.archivedAt && <Link className={linkClass} href={`/compare?resumeId=${resume.id}`}>Compare resume</Link>}
+                      {!resume.archivedAt && !resume.builderDraft && <Link className={linkClass} href={`/compare?resumeId=${resume.id}`}>Compare resume</Link>}
+                      <Link className={linkClass} href={`/resume-editor?resumeId=${resume.id}`}>Open in resume builder</Link>
                       <button type="button" className={`${linkClass} text-left`}
                         disabled={busy || Boolean(confirmation)} onClick={() => void changeArchive(resume)}>
                         {resume.archivedAt ? "Restore" : "Archive"}

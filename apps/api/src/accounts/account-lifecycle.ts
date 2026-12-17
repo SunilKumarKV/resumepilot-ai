@@ -121,7 +121,7 @@ export class AccountLifecycle {
       where: { id },
       select: {
         email: true, emailVerifiedAt: true, createdAt: true, profile: true,
-        resumes: { select: { id: true, fileName: true, fileSize: true, format: true, createdAt: true, archivedAt: true, sourceResumeId: true, tailoring: true, editorDraft: true,
+        resumes: { select: { id: true, fileName: true, fileSize: true, format: true, createdAt: true, archivedAt: true, sourceResumeId: true, tailoring: true, editorDraft: true, editorSnapshot: true, builderDraft: true,
           analysis: { select: { extraction: true, edits: true, extractedAt: true, editedAt: true } } } },
         coverLetters: true, accountNotices: true, emailJobAlerts: true, savedAnalyses: { omit: { comparisonToken: true, requestId: true } }, applications: true, jobs: true, savedJobSearches: true, jobNotifications: true,
       },
