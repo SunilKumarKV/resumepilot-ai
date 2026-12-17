@@ -26,6 +26,15 @@ export function redactDetectedPhones(text: string): string {
   return phoneRedactions.reduce((value, pattern) => value.replace(pattern, "[redacted]"), text);
 }
 
+export function detectContactFields(text: string) {
+  const normalized = text.normalize("NFKC").replace(/\p{Zs}/gu, " ");
+  const lines = normalized.split(/\r\n?|\n|\f/u);
+  return {
+    email: lines.map((line) => email.exec(line)?.[0]).find(Boolean) ?? null,
+    phone: lines.flatMap((line) => phonePatterns.map((pattern) => pattern.exec(line)?.[0])).find(Boolean) ?? null,
+  };
+}
+
 export function checkReadability(text: string) {
   const lines = text.split(/\r\n?|\n|\f/u).map((line) => line.normalize("NFKC").replace(/\p{Zs}/gu, " "));
   const headings = new Set(lines.map((line) =>

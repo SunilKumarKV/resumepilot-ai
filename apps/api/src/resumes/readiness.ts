@@ -8,7 +8,7 @@ const clearDate = new RegExp(`\\b${month}\\.?\\s+(?:19|20)\\d{2}\\b|\\b(?:19|20)
 const unclearDate = /\b\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})\b|\b(?:19|20)\d{2}-(?:00|1[3-9]|[2-9]\d)\b|\b\d{2}\s*[–—-]\s*\d{2}\b/u;
 const dateLike = /(?:\b(?:19|20)\d{2}\s*[-–—]|\b(?:19|20)\d{2}\s+to\b|\b(?:dates?|graduat\w*|duration)\s*:)/iu;
 
-export function assessReadiness(text: string, readability = checkReadability(text)) {
+export function assessReadiness(text: string, readability = checkReadability(text), format: "pdf" | "docx" = "pdf") {
   const clean = text.normalize("NFKC");
   const usable = (clean.match(/[\p{L}\p{N}]+/gu)?.length ?? 0) >= 12;
   const status = (enabled: boolean, detected: boolean): Status => !enabled ? "Unable to assess" : detected ? "Detected" : "Review needed";
@@ -20,7 +20,8 @@ export function assessReadiness(text: string, readability = checkReadability(tex
       status: status(usable || readability.extractionReviewNeeded, usable && !readability.extractionReviewNeeded),
       finding: readability.extractionReviewNeeded ? "Repeated replacement characters were detected." :
         usable ? "Usable text was detected without repeated replacement characters." : "Too little text was extracted to check reliability.",
-      nextStep: "Compare the preview with your document. Export a text-based PDF with a standard font and check that the text is selectable." },
+      nextStep: format === "docx" ? "Compare the preview with your document. Save a fresh DOCX with editable text." :
+        "Compare the preview with your document. Export a text-based PDF with a standard font and check that the text is selectable." },
     ...(["education", "skills", "projects"] as const).map((id): Check => {
       const heading = readability.headings.find((entry) => entry.id === id)!;
       return { id, label: `${heading.label} heading`, points: 15, status: status(usable, heading.detected),
@@ -41,7 +42,8 @@ export function assessReadiness(text: string, readability = checkReadability(tex
         hasUnclearDate ? "A date-like pattern may be ambiguous or unreadable." : "A recognizable date or year range was detected.",
       nextStep: "For dates you already include, use formats such as Jun 2024, 2024-06, or 2023–2024." },
     { id: "reading-order", label: "PDF reading order", points: 5, status: "Unable to assess",
-      finding: "The stored text does not contain the PDF layout metadata needed to assess reading order.",
+      finding: format === "docx" ? "PDF layout checks are unavailable for DOCX." :
+        "The stored text does not contain the PDF layout metadata needed to assess reading order.",
       nextStep: "Check the preview manually, especially when the original has columns." },
   ];
   const assessable = checks.filter(({ status }) => status !== "Unable to assess");

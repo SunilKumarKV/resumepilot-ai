@@ -41,12 +41,12 @@ export async function rankResumes(db: Prisma.TransactionClient, userId: string, 
   if (!job) throw new NotFoundException("Replace the selected job. It is no longer available.");
   const rows = await db.resume.findMany({
     where: { id: { in: input.resumeIds }, userId },
-    select: { id: true, fileName: true, createdAt: true, extractedText: true, analysis: true },
+    select: { id: true, fileName: true, createdAt: true, format: true, extractedText: true, analysis: true },
   });
   if (rows.length !== input.resumeIds.length) throw new NotFoundException("One or more selected resumes were not found.");
   const ranked = rows.map((resume) => ({
     result: evaluateComparison({ id: resume.id, fileName: resume.fileName }, input, job, effectiveProfile(resume.analysis).profile),
-    readiness: assessReadiness(resume.extractedText).score,
+    readiness: assessReadiness(resume.extractedText, undefined, resume.format).score,
     createdAt: resume.createdAt,
   }));
   ranked.sort((a, b) => (b.result.unroundedScore ?? -1) - (a.result.unroundedScore ?? -1) ||

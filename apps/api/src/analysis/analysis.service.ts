@@ -310,12 +310,12 @@ export class AnalysisService {
         return { ...suggestion, original: fact.text };
       });
       const original = await db.resume.findUniqueOrThrow({ where: { id, userId },
-        select: { fileName: true, extractedText: true, fileSize: true, sourceResumeId: true } });
+        select: { fileName: true, extractedText: true, fileSize: true, format: true, sourceResumeId: true } });
       const { extraction, extractedAt, editVersion, edits } = context.revision;
       return db.resume.create({
         data: {
           userId, sourceResumeId: original.sourceResumeId ?? id,
-          fileName: original.fileName, extractedText: original.extractedText, fileSize: original.fileSize,
+          fileName: original.fileName, extractedText: original.extractedText, fileSize: original.fileSize, format: original.format,
           tailoring: { jobTitle: context.job.title, suggestions: accepted },
           analysis: { create: { extraction: extraction ?? Prisma.DbNull, edits: edits ?? Prisma.DbNull, extractedAt, editVersion } },
         },

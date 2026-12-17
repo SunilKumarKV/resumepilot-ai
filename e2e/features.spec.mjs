@@ -103,3 +103,26 @@ test("monitoring is silent by default", async ({ page, baseURL }) => {
   await page.goto("/");
   expect((await page.request.post("/api/error-monitor", { headers: { Origin: baseURL } })).status()).toBe(204);
 });
+
+test("uploads DOCX, previews extracted text and reopens the saved analysis", async ({ page, baseURL }) => {
+  await account(page, baseURL);
+  await page.goto("/resumes");
+  const buffer = await readFile(new URL("../apps/api/test/fixtures/resume-text.docx", import.meta.url));
+  await page.getByLabel("Resume file").setInputFiles({
+    name: "Synthetic DOCX.docx",
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    buffer,
+  });
+  await page.getByRole("button", { name: "Upload resume", exact: true }).click();
+  const open = page.getByRole("button", { name: "Preview Synthetic DOCX.docx", exact: true });
+  await open.click();
+  await expect(page.locator("pre").filter({ hasText: "Implemented schedule filters" })).toContainText("SQLite");
+  await expect(page.getByRole("region", { name: "Detected contact details" })).toContainText("candidate.o'neil@example.test");
+  await page.getByRole("button", { name: "Analyze Resume", exact: true }).click();
+  await expect(page.getByText("Analysis ready for review.", { exact: true })).toBeVisible();
+  const projects = page.getByRole("region", { name: "Projects", exact: true });
+  await expect(projects.getByText("Campus timetable app", { exact: true })).toBeVisible();
+  await page.reload();
+  await open.click();
+  await expect(projects.getByText("Campus timetable app", { exact: true })).toBeVisible();
+});

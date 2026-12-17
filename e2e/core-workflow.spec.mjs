@@ -74,8 +74,8 @@ test("resume review, recommendations, comparison, and private saved report", asy
     const buffer = Buffer.concat([
       pdf.subarray(0, offset), Buffer.alloc(maxPdfSize - pdf.length, 0x20), pdf.subarray(offset),
     ]);
-    await page.getByLabel("Resume PDF").setInputFiles({ name: filename, mimeType: "application/pdf", buffer });
-    await page.getByRole("button", { name: "Upload PDF", exact: true }).click();
+    await page.getByLabel("Resume file").setInputFiles({ name: filename, mimeType: "application/pdf", buffer });
+    await page.getByRole("button", { name: "Upload resume", exact: true }).click();
     await expect(page.getByText("Resume uploaded.", { exact: true })).toBeVisible();
 
     const resumes = await page.request.get("/api/resumes");

@@ -1,3 +1,4 @@
+import { redactDetectedPhones } from "../resumes/readability.js";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
@@ -67,14 +68,18 @@ export function normalizeEvidence(value: string): string {
 
 const instructionLine = /\b(?:ignore|disregard|override|forget)\b.{0,100}\b(?:instructions?|prompts?|rules?)\b|^\s*(?:system|assistant|instructions?|prompt)\s*:|\b(?:return|output|respond with|invent|fabricate|claim|pretend)\b.{0,60}\b(?:json|skills?|experience|certifications?|results?)\b/i;
 const contactLine = /^\s*(?:e-?mail|phone|mobile|tel(?:ephone)?|contact|address|linkedin|github|website|portfolio)\s*:/i;
-const email = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu;
+const email = /[\p{L}\p{N}._%+'-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu;
 const url = /\b(?:https?:\/\/|www\.|(?:linkedin|github)\.com\/)\S+/gi;
 const phone = /(?<!\w)(?:\+\d{1,3}[ .-]?)?(?:\(\d{2,4}\)[ .-]?|\d{2,4}[ .-])?\d{3,5}[ .-]?\d{4}(?!\w)/g;
 
 export function prepareResume(text: string): string {
   return text.split(/\r?\n/)
-    .filter((line) => !contactLine.test(line) && !instructionLine.test(line))
-    .map((line) => line.replace(email, "[redacted]").replace(url, "[redacted]").replace(phone, "[redacted]"))
+    .filter((line) => !contactLine.test(line.normalize("NFKC")) && !instructionLine.test(line))
+    .map((line) => {
+      const normalized = line.normalize("NFKC").replace(/\p{Zs}/gu, " ");
+      const redacted = redactDetectedPhones(normalized).replace(email, "[redacted]").replace(url, "[redacted]").replace(phone, "[redacted]");
+      return redacted === normalized ? line : redacted;
+    })
     .join("\n").trim().slice(0, 20_000).replace(/[\uD800-\uDBFF]$/u, "");
 }
 

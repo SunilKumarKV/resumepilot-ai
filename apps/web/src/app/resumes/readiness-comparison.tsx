@@ -59,7 +59,7 @@ export function ReadinessComparison({ resumes }: { resumes: ResumeMetadata[] }) 
       <form onSubmit={compare} onChange={() => { setPair(null); setError(""); }} aria-busy={pending}>
         <fieldset disabled={pending} className="grid gap-3 sm:grid-cols-2">
           {(["before", "after"] as const).map((side) => <label key={side} className="font-medium">
-            {side === "before" ? "Before PDF" : "After PDF"}
+            {side === "before" ? "Before resume" : "After resume"}
             <select required name={side} className={inputClass} defaultValue="">
               <option value="" disabled>Select an upload</option>
               {resumes.map(({ id, fileName, createdAt }) => <option key={id} value={id}>

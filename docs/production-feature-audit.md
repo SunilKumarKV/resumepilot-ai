@@ -387,3 +387,10 @@ Paths refer to the baseline source above. Environment-dependent rows require dir
 ## Changes in PR 23
 
 **Feature #14 is complete in this PR.** The baseline row stays Partial because deletion already existed and reversible archiving was absent at the baseline. The active library hides archived resumes. The owner can preview and restore them, and existing saved comparisons and application references remain readable. A saved report links to the archived resume when it needs restoration before running the comparison again.
+
+## Changes in PR 24
+
+- **#3 complete.** The [private upload route](../apps/api/src/resumes/resumes.module.ts) validates PDF and DOCX and stores the detected format. The existing baseline row stays Partial.
+- **#4 extended.** The [DOCX worker](../apps/api/src/resumes/docx.worker.mjs) extracts main-document paragraphs, list text and table cells under explicit ZIP, text and time limits. [Synthetic fixtures and tests](../apps/api/test/resumes.test.mjs) cover extraction and failed uploads.
+- **#6 remains Partial.** The private preview shows detectable email and phone values. Full personal-information extraction, including names and addresses, remains outside this change. The [analysis redaction flow](../apps/api/src/analysis/schema.ts) filters contact information before provider calls.
+- **#155 extended.** PDF and DOCX are validated against their declared extensions and capped at 5 MiB. Legacy uploads and generated PDF versions are preserved by the format migration. The original audit totals remain unchanged.
