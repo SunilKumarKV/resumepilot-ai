@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "../dist/app.module.js";
 import { DatabaseService } from "../dist/database/database.module.js";
+import { FakeResumeProvider } from "../dist/analysis/providers.js";
+import { verifyJobDraft, fakeJobDraft } from "../dist/jobs/job-analysis.js";
 import { seedJobCatalog } from "../dist/jobs/catalog.seed.js";
 
 const origin = process.env.WEB_ORIGIN ?? "http://localhost:3000";
@@ -18,8 +21,16 @@ const posting = {
   experienceNote: "  Training provided.  ",
 };
 
-async function startApp(t) {
-  const app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
+async function startApp(t, provider) {
+  const previous = process.env.AI_PROVIDER;
+  if (provider) process.env.AI_PROVIDER = provider;
+  let app;
+  try {
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
+  } finally {
+    if (previous === undefined) delete process.env.AI_PROVIDER;
+    else process.env.AI_PROVIDER = previous;
+  }
   const database = app.get(DatabaseService);
   const emails = [];
   t.after(async () => {
@@ -35,9 +46,9 @@ async function startApp(t) {
   function request(path, { method = "GET", cookie, body, requestOrigin = origin } = {}) {
     const headers = new Headers({ Origin: requestOrigin });
     if (cookie) headers.set("Cookie", cookie);
-    if (body !== undefined) headers.set("Content-Type", "application/json");
+    if (body !== undefined && !(body instanceof FormData)) headers.set("Content-Type", "application/json");
     return fetch(new URL(path, baseUrl), {
-      method, headers, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000),
+      method, headers, body: body instanceof FormData ? body : JSON.stringify(body), signal: AbortSignal.timeout(10_000),
     });
   }
 
@@ -169,4 +180,102 @@ test("catalog seed is idempotent and edits to a private copy leave the sample in
   await seedJobCatalog(database);
   assert.deepEqual(await catalog(), initial);
   assert.equal((await (await request(`/jobs/${copy.id}`, { cookie })).json()).title, "Junior Web Developer");
+});
+
+test("reviews pasted and imported PDF or DOCX text and saves only for the owner", async (t) => {
+  const { request, candidate } = await startApp(t, "fake");
+  const owner = await candidate();
+  const other = await candidate();
+  const upload = async (extension, requestOrigin = origin) => {
+    const name = `job-description.${extension}`;
+    const file = await readFile(new URL(`./fixtures/${name}`, import.meta.url));
+    const body = new FormData();
+    body.set("file", new Blob([file]), name);
+    return request("/jobs/extract-document", { method: "POST", cookie: owner, body, requestOrigin });
+  };
+  assert.equal((await upload("docx", "https://other.example.test")).status, 403);
+  const analyzed = async (description) => request("/jobs/analyze", {
+    method: "POST", cookie: owner, body: { description, consent: true, provider: "fake" },
+  });
+  const pasted = await analyzed("Title: Junior Platform Engineer\nRequired skills: Git\nPreferred skills: React");
+  assert.equal(pasted.status, 200);
+  const manual = await pasted.json();
+  assert.equal(manual.minimumExperienceYears, null);
+  assert.deepEqual(manual.preferredSkills, ["React"]);
+
+  for (const extension of ["pdf", "docx"]) {
+    const extracted = await upload(extension);
+    assert.equal(extracted.status, 200);
+    assert.equal(extracted.headers.get("cache-control"), "private, no-store");
+    const { description, format } = await extracted.json();
+    assert.equal(format, extension);
+    const response = await analyzed(description);
+    assert.equal(response.status, 200);
+    const review = await response.json();
+    assert.deepEqual(review.requiredSkills, ["Git", "TypeScript"]);
+    assert.deepEqual(review.preferredSkills, ["React"]);
+    assert.equal(review.minimumExperienceYears, 0);
+    if (extension !== "docx") continue;
+    assert.equal(review.requirements.education, "Bachelor degree or equivalent training");
+    assert.equal(review.requirements.responsibilities, "Document release steps");
+    assert.equal(review.requirements.industry, "Developer tools");
+    assert.match(review.requirements.keywords, /release automation/u);
+    const saved = await request("/jobs", { method: "POST", cookie: owner, body: {
+      title: review.title, description, requiredSkills: ["Git", "JavaScript"], preferredSkills: review.preferredSkills,
+      minimumExperienceYears: review.minimumExperienceYears, requirements: review.requirements,
+    } });
+    assert.equal(saved.status, 201);
+    const job = await saved.json();
+    assert.deepEqual(job.requiredSkills, ["Git", "JavaScript"]);
+    assert.equal((await request(`/jobs/${job.id}`, { cookie: other })).status, 404);
+    assert.deepEqual((await (await request(`/jobs/${job.id}`, { cookie: owner })).json()).requirements, review.requirements);
+  }
+});
+
+test("checks verbatim excerpts, avoids partial skills and keeps alternatives for review", () => {
+  const text = "Title: Engineer\nRequired skills: JavaScript\nPreferred skills: React\nExperience: 2–4 years or equivalent training";
+  const output = fakeJobDraft(text);
+  output.facts.push(
+    { field: "requiredSkills", value: "SQL", excerpt: "Required skills: SQL" },
+    { field: "requiredSkills", value: "Java", excerpt: "Required skills: JavaScript" },
+    { field: "requiredSkills", value: "React", excerpt: "Preferred skills: React" },
+  );
+  const draft = verifyJobDraft(output, text);
+  assert.deepEqual(draft.requiredSkills, ["JavaScript"]);
+  assert.deepEqual(draft.preferredSkills, ["React"]);
+  assert.equal(draft.facts.find(({ value, field }) => value === "React" && field === "requiredSkills").needsReview, true);
+  const optional = "Required skills: Git is not required";
+  assert.deepEqual(verifyJobDraft({ facts: [{ field: "requiredSkills", value: "Git", excerpt: optional }] }, optional).requiredSkills, []);
+  assert.equal(draft.minimumExperienceYears, null);
+  assert.match(draft.requirements.experience, /2–4 years or equivalent training/u);
+  const range = "Experience: 2–4 years";
+  assert.equal(verifyJobDraft(fakeJobDraft(range), range).minimumExperienceYears, 2);
+  const clip = "Experience: 3 years or equivalent qualifications";
+  assert.equal(verifyJobDraft({ facts: [{ field: "experience", value: "3 years", excerpt: "Experience: 3 years" }] }, clip).minimumExperienceYears, null);
+  assert.throws(() => verifyJobDraft({ facts: ["malformed"] }, text));
+});
+
+test("malformed provider output returns a safe error and leaves the job list unchanged", async (t) => {
+  const { request, candidate } = await startApp(t, "fake");
+  const owner = await candidate();
+  t.mock.method(FakeResumeProvider.prototype, "analyzeJob", async () => ({ unexpected: "sensitive sentinel" }));
+  const response = await request("/jobs/analyze", { method: "POST", cookie: owner, body: {
+    description: "Title: Engineer", consent: true, provider: "fake",
+  } });
+  assert.equal(response.status, 503);
+  assert.doesNotMatch(await response.text(), /sensitive sentinel/u);
+  assert.deepEqual(await (await request("/jobs", { cookie: owner })).json(), []);
+});
+
+test("manual save and document preview remain available with AI disabled", async (t) => {
+  const { request, candidate } = await startApp(t, "disabled");
+  const owner = await candidate();
+  assert.deepEqual(await (await request("/jobs/intake", { cookie: owner })).json(), { provider: "disabled" });
+  assert.equal((await request("/jobs/analyze", { method: "POST", cookie: owner, body: {
+    description: posting.description, consent: true, provider: "fake",
+  } })).status, 503);
+  const data = new FormData();
+  data.set("file", new Blob([await readFile(new URL("./fixtures/job-description.docx", import.meta.url))]), "job.docx");
+  assert.equal((await request("/jobs/extract-document", { method: "POST", cookie: owner, body: data })).status, 200);
+  assert.equal((await request("/jobs", { method: "POST", cookie: owner, body: posting })).status, 201);
 });

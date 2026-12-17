@@ -38,7 +38,14 @@ function normalizeJob<T extends z.infer<typeof jobFields>>(job: T) {
   return { ...job, requiredSkills, preferredSkills: uniqueSkills(job.preferredSkills, requiredKeys) };
 }
 
+const reviewedText = text.trim().max(2000);
 export const jobInput = jobFields.transform(normalizeJob);
+
+export const privateJobInput = jobFields.extend({
+  requirements: z.strictObject({
+    education: reviewedText, responsibilities: reviewedText, industry: reviewedText, keywords: reviewedText, experience: reviewedText,
+  }).optional(),
+}).transform(normalizeJob);
 
 const date = z.iso.date().transform((day) => new Date(`${day}T00:00:00Z`)).nullable().optional();
 const applicationUrl = z.string().trim().max(2048).pipe(z.url({

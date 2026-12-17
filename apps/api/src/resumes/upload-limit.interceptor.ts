@@ -4,13 +4,13 @@ import { catchError, defer, finalize } from "rxjs";
 
 @Injectable()
 export class UploadLimitInterceptor implements NestInterceptor {
-  private active = 0;
+  private static active = 0;
 
   intercept(_context: ExecutionContext, next: CallHandler) {
-    if (this.active >= 2) {
-      throw new ServiceUnavailableException("Resume uploads are busy. Try again shortly.");
+    if (UploadLimitInterceptor.active >= 2) {
+      throw new ServiceUnavailableException("Document uploads are busy. Try again shortly.");
     }
-    this.active++;
+    UploadLimitInterceptor.active++;
     return defer(() => next.handle()).pipe(
       catchError((error: unknown) => {
         if (error instanceof PayloadTooLargeException) {
@@ -21,7 +21,7 @@ export class UploadLimitInterceptor implements NestInterceptor {
         }
         throw error;
       }),
-      finalize(() => { this.active--; }),
+      finalize(() => { UploadLimitInterceptor.active--; }),
     );
   }
 }

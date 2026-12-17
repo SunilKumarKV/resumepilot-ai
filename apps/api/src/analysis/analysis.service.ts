@@ -1,3 +1,4 @@
+import { jobAnalysisRequest, verifyJobDraft } from "../jobs/job-analysis.js";
 import {
   BadRequestException, ConflictException, GatewayTimeoutException, Inject,
   Injectable, InternalServerErrorException, Logger, NotFoundException, ServiceUnavailableException,
@@ -386,6 +387,25 @@ export class AnalysisService {
       },
       "Analysis took too long. Try again. Your saved profile is still available.",
       "Analysis could not be generated. Try again. Your saved profile is still available.",
+    );
+  }
+
+  jobAnalysisProvider() {
+    return this.provider?.name ?? "disabled";
+  }
+
+  async analyzeJob(userId: string, body: unknown) {
+    const parsed = jobAnalysisRequest.safeParse(body);
+    if (!parsed.success) throw new BadRequestException("Enter a job description of up to 20,000 characters and confirm provider access.");
+    const ai = this.provider;
+    if (!ai) throw new ServiceUnavailableException("Job analysis is disabled. Enter the requirements manually.");
+    const { description, provider } = parsed.data;
+    if (provider !== ai.name) throw new ConflictException("The provider changed. Reload and review the transfer.");
+    this.limit(userId);
+    return this.withProvider(
+      async (signal) => verifyJobDraft(await ai.analyzeJob(description, signal), description),
+      "Job analysis timed out. Retry or enter the requirements manually.",
+      "Job analysis returned an unusable result. Retry or enter the requirements manually.",
     );
   }
 

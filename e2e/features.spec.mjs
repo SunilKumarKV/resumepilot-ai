@@ -126,3 +126,42 @@ test("uploads DOCX, previews extracted text and reopens the saved analysis", asy
   await open.click();
   await expect(projects.getByText("Campus timetable app", { exact: true })).toBeVisible();
 });
+
+test("extracts and reviews a job document, then compares the corrected private job", async ({ page, baseURL }) => {
+  const { headers } = await account(page, baseURL);
+  const resumeId = await resume(page, headers);
+  expect((await page.request.post(`/api/resumes/${resumeId}/analysis`, { headers, data: { consent: true, provider: "fake" } })).ok()).toBe(true);
+  await page.goto("/jobs");
+  await page.getByRole("button", { name: "Paste a job description" }).click();
+  await page.getByRole("radio", { name: "Upload Document" }).check();
+  const buffer = await readFile(new URL("../apps/api/test/fixtures/job-description.docx", import.meta.url));
+  await page.getByLabel("Job description document").setInputFiles({ name: "job.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer });
+  await page.getByRole("button", { name: "Extract document text" }).click();
+  await expect(page.getByLabel("Original job description")).toHaveValue(/Required skills: Git, TypeScript/u);
+  await page.getByLabel(/Analyze with the local demo provider/).check();
+  await page.getByRole("button", { name: "Analyze Job Description" }).click();
+  await expect(page.getByLabel("Required skills", { exact: true })).toHaveValue("Git\nTypeScript");
+  await expect(page.getByLabel("Minimum experience (years)")).toHaveValue("0");
+  await page.getByLabel("Required skills", { exact: true }).fill("Git\nJavaScript");
+  await page.getByRole("button", { name: "Save job description" }).click();
+  await expect(page.getByRole("main").getByText("Job description saved.", { exact: true })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Junior Platform Engineer", exact: true }).click();
+  await expect(page.getByLabel("Required skills", { exact: true })).toHaveValue("Git\nJavaScript");
+  await page.getByRole("link", { name: "Compare this job" }).click();
+  await page.getByLabel("Resume", { exact: true }).selectOption(resumeId);
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Resume-to-job match", exact: true })).toContainText("JavaScript");
+});
+
+test("saves a manual pasted job when the UI reports AI disabled", async ({ page, baseURL }) => {
+  await account(page, baseURL);
+  await page.route("**/api/jobs/intake", (route) => route.fulfill({ json: { provider: "disabled" } }));
+  await page.goto("/jobs");
+  await page.getByRole("button", { name: "Paste a job description" }).click();
+  await expect(page.getByText(/AI analysis is unavailable/u)).toBeVisible();
+  await page.getByLabel("Original job description").fill("Synthetic role for manual review.");
+  await page.getByLabel("Job title", { exact: true }).fill("Manual synthetic job");
+  await page.getByRole("button", { name: "Save job description" }).click();
+  await expect(page.getByRole("main").getByText("Job description saved.", { exact: true })).toBeVisible();
+});

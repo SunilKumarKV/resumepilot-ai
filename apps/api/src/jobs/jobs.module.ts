@@ -1,15 +1,20 @@
 import {
   Body, Controller, Delete, Get, Header, HttpCode, Inject, Module,
-  NotFoundException, Param, Post, Put, Req, UseGuards,
+  NotFoundException, Param, Post, Put, Req, UploadedFile, UseFilters, UseGuards, UnprocessableEntityException,
 } from "@nestjs/common";
 import { z } from "zod";
+import { AnalysisModule } from "../analysis/analysis.module.js";
+import { AnalysisService } from "../analysis/analysis.service.js";
+import { AnalysisRateFilter, RateLimit } from "../accounts/attempt-limit.js";
+import { DocumentUpload, extractUploadedDocument, type UploadedDocument } from "../resumes/document-upload.js";
+import { UploadLimitInterceptor } from "../resumes/upload-limit.interceptor.js";
 import { AccountsModule } from "../accounts/accounts.module.js";
 import { OriginGuard } from "../accounts/origin.guard.js";
 import { SessionGuard } from "../accounts/session.service.js";
 import type { SessionRequest } from "../accounts/session.service.js";
 import { validate } from "../accounts/validation.js";
 import { DatabaseModule, DatabaseService } from "../database/database.module.js";
-import { jobInput } from "./job-input.js";
+import { privateJobInput } from "./job-input.js";
 
 const uuid = z.uuid();
 const listingFields = { id: true, title: true, company: true, location: true, minimumExperienceYears: true } as const;
@@ -25,7 +30,7 @@ const contentFields = {
   experienceNote: true,
 } as const;
 export const detailFields = { id: true, ...contentFields, createdAt: true, updatedAt: true } as const;
-const privateDetail = { ...detailFields, practice: true } as const;
+const privateDetail = { ...detailFields, practice: true, requirements: true } as const;
 
 function parseId(value: string): string {
   if (!uuid.safeParse(value).success) throw new NotFoundException("Job description not found.");
@@ -35,7 +40,38 @@ function parseId(value: string): string {
 @Controller("jobs")
 @UseGuards(SessionGuard)
 class JobsController {
-  constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
+  constructor(@Inject(DatabaseService) private readonly db: DatabaseService,
+    @Inject(AnalysisService) private readonly analysis: AnalysisService) {}
+
+  @Get("intake")
+  @Header("Cache-Control", "private, no-store")
+  intakeProvider() {
+    return { provider: this.analysis.jobAnalysisProvider() };
+  }
+
+  @Post("extract-document")
+  @UseGuards(OriginGuard)
+  @RateLimit("upload")
+  @DocumentUpload()
+  @HttpCode(200)
+  @Header("Cache-Control", "private, no-store")
+  async extractDocument(@UploadedFile() file?: UploadedDocument) {
+    const { extractedText, format } = await extractUploadedDocument(file);
+    if (extractedText.length > 20_000) {
+      throw new UnprocessableEntityException("The job description exceeds 20,000 characters. Shorten the document or paste the relevant sections.");
+    }
+    return { description: extractedText, format };
+  }
+
+  @Post("analyze")
+  @UseGuards(OriginGuard)
+  @UseFilters(AnalysisRateFilter)
+  @RateLimit("ai")
+  @HttpCode(200)
+  @Header("Cache-Control", "private, no-store")
+  analyze(@Req() request: SessionRequest, @Body() body: unknown) {
+    return this.analysis.analyzeJob(request.candidate.id, body);
+  }
 
   @Get()
   @Header("Cache-Control", "private, no-store")
@@ -63,7 +99,7 @@ class JobsController {
   @Header("Cache-Control", "private, no-store")
   create(@Req() request: SessionRequest, @Body() body: unknown) {
     return this.db.jobDescription.create({
-      data: { ...validate(jobInput, body), userId: request.candidate.id },
+      data: { ...validate(privateJobInput, body), userId: request.candidate.id },
       select: privateDetail,
     });
   }
@@ -78,7 +114,7 @@ class JobsController {
     }
     const [job] = await this.db.jobDescription.updateManyAndReturn({
       where,
-      data: validate(jobInput, body),
+      data: validate(privateJobInput, body),
       select: privateDetail,
     });
     if (!job) throw new NotFoundException("Job description not found.");
@@ -131,7 +167,8 @@ class JobCatalogController {
 }
 
 @Module({
-  imports: [AccountsModule, DatabaseModule],
+  imports: [AccountsModule, DatabaseModule, AnalysisModule],
+  providers: [UploadLimitInterceptor],
   controllers: [JobsController, JobCatalogController],
 })
 export class JobsModule {}

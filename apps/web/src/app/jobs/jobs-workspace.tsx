@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { expireSession } from "../../lib/session-feedback";
 
 import { useOptimistic, useState, useTransition } from "react";
@@ -121,7 +122,10 @@ export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample 
       {notice && <p role="status" className="mt-4 text-sm font-medium text-link">{notice}</p>}
       {pending === "load" && <p role="status" className="mt-4 text-sm">Loading job description…</p>}
       {error && !editing && <p role="alert" className="mt-4 text-sm font-medium text-danger">{error.message}</p>}
-      {view?.type === "edit" && <TrackApplication key={view.job.id} jobId={view.job.id} jobSource="private" />}
+      {view?.type === "edit" && <>
+        <Link className={linkClass} href={`/compare?jobId=${encodeURIComponent(view.job.id)}&jobSource=private`}>Compare this job</Link>
+        <TrackApplication key={view.job.id} jobId={view.job.id} jobSource="private" />
+      </>}
       {editing && (
         <JobForm key={view.type === "edit" ? `${view.job.id}:${view.job.updatedAt}` : "new"}
           job={view.type === "edit" ? view.job : undefined}

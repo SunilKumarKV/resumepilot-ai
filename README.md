@@ -75,6 +75,14 @@ library. Enable **Show archived resumes** to preview, restore, or permanently
 delete it. Saved comparisons, application links, and resume text remain
 available while the resume is archived.
 
+### Private job description intake
+
+In Jobs, choose **Paste Text** or **Upload Document**. The same local PDF and DOCX extraction limits apply, and the editable job text preview is limited to 20,000 characters. Extraction does not save a job or contact an AI provider.
+
+Select **Analyze Job Description** and confirm the transfer to draft requirements from the preview text. The review displays source excerpts and preserves experience ranges and alternatives. A numerical minimum is suggested only for an explicit supported requirement. Blank means unspecified and zero means explicitly no experience required. The existing scorer still uses reviewed skills and the minimum experience field. Education, responsibilities, industry and keywords are saved as review notes.
+
+Edit the draft, select **Save job description**, then use **Compare this job**. Paste, document preview, editing and saving work with `AI_PROVIDER=disabled`. Use labeled synthetic lines such as `Title:` and `Required skills:` with the deterministic fake provider.
+
 ### Resume readability checks
 
 See [ATS Readiness rubric and worked example](docs/ats-readiness.md) for points, coverage, and comparing two uploads.

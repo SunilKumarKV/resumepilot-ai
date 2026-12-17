@@ -7,6 +7,7 @@ import { fakePractice, geminiPracticeRequest } from "./interview-practice.js";
 import type { PracticeFact } from "./interview-practice.js";
 import { emptyExtraction, sections } from "./schema.js";
 
+import { fakeJobDraft, jobAnalysisPrompt, jobAnalysisResponse } from "../jobs/job-analysis.js";
 import type { TailoringRequest } from "./tailoring.js";
 
 export const AI_PROVIDER = Symbol("AI_PROVIDER");
@@ -14,6 +15,7 @@ export type AvailableProvider = "fake" | "gemini";
 export interface ResumeAiProvider {
   readonly name: AvailableProvider;
   extract(text: string, signal: AbortSignal): Promise<unknown>;
+  analyzeJob(text: string, signal: AbortSignal): Promise<unknown>;
   draftProject(facts: ProjectFacts, signal: AbortSignal): Promise<unknown>;
   tailor(input: TailoringRequest, signal: AbortSignal): Promise<unknown>;
   interviewPractice(
@@ -105,7 +107,7 @@ const transportHints: Record<number, string> = {
   429: "Check Gemini quota, billing, and request rates.",
 };
 const retryableStatuses = new Set([500, 502, 503, 504]);
-type Operation = "resume analysis" | "project coach" | "interview practice" | "resume tailoring";
+type Operation = "resume analysis" | "project coach" | "interview practice" | "resume tailoring" | "job description analysis";
 
 async function readResponse(response: Response, operation: Operation): Promise<unknown> {
   if (!response.ok || !response.body) {
@@ -143,6 +145,10 @@ export class GeminiResumeProvider implements ResumeAiProvider {
 
   extract(text: string, signal: AbortSignal): Promise<unknown> {
     return this.generate("resume analysis", text, instruction, responseSchema, 16_384, signal);
+  }
+
+  analyzeJob(text: string, signal: AbortSignal): Promise<unknown> {
+    return this.generate("job description analysis", text, jobAnalysisPrompt, jobAnalysisResponse, 12_288, signal);
   }
 
   draftProject(facts: ProjectFacts, signal: AbortSignal): Promise<unknown> {
@@ -241,6 +247,11 @@ const labels = {
 
 export class FakeResumeProvider implements ResumeAiProvider {
   readonly name = "fake";
+
+  async analyzeJob(text: string, signal: AbortSignal): Promise<unknown> {
+    signal.throwIfAborted();
+    return fakeJobDraft(text);
+  }
 
   async tailor({ requirements, facts }: TailoringRequest, signal: AbortSignal) {
     signal.throwIfAborted();
