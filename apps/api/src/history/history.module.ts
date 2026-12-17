@@ -154,8 +154,12 @@ class HistoryController {
   async detail(@Req() request: SessionRequest, @Param("id") id: string) {
     const userId = request.candidate.id;
     const report = await this.ownedReport(id, userId);
-    const job = await comparisonJob(this.db, userId, report);
-    return { ...report, canRunAgain: Boolean(job) };
+    const [job, resume] = await Promise.all([
+      comparisonJob(this.db, userId, report),
+      this.db.resume.findUnique({ where: { id: report.resumeId, userId }, select: { archivedAt: true } }),
+    ]);
+    const resumeArchived = Boolean(resume?.archivedAt);
+    return { ...report, resumeArchived, canRunAgain: Boolean(job && resume && !resumeArchived) };
   }
 
   @Delete(":id")

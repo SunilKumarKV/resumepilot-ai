@@ -115,6 +115,17 @@ test("save snapshots the displayed comparison, rejects stale or client-authored 
   assert.ok(!JSON.stringify(original).includes("Synthetic college archive"));
   assert.ok(!JSON.stringify(original).includes("Synthetic full job description"));
 
+  const archivePath = `/resumes/${selection.resumeId}/archive`;
+  assert.equal((await request(archivePath, { method: "POST", cookie: owner.cookie })).status, 204);
+  const afterArchive = await (await request(path, { cookie: owner.cookie })).json();
+  assert.deepEqual(afterArchive.snapshot, original.snapshot);
+  assert.equal(afterArchive.resumeArchived, true);
+  assert.equal(afterArchive.canRunAgain, false);
+  assert.equal((await request(`${path}/pdf`, { cookie: owner.cookie })).status, 200);
+  assert.equal((await request(archivePath, { method: "DELETE", cookie: owner.cookie })).status, 204);
+  const afterRestore = await (await request(path, { cookie: owner.cookie })).json();
+  assert.equal(afterRestore.canRunAgain, true);
+
   const analysisPath = `/resumes/${selection.resumeId}/analysis`;
   const current = await (await request(analysisPath, { cookie: owner.cookie })).json();
   const edited = await request(analysisPath, {

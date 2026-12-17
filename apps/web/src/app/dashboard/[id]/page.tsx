@@ -16,6 +16,7 @@ type SavedReport = ReportSummary & {
   resumeId: string;
   jobId: string;
   canRunAgain: boolean;
+  resumeArchived: boolean;
   snapshot: {
     result: MatchResult;
     requirements: {
@@ -58,6 +59,8 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
           <Link className={linkClass} href="/dashboard">Back to dashboard</Link>
           {report.canRunAgain ? (
             <Link href={`/compare?${comparison}`} className={buttonClass}>Run Again</Link>
+          ) : report.resumeArchived ? (
+            <Link href={`/resumes?resumeId=${encodeURIComponent(report.resumeId)}`} className={linkClass}>Open archived resume to restore it</Link>
           ) : <span className="text-sm text-ink-muted">The original job is unavailable. The saved requirements are below.</span>}
         </div>
         <div data-print-hide>

@@ -84,6 +84,14 @@ test("application tracker snapshots job metadata, deduplicates retries, and clea
   assert.equal(record.stage, "interview");
   assert.doesNotMatch(JSON.stringify(record), /Private resume sentinel/);
 
+  const archive = `/resumes/${resume.id}/archive`;
+  assert.equal((await request(archive, { method: "POST", cookie: owner.cookie })).status, 204);
+  const [afterArchive] = await (await request("/applications", { cookie: owner.cookie })).json();
+  assert.deepEqual(afterArchive.resume, record.resume);
+  assert.equal((await request(archive, { method: "DELETE", cookie: owner.cookie })).status, 204);
+  const [afterRestore] = await (await request("/applications", { cookie: owner.cookie })).json();
+  assert.deepEqual(afterRestore.resume, record.resume);
+
   await db.jobDescription.update({ where: { id: job.id }, data: { title: "Changed role", company: null } });
   await db.jobDescription.delete({ where: { id: job.id } });
   assert.equal((await request(`/resumes/${resume.id}`, { method: "DELETE", cookie: owner.cookie })).status, 204);

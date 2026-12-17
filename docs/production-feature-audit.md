@@ -4,6 +4,8 @@ Baseline: `ad2744edfecfa0daef9e743ceece64180c723c14` on `main`. Global IDs follo
 
 Baseline totals: 85 implemented in code, 56 partial, 88 missing, 6 requiring environment verification.
 
+The 17 numbered sections were reconciled against the original *ResumePilot AI – Production-Level Project Implementation Roadmap*. Each of the 235 feature titles matches its original position, with no gaps or duplicate global IDs. The implementation phases and summary checklists after section 17 do not define additional feature IDs.
+
 ## 1. Core Resume Management
 
 Accounts, profiles, resumes, and analysis modules. PDF ingestion, contact detection, and draft revisions exist. DOCX upload, full personal-field extraction, and comprehensive version history remain gaps.
@@ -358,6 +360,30 @@ Existing task-specific AI modules provide some behavior. Agent orchestration and
 | 234 | AI-powered career insights | Missing |
 | 235 | Continuous evaluation of AI agents | Missing |
 
-## Changes in this branch
+## Baseline evidence spot-check
 
-- Feature 14 now supports reversible archiving in the resume library. An archived resume remains accessible to its owner and keeps its saved reports and application references.
+Paths refer to the baseline source above. Environment-dependent rows require direct evidence from the named deployment.
+
+| Section | Evidence checked |
+| --- | --- |
+| 1 | [Resume routes](../apps/api/src/resumes/resumes.module.ts) accept PDF uploads and store extracted text. The [version editor](../apps/api/src/documents/documents.module.ts) publishes revisions explicitly. |
+| 2 | [Readiness](../apps/api/src/resumes/readiness.ts) scores parser signals. [Analysis](../apps/api/src/analysis/analysis.service.ts) extracts facts and supports review. The readiness score covers readability rather than editorial quality. |
+| 3 | [Job routes](../apps/api/src/jobs/jobs.module.ts) accept pasted text and explicit requirement fields. Automatic requirement extraction remains missing. |
+| 4 | [Scoring](../apps/api/src/matching/score.ts), [experience](../apps/api/src/matching/experience.ts), and [shortlisting](../apps/api/src/matching/shortlist.ts) support deterministic matching and ranking. |
+| 5 | [Tailoring](../apps/api/src/analysis/tailoring.ts) grounds drafts in known facts and the [workspace](../apps/web/src/app/compare/workspace/workspace.tsx) supports candidate decisions. These safeguards cover the task-specific flow. |
+| 6 | [Document routes](../apps/api/src/documents/documents.module.ts) generate PDF downloads from structured drafts. A selectable template library remains missing. |
+| 7 | [Interview practice](../apps/api/src/analysis/interview-practice.ts) supports question generation and outlines. It has no answer-grading workflow. |
+| 8 | [Match gaps](../apps/api/src/matching/gaps.ts) suggest next steps for specific requirements. A career planning workflow remains missing. |
+| 9 | [Applications](../apps/api/src/applications/applications.module.ts) track stages and resume references. The [source adapter contract](../apps/api/src/jobs/source-adapter.ts) does not activate an external feed. |
+| 10 | [Application modules](../apps/api/src/app.module.ts), [session guards](../apps/api/src/accounts/session.service.ts), and [throttling](../apps/api/src/accounts/attempt-limit.ts) support the modular API. Rate limits are process-local. |
+| 11 | [AI providers](../apps/api/src/analysis/providers.ts) and [schema validation](../apps/api/src/analysis/schema.ts) support structured calls. Usage tracking and retrieval remain missing. |
+| 12 | [Account lifecycle](../apps/api/src/accounts/account-lifecycle.ts) handles deletion. [Origin validation](../apps/api/src/accounts/origin.guard.ts) protects cookie-backed writes. Hosting encryption and TLS need deployment evidence. |
+| 13 | [Placement](../apps/api/src/placement) and [health](../apps/api/src/health) cover scoped operations and probes. A platform admin console remains missing. |
+| 14 | The [Prisma schema](../apps/api/prisma/schema.prisma) defines no billing, subscription, or invoice records. |
+| 15 | [API tests](../apps/api/test), [web component tests](../apps/web/tests), and [browser tests](../e2e) cover feature behavior. Load and stress suites remain missing. |
+| 16 | [CI](../.github/workflows/ci.yml), [Compose](../compose.yaml), and hosting configuration establish build and deploy paths. [Release verification](release-verification.md) tracks hosted checks separately. |
+| 17 | [Analysis](../apps/api/src/analysis/analysis.service.ts) provides individual AI tasks and review checkpoints. Multi-agent orchestration and continuous evaluation remain missing. |
+
+## Changes in PR 23
+
+**Feature #14 is complete in this PR.** The baseline row stays Partial because deletion already existed and reversible archiving was absent at the baseline. The active library hides archived resumes. The owner can preview and restore them, and existing saved comparisons and application references remain readable. A saved report links to the archived resume when it needs restoration before running the comparison again.

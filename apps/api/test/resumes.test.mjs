@@ -113,6 +113,10 @@ test("candidates can archive and restore their own resumes without losing data",
   assert.equal(uploaded.status, 201);
   const { id } = await uploaded.json();
   const archive = `/resumes/${id}/archive`;
+  for (const method of ["POST", "DELETE"]) {
+    assert.equal((await request(archive, { method })).status, 401);
+    assert.equal((await request(archive, { method, cookie: owner.cookie, requestOrigin: "https://unexpected.example.test" })).status, 403);
+  }
   assert.equal((await request(archive, { method: "POST", cookie: other.cookie })).status, 404);
   assert.equal((await request(archive, { method: "POST", cookie: owner.cookie })).status, 204);
   const list = () => request("/resumes?includeArchived=true", { cookie: owner.cookie }).then((response) => response.json());
@@ -121,6 +125,7 @@ test("candidates can archive and restore their own resumes without losing data",
   assert.equal((await request(archive, { method: "POST", cookie: owner.cookie })).status, 204);
   assert.equal((await list())[0].archivedAt, archived.archivedAt);
   assert.deepEqual(await request("/resumes", { cookie: owner.cookie }).then((response) => response.json()), []);
+  assert.deepEqual(await request("/resumes?includeArchived=true", { cookie: other.cookie }).then((response) => response.json()), []);
   const detail = await request(`/resumes/${id}`, { cookie: owner.cookie });
   assert.match((await detail.json()).extractedText, /Synthetic Candidate/);
   assert.equal((await request(archive, { method: "DELETE", cookie: other.cookie })).status, 404);
