@@ -7,7 +7,7 @@ import type { SessionRequest } from "./session.service.js";
 
 const policies = {
   login: [30, 5, 60],
-  register: [20, 5, 60],
+  register: [30, 5, 60],
   requestReset: [20, 3, 900],
   reset: [20, 5, 900],
   verify: [30, 10, 900],
