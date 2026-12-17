@@ -394,3 +394,16 @@ Paths refer to the baseline source above. Environment-dependent rows require dir
 - **#4 extended.** The [DOCX worker](../apps/api/src/resumes/docx.worker.mjs) extracts main-document paragraphs, list text and table cells under explicit ZIP, text and time limits. [Synthetic fixtures and tests](../apps/api/test/resumes.test.mjs) cover extraction and failed uploads.
 - **#6 remains Partial.** The private preview shows detectable email and phone values. Full personal-information extraction, including names and addresses, remains outside this change. The [analysis redaction flow](../apps/api/src/analysis/schema.ts) filters contact information before provider calls.
 - **#155 extended.** PDF and DOCX are validated against their declared extensions and capped at 5 MiB. Legacy uploads and generated PDF versions are preserved by the format migration. The original audit totals remain unchanged.
+
+## Changes in PR 25
+
+Baseline rows and totals are unchanged. These updates apply to candidate-owned Jobs.
+
+| IDs | PR 25 status and verification |
+| --- | --- |
+| 31–32 | Complete for PDF and DOCX. [Upload and preview routes](../apps/api/src/jobs/jobs.module.ts) reuse local bounded document extraction. Tests cover both formats and Origin enforcement. |
+| 33–35 | Implemented in code. The [review validator](../apps/api/src/jobs/job-analysis.ts) checks title and skill excerpts. A skill with ambiguous wording stays out of scoring fields until the candidate reviews it. |
+| 36 | Implemented in code. Tests cover zero, unspecified minimum, ranges and alternative qualifications. Ambiguous descriptions retain their source wording for manual review. |
+| 37–40 | Implemented in code. Education, responsibilities, industry and keywords retain excerpt-backed drafts and editable saved review notes. They do not change the current scoring rules. |
+
+The [API tests](../apps/api/test/jobs.test.mjs) cover the fake provider, invalid or unsupported output, private saving, and manual entry with AI disabled. Live Gemini output quality was not part of local verification.

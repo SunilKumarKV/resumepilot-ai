@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useFormValidation } from "../../components/ui/use-form-validation";
 import type { FormEvent } from "react";
 import { buttonClass, FieldError, fieldFeedback, inputClass, linkClass } from "../../components/form-feedback";
+import { JobEvidence, JobIntake, reviewLabels, type JobDraft, type ReviewedRequirements } from "./job-intake";
 import type { FormError } from "../../components/form-feedback";
 
 export type JobFields = {
@@ -15,6 +16,7 @@ export type JobFields = {
   preferredSkills: string[];
   minimumExperienceYears: number | null;
   experienceNote: string | null;
+  requirements?: ReviewedRequirements | null;
 };
 export type CampusFields = {
   workMode: string | null; employmentType: string | null; applicationUrl: string | null;
@@ -69,6 +71,30 @@ export function JobForm({ job, campus, saving, error, onSave, onClose }: {
     Object.fromEntries(campusInputs.map(([key, , type]) => [key, type === "date" ? campus?.[key]?.slice(0, 10) ?? "" : campus?.[key] ?? ""])),
   );
 
+  const [requirements, setRequirements] = useState<ReviewedRequirements>(job?.requirements ??
+    { education: "", responsibilities: "", industry: "", keywords: "", experience: "" });
+  const [draft, setDraft] = useState<JobDraft | null>(null);
+  const [processing, setProcessing] = useState(false);
+
+  function applyDraft(result: JobDraft) {
+    setDraft(result);
+    setValues((current) => ({
+      ...current,
+      title: result.title || current.title,
+      requiredSkills: result.requiredSkills.length ? result.requiredSkills.join("\n") : current.requiredSkills,
+      preferredSkills: result.preferredSkills.length ? result.preferredSkills.join("\n") : current.preferredSkills,
+      minimumExperienceYears: result.minimumExperienceYears === null ? current.minimumExperienceYears : String(result.minimumExperienceYears),
+      experienceNote: result.experienceNote || current.experienceNote,
+    }));
+    setRequirements((current) => ({
+      experience: result.requirements.experience || current.experience,
+      education: result.requirements.education || current.education,
+      responsibilities: result.requirements.responsibilities || current.responsibilities,
+      industry: result.requirements.industry || current.industry,
+      keywords: result.requirements.keywords || current.keywords,
+    }));
+  }
+
   const validation = useFormValidation(error?.fields, saving);
   const fieldErrors = { message: "", fields: validation.fields };
 
@@ -78,11 +104,12 @@ export function JobForm({ job, campus, saving, error, onSave, onClose }: {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!validation.validate(event.currentTarget)) return;
+    if (processing || !validation.validate(event.currentTarget)) return;
     validation.resetServerErrors();
     const split = (value: string) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     void onSave({
       ...values,
+      ...(!campus && { requirements }),
       ...(campus && Object.fromEntries(campusInputs.map(([key]) => [key, details[key] || null]))),
       company: values.company || null,
       location: values.location || null,
@@ -94,15 +121,17 @@ export function JobForm({ job, campus, saving, error, onSave, onClose }: {
   }
 
   return (
-    <form {...validation.formProps} onSubmit={submit} aria-busy={saving} className="mt-6">
+    <form {...validation.formProps} onSubmit={submit} aria-busy={saving || processing} className="mt-6">
       <h2 className="text-xl font-semibold">{job ? "Edit saved job" : "Paste a job description"}</h2>
       <fieldset disabled={saving} className="mt-4 grid gap-5 md:grid-cols-2">
         <div>
           <label htmlFor="description" className="font-medium">Original job description</label>
           <textarea id="description" className={`${inputClass} min-h-64 md:min-h-96`} required maxLength={20_000}
-            value={values.description} onChange={(event) => change("description", event.target.value)}
+            readOnly={processing} value={values.description} onChange={(event) => { change("description", event.target.value); setDraft(null); }}
             {...fieldFeedback("description", fieldErrors)} />
           <FieldError name="description" error={fieldErrors.fields.description} />
+          {!campus && <JobIntake description={values.description} onBusyChange={setProcessing} onAnalysis={applyDraft}
+            onDocument={(text) => { change("description", text); setDraft(null); }} />}
         </div>
         <div className="space-y-4">
           {([
@@ -116,6 +145,7 @@ export function JobForm({ job, campus, saving, error, onSave, onClose }: {
                 value={values[field]} onChange={(event) => change(field, event.target.value)}
                 {...fieldFeedback(field, fieldErrors)} />
               <FieldError name={field} error={fieldErrors.fields[field]} />
+              {field === "title" && <JobEvidence draft={draft} field={field} />}
             </div>
           ))}
           {([
@@ -128,6 +158,7 @@ export function JobForm({ job, campus, saving, error, onSave, onClose }: {
                 value={values[field]} onChange={(event) => change(field, event.target.value)}
                 {...fieldFeedback(field, fieldErrors, `${field}-hint`)} />
               <p id={`${field}-hint`} className="mt-1 text-sm text-ink-muted">One skill per line.</p>
+              <JobEvidence draft={draft} field={field} />
               <FieldError name={field} error={fieldErrors.fields[field]} />
             </div>
           ))}
@@ -138,6 +169,9 @@ export function JobForm({ job, campus, saving, error, onSave, onClose }: {
               {...fieldFeedback("minimumExperienceYears", fieldErrors, "experience-hint")} />
             <p id="experience-hint" className="mt-1 text-sm text-ink-muted">Leave blank if unspecified. Enter 0 for an explicit entry-level requirement.</p>
             <FieldError name="minimumExperienceYears" error={fieldErrors.fields.minimumExperienceYears} />
+            {draft?.minimumExperienceYears === null && draft.requirements.experience &&
+              <p className="mt-1 text-sm text-warning">Review the experience wording. No minimum was inferred.</p>}
+
           </div>
           <div>
             <label htmlFor="experienceNote" className="font-medium">Experience requirement notes (optional)</label>
@@ -147,6 +181,17 @@ export function JobForm({ job, campus, saving, error, onSave, onClose }: {
             <FieldError name="experienceNote" error={fieldErrors.fields.experienceNote} />
           </div>
         </div>
+        {!campus && <details className="rounded-lg border border-border p-3 md:col-span-2" open={draft ? true : undefined}>
+          <summary className="cursor-pointer font-semibold">Additional reviewed requirements</summary>
+          <div className="mt-3 grid gap-4 md:grid-cols-2">
+            {(Object.keys(reviewLabels) as Array<keyof ReviewedRequirements>).map((field) => <div key={field}>
+              <label htmlFor={`reviewed-${field}`} className="font-medium">{reviewLabels[field]}</label>
+              <textarea id={`reviewed-${field}`} rows={3} className={inputClass} maxLength={2000}
+                value={requirements[field]} onChange={(event) => setRequirements({ ...requirements, [field]: event.target.value })} />
+              <JobEvidence draft={draft} field={field} />
+            </div>)}
+          </div>
+        </details>}
         {campus && <div className="space-y-3 md:col-span-2">
           {campusInputs.map(([key, label, type]) => <div key={key}>
             <label htmlFor={key} className="font-medium">{label}</label>
@@ -160,8 +205,8 @@ export function JobForm({ job, campus, saving, error, onSave, onClose }: {
       </fieldset>
       {error && <p role="alert" className="mt-4 text-sm font-medium text-danger">{error.message}</p>}
       <div className="mt-4 flex gap-4">
-        <button type="submit" disabled={saving} className={buttonClass}>{saving ? "Saving…" : "Save job description"}</button>
-        <button type="button" disabled={saving} className={linkClass} onClick={onClose}>Close editor</button>
+        <button type="submit" disabled={saving || processing} className={buttonClass}>{saving ? "Saving…" : "Save job description"}</button>
+        <button type="button" disabled={saving || processing} className={linkClass} onClick={onClose}>Close editor</button>
       </div>
     </form>
   );

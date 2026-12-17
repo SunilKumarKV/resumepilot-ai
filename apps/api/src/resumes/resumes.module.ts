@@ -1,8 +1,7 @@
 import {
-  BadRequestException, Controller, Delete, Get, Header, HttpCode, Inject, InternalServerErrorException,
-  Module, NotFoundException, Param, PayloadTooLargeException, Post, Query, Req, UploadedFile, UseGuards, UseInterceptors,
+  Controller, Delete, Get, Header, HttpCode, Inject, InternalServerErrorException,
+  Module, NotFoundException, Param, Post, Query, Req, UploadedFile, UseGuards,
 } from "@nestjs/common";
-import { FileInterceptor } from "@nestjs/platform-express";
 import { z } from "zod";
 import { RateLimit } from "../accounts/attempt-limit.js";
 import { AccountsModule } from "../accounts/accounts.module.js";
@@ -10,15 +9,12 @@ import { OriginGuard } from "../accounts/origin.guard.js";
 import { SessionGuard } from "../accounts/session.service.js";
 import type { SessionRequest } from "../accounts/session.service.js";
 import { DatabaseModule, DatabaseService } from "../database/database.module.js";
-import { extractDocx } from "./extract-docx.js";
-import { extractPdf } from "./extract-pdf.js";
+import { DocumentUpload, extractUploadedDocument, type UploadedDocument } from "./document-upload.js";
 import { assessReadiness } from "./readiness.js";
 import { checkReadability, detectContactFields } from "./readability.js";
 import { UploadLimitInterceptor } from "./upload-limit.interceptor.js";
 
-const maxFileSize = 5 * 1024 * 1024;
 const metadata = { id: true, fileName: true, fileSize: true, format: true, createdAt: true } as const;
-type UploadedResume = { buffer: Buffer; originalname: string; size: number };
 const resumeIdSchema = z.uuid();
 
 function resumeId(value: string): string {
@@ -39,36 +35,17 @@ class ResumesController {
   @Post()
   @RateLimit("upload")
   @UseGuards(OriginGuard)
-  @UseInterceptors(
-    UploadLimitInterceptor,
-    FileInterceptor("file", {
-      defParamCharset: "utf8",
-      limits: { fileSize: maxFileSize + 1, files: 1, fields: 0, parts: 2 },
-    }),
-  )
+  @DocumentUpload()
   @Header("Cache-Control", "private, no-store")
-  async upload(@Req() request: SessionRequest, @UploadedFile() file?: UploadedResume) {
-    if (!file) throw new BadRequestException("Choose one PDF or DOCX to upload in the file field.");
-    let extractedText: string;
-    let format: "pdf" | "docx";
-    try {
-      if (file.size > maxFileSize) throw new PayloadTooLargeException();
-      const extension = /\.(pdf|docx)$/iu.exec(file.originalname)?.[1].toLowerCase();
-      if (extension !== "pdf" && extension !== "docx") {
-        throw new BadRequestException({ code: "unsupported_resume_format", message: "Choose a .pdf or .docx file. Convert older .doc files to .docx first." });
-      }
-      format = extension;
-      extractedText = await (format === "docx" ? extractDocx(file.buffer) : extractPdf(file.buffer));
-    } finally {
-      file.buffer.fill(0);
-    }
+  async upload(@Req() request: SessionRequest, @UploadedFile() file?: UploadedDocument) {
+    const { format, extractedText, originalName, size } = await extractUploadedDocument(file);
 
     try {
       return await this.database.resume.create({
         data: {
           userId: request.candidate.id,
-          fileName: displayFileName(file.originalname),
-          fileSize: file.size,
+          fileName: displayFileName(originalName),
+          fileSize: size,
           extractedText,
           format,
         },
