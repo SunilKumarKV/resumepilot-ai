@@ -4,10 +4,10 @@ import { TrackApplication } from "../../components/track-application";
 import type { CampusJob } from "./placement-api";
 
 export function LiveJobCard({ job }: { job: CampusJob }) {
-  const { id, title, cell, description, company, requiredSkills, preferredSkills, minimumExperienceYears,
+  const { id, title, cell, provider, description, company, requiredSkills, preferredSkills, minimumExperienceYears,
     location, workMode, employmentType, postingDate, closingDate, applicationUrl } = job;
   return <>
-    <p className="text-sm text-ink-muted">{cell.name} · {company || "Company unspecified"}</p>
+    <p className="text-sm text-ink-muted">{cell?.name ?? provider} · {company || "Company unspecified"}</p>
     <h3 className="text-lg font-semibold">{title}</h3>
     <p className="text-sm">{[location, workMode, employmentType].filter(Boolean).join(" · ") || "Location and work details unspecified"}</p>
     <p className="text-sm">{postingDate && `Posted ${postingDate.slice(0, 10)}`}{postingDate && closingDate && " · "}

@@ -43,7 +43,7 @@ export default async function PlacementPage({ searchParams }: { searchParams: Pr
       <form key={first} action="/placement#live-jobs"><LiveFilters filters={filters} /></form>
       <Link className={`${linkClass} mt-3 inline-block`} href="/recommendations/live">Live recommendations</Link>
       {!listings.ok && <p role="alert">Check the filter values and try again.</p>}
-      {listings.ok && !jobs.length && <EmptyState message="No published campus jobs are available to you." action={{ label: "Paste a job description", href: "/jobs" }} />}
+      {listings.ok && !jobs.length && <EmptyState message="No live jobs are available for these filters." action={{ label: "Paste a job description", href: "/jobs" }} />}
       {searches?.ok ? <SavedSearches initial={await searches.json()} filters={filters} />
         : <RetryPanel message="Saved searches could not be loaded." />}
       <ul className="mt-3 space-y-3">

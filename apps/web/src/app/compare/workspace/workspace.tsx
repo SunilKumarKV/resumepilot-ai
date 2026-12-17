@@ -254,7 +254,7 @@ export function ComparisonWorkspace({ resumes, jobs, samples, campusJobs, initia
               setJobIds((items) => items.map((item, i) => i === index ? event.target.value : item))}>
               <option value="">Choose a job</option>
               {campusJobs.filter((listing) => listing.id === id || !jobIds.includes(listing.id)).map((listing) =>
-                <option key={listing.id} value={listing.id}>{listing.title} · {listing.cell.name}</option>)}
+                <option key={listing.id} value={listing.id}>{listing.title} · {listing.cell?.name ?? listing.provider}</option>)}
             </select>
           </label>)}
           {campusJobs.length < 2 && <p>At least two available live listings are needed. <Link className={linkClass} href="/placement#live-jobs">Browse Live Jobs</Link>.</p>}

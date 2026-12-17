@@ -44,25 +44,31 @@ export function effectiveProfile<T extends { extraction: unknown; edits: unknown
 
 type JobSelection = Pick<z.infer<typeof comparisonInput>, "jobId" | "jobSource">;
 
-export function comparisonJob(db: Prisma.TransactionClient, userId: string, { jobId, jobSource }: JobSelection) {
+export async function comparisonJob(db: Prisma.TransactionClient, userId: string, { jobId, jobSource }: JobSelection) {
   const select = { ...jobFields, experienceNote: true, updatedAt: true } as const;
-  if (jobSource === "campus") return db.campusJob.findUnique({ where: { id: jobId, ...campusJobWhere(userId) }, select });
-  return jobSource === "sample"
-    ? db.catalogJob.findUnique({ where: { id: jobId }, select })
-    : db.jobDescription.findUnique({ where: { id: jobId, userId }, select: { ...select, practice: true, requirements: true } });
+  if (jobSource === "campus") {
+    const job = await db.campusJob.findUnique({ where: { id: jobId, ...campusJobWhere(userId) },
+      select: { ...select, provider: true, cell: { select: { name: true } } } });
+    return job && { ...job, attribution: job.cell?.name ?? job.provider };
+  }
+  const job = jobSource === "sample"
+    ? await db.catalogJob.findUnique({ where: { id: jobId }, select })
+    : await db.jobDescription.findUnique({ where: { id: jobId, userId }, select: { ...select, practice: true, requirements: true } });
+  return job && { ...job, attribution: null };
 }
 
 export function evaluateComparison(
   resume: { id: string; fileName: string },
   { jobId, jobSource }: JobSelection,
-  requirements: Parameters<typeof scoreMatch>[1] & { reviewedRequirements?: unknown; requirements?: unknown },
+  requirements: Parameters<typeof scoreMatch>[1] & { reviewedRequirements?: unknown; requirements?: unknown; provider?: string | null; cell?: { name: string } | null; attribution?: string | null },
   profile: EffectiveProfile,
 ) {
   const match = scoreMatch(profile, requirements);
   const evidence = reviewedEvidence(profile, requirements, requirements.reviewedRequirements ?? requirements.requirements);
+  const attribution = requirements.attribution ?? requirements.cell?.name ?? requirements.provider;
   return {
     resume,
-    job: { id: jobId, title: requirements.title, source: jobSource },
+    job: { id: jobId, title: requirements.title, source: jobSource, ...(attribution && { attribution }) },
     ...match,
     gaps: explainGaps(match),
     ...(evidence && { reviewedEvidence: evidence }),
@@ -81,6 +87,7 @@ export async function buildComparison(db: Prisma.TransactionClient, userId: stri
   const { updatedAt, title, requiredSkills, preferredSkills, minimumExperienceYears, experienceNote } = job;
   const reviewedRequirements = "requirements" in job ? job.requirements : null;
   const requirements = { title, requiredSkills, preferredSkills, minimumExperienceYears, experienceNote,
+    ...(job.attribution && { attribution: job.attribution }),
     ...(reviewedRequirements ? { reviewedRequirements } : {}),
   };
   const practice = input.jobSource === "sample" || ("practice" in job && job.practice === true);

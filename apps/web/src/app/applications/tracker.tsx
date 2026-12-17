@@ -12,10 +12,12 @@ import { EmptyState } from "../../components/ui/empty-state";
 import { inputClass, linkClass, readError } from "../../components/form-feedback";
 import type { ResumeOption } from "../compare/comparison-form";
 
+import { ApplicationFollowUp, outcomes, type ApplicationDetails, type ApplicationDetailsPatch } from "./application-details";
+
 const stages = { to_apply: "To Apply", applied: "Applied", interview: "Interview", closed: "Closed" } as const;
 type Stage = keyof typeof stages;
-type Application = {
-  id: string; jobTitle: string; company: string | null; sample: boolean; stage: Stage; campusName: string | null;
+type Application = ApplicationDetails & {
+  id: string; jobTitle: string; company: string | null; sample: boolean; stage: Stage; campusName: string | null; externalSource: string | null;
   liveListing: { availability: "open" | "closed"; closingDate: string | null; applicationUrl: string | null } | null;
   resumeSelected: boolean; resume: ResumeOption | null;
 };
@@ -100,7 +102,7 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
     focusMove.current = "";
   }, [changing, visibleApplications]);
 
-  function change(id: string, patch?: { stage?: Stage; resumeId?: string | null }) {
+  function change(id: string, patch?: ApplicationDetailsPatch & { stage?: Stage; resumeId?: string | null }) {
     if (pending || changing) return;
     if (!patch && !window.confirm("Delete this application from your tracker?")) return;
     if (patch?.stage) focusMove.current = id;
@@ -123,7 +125,11 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
           if (patch.resumeId) rememberResume(patch.resumeId);
           setApplications((current) => current.map((item) => item.id === id ? updated : item));
           setNotice("Application updated.");
-          toast.success(patch.stage ? "Application stage saved." : "Resume selection saved.");
+          const message = patch.stage ? "Application stage saved."
+            : patch.resumeId !== undefined ? "Resume selection saved."
+              : patch.interview !== undefined ? (patch.interview ? "Interview saved." : "Interview canceled.")
+                : "Outcome saved.";
+          toast.success(message);
         } else {
           setApplications((current) => current.filter((item) => item.id !== id));
           toast.success("Application deleted.");
@@ -140,6 +146,12 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
     (source === "all" || (source === "practice" ? sample : !sample)));
   return (
     <>
+      <section aria-label="Confirmed outcomes" className="mb-4 flex flex-wrap gap-x-4 gap-y-2 rounded-xl border border-border bg-surface p-3 text-sm">
+        <strong>Confirmed outcomes</strong>
+        {Object.entries(outcomes).map(([outcome, label]) => (
+          <span key={outcome}>{label} {applications.filter((item) => !item.sample && item.outcome === outcome).length}</span>
+        ))}
+      </section>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <label className="block font-medium" htmlFor="application-filter">Filter by stage</label>
@@ -189,9 +201,9 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
                 <ul className="space-y-3">
                   {items.map((item) => <ApplicationCard key={item.id} id={item.id} title={item.jobTitle} stage={item.stage} busy={Boolean(pending) || changing || filter !== "all"}>
                     <p className="text-sm text-ink-muted">
-                      {[item.company, item.sample ? "Sample job · demo entry" : item.campusName ? `Campus · ${item.campusName}` : "Private job description"].filter(Boolean).join(" · ")}
+                      {[item.company, item.sample ? "Sample job · demo entry" : item.campusName ? `Campus · ${item.campusName}` : item.externalSource ?? "Private job description"].filter(Boolean).join(" · ")}
                     </p>
-                    {item.campusName && <p className="mt-2 text-sm">
+                    {(item.campusName || item.externalSource) && <p className="mt-2 text-sm">
                       {item.liveListing ? `Listing ${item.liveListing.availability}` : "Current listing unavailable"}
                       {item.liveListing?.closingDate && ` · Closes ${item.liveListing.closingDate.slice(0, 10)} UTC`}
                     </p>}
@@ -211,15 +223,17 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
                           onChange={(event) => void change(item.id, { resumeId: event.target.value || null })}>
                           {item.resumeSelected && !item.resume && <option value="unavailable" disabled>Resume unavailable</option>}
                           <option value="">No resume selected</option>
-                          {resumes.filter(({ id }) => !item.campusName || id === item.resume?.id || reviewed.some((resume) => resume.id === id))
+                          {resumes.filter(({ id }) => !(item.campusName || item.externalSource) || id === item.resume?.id || reviewed.some((resume) => resume.id === id))
                             .map(({ id, fileName, createdAt, sourceResumeId }) => <option key={id} value={id}>
                             {fileName}{sourceResumeId ? " · Draft profile revision" : ""} · {date.format(new Date(createdAt))} UTC
                           </option>)}
                         </select>
                       </div>
                     </fieldset>
-                    {item.campusName && item.stage === "to_apply" && <button type="button" className={`${linkClass} mr-4`}
+                    {(item.campusName || item.externalSource) && item.stage === "to_apply" && <button type="button" className={`${linkClass} mr-4`}
                       disabled={Boolean(pending) || changing} onClick={() => void change(item.id, { stage: "applied" })}>Mark as Applied</button>}
+                    <ApplicationFollowUp item={item} busy={Boolean(pending) || changing}
+                      onUpdate={(patch) => change(item.id, patch)} />
                     <button type="button" disabled={Boolean(pending) || changing} className="mt-4 font-semibold text-danger hover:underline"
                       onClick={() => void change(item.id)}>Delete application</button>
                   </ApplicationCard>)}

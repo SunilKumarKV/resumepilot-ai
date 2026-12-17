@@ -182,6 +182,8 @@ Live jobs, Applications and Job Alerts. Campus publishing works and an external-
 | 112 | Job-specific resume association | Implemented in code |
 | 113 | Application success analytics | Partial |
 
+PR 29 adds paginated fixture ingestion and repeat, partial, expiry, closure and overlap tests for #102. That item remains partial until a named provider grants feed access and republication permission and its live adapter is verified. #109 now has private scheduling, rescheduling and cancellation, with timezone validation and an in-app reminder through the opt-in worker (#110). #108 and #111 now include confirmed outcomes and a private change history. #113 has private outcome counts that exclude practice records. Historical conversion rates and cohort analytics remain partial. #112 continues to use the selected resume version and its existing deletion behavior. The baseline column retains the original audit statuses.
+
 ## 10. Production-Level Backend Architecture
 
 NestJS modules, session and Origin guards, error filter, job-alert worker, Prisma and upload limits. Opaque sessions are deployed in code. JWT, refresh rotation, API versioning, async AI, and OpenAPI need dedicated work.

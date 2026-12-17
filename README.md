@@ -367,6 +367,19 @@ separately, so wording alone leaves the match score unchanged. The source
 upload, readiness diagnostic and earlier reports remain available. Deleting the
 source resume also removes its tailored drafts and their associated reports.
 
+### Interview schedules and application outcomes
+
+Open **Interview and outcome** on an Applications card. Enter the interview’s
+local date and time, its IANA timezone, and optional private notes. You can
+reschedule or cancel it. The form asks for a different time if daylight saving
+makes the time ambiguous or nonexistent. Record Offer Received, Rejected, or
+Withdrawn when the outcome is known. The summary counts confirmed outcomes
+and excludes practice records. Application history records stage, outcome,
+resume selection and interview changes from this release onward. Opening
+**Apply on source** leaves the stage unchanged. Select **Mark as Applied**
+after submitting your application. The tracker retains the selected resume
+reference and job snapshot when the listing closes.
+
 ### Saved Live Jobs searches and in-app alerts
 
 On **Placement Cell → Live Jobs**, run a search, then enter a name and select
@@ -381,10 +394,10 @@ enabled or filters change. Subsequent checks identify newly matching open jobs.
 Overlapping searches and worker retries produce one in-app item per candidate
 and job. Turning off a search removes that search as a reason to show an alert.
 
-Deadline reminders are a separate, unchecked option in saved-search settings.
+Application deadline and interview reminders share a separate, unchecked option in saved-search settings.
 With at least one reminder opt-in, the worker checks tracked open jobs whose
 deadline is today or within the next three UTC calendar days. A job gets one
-reminder per deadline date. Open **Job alerts** from Live Jobs to find eligible
+reminder per deadline date. Interviews trigger one in-app reminder within 24 hours of the scheduled time. Canceling, rescheduling, closing the application, recording an outcome, or opting out hides the stale reminder. Open **Job alerts** from Live Jobs to find eligible
 matches and reminders. The inbox checks current opt-ins and job access before
 showing alerts. Alert records contain listing references, with no resume text
 or score evidence.

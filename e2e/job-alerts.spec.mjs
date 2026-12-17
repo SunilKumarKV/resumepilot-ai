@@ -1,19 +1,20 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 
 test.skip(Boolean(process.env.E2E_BASE_URL), "Runs the notification worker against the local synthetic database.");
 
-test("saves a live search, receives a match, and tracks an exact resume without implicitly applying", async ({ page, browser, baseURL }) => {
+test("saves a live search, receives a match, and tracks an exact resume without implicitly applying", async ({ page, baseURL }) => {
   const run = randomUUID();
-  const coordinator = await browser.newPage({ baseURL });
+  const fixtureDirectory = await mkdtemp(join(tmpdir(), "rp-job-feed-"));
   const root = fileURLToPath(new URL("../", import.meta.url));
   const headers = { Origin: new URL(baseURL).origin };
   const password = "Synthetic-Job-Alerts-2026";
   const studentEmail = `alert-student-${run}@example.test`;
-  const coordinatorEmail = `alert-coordinator-${run}@example.test`;
   async function signIn(browserPage, email) {
     const registered = await browserPage.request.post("/api/auth/register", {
       headers, data: { email, password, displayName: "Synthetic Alerts" },
@@ -23,21 +24,12 @@ test("saves a live search, receives a match, and tracks an exact resume without 
   }
 
   try {
-    await signIn(coordinator, coordinatorEmail);
     await signIn(page, studentEmail);
-    execFileSync("pnpm", ["--filter", "@resumepilot/api", "placement:provision", `alerts-${run}`, "Synthetic Alerts Campus", coordinatorEmail], {
-      cwd: root, timeout: 20_000, stdio: "pipe",
-    });
-    const memberships = await coordinator.request.get("/api/placement/memberships").then((response) => response.json());
-    const cellId = memberships[0].cell.id;
-    const invite = await coordinator.request.post(`/api/placement/cells/${cellId}/invitations`, { headers, data: { email: studentEmail } });
-    expect(invite.status()).toBe(201);
-    await expect(await page.request.post("/api/placement/join", { headers, data: { token: (await invite.json()).token } })).toBeOK();
 
     await page.goto("/placement");
-    await page.getByLabel("Search title, company, or skills").fill("SQL");
+    await page.getByLabel("Search title, company, or skills").fill(run);
     await page.getByRole("button", { name: "Search live jobs" }).click();
-    await expect(page).toHaveURL(/q=SQL/);
+    await expect(page).toHaveURL(new RegExp(`q=${run}`));
     await page.getByLabel("Search name", { exact: true }).fill("Junior SQL search");
     await page.getByRole("button", { name: "Save current search" }).click();
     await expect(page.getByText("Search saved.")).toBeVisible();
@@ -47,17 +39,21 @@ test("saves a live search, receives a match, and tracks an exact resume without 
     await page.getByRole("button", { name: "Save search settings" }).click();
     await expect(page.getByText("Saved search updated.")).toBeVisible();
     await page.getByRole("link", { name: "Open saved search" }).click();
-    await expect(page.getByLabel("Search title, company, or skills")).toHaveValue("SQL");
+    await expect(page.getByLabel("Search title, company, or skills")).toHaveValue(run);
 
     const url = "https://careers.example.test/synthetic-role";
-    const created = await coordinator.request.post(`/api/placement/cells/${cellId}/jobs`, { headers, data: {
-      title: "SQL trainee", description: "Synthetic listing", requiredSkills: ["SQL"], applicationUrl: url,
-    } });
-    expect(created.status()).toBe(201);
-    const job = await created.json();
-    await expect(await coordinator.request.patch(`/api/placement/cells/${cellId}/jobs/${job.id}/status`, {
-      headers, data: { status: "published" },
-    })).toBeOK();
+    const title = `SQL trainee ${run}`;
+    async function sync(status) {
+      const path = join(fixtureDirectory, "feed.json");
+      await writeFile(path, JSON.stringify([{ complete: true, errors: [], listings: [{
+        externalId: run, status,
+        listing: { title, description: "Synthetic fixture", requiredSkills: ["SQL"], applicationUrl: url },
+      }] }]));
+      expect(execFileSync("pnpm", ["--filter", "@resumepilot/api", "jobs:sync-fixture", path], {
+        cwd: root, timeout: 15_000, encoding: "utf8", env: { ...process.env, NODE_ENV: "test", JOB_SOURCE_FIXTURES: "true" },
+      })).toContain('"outcome":"complete"');
+    }
+    await sync("open");
 
     const [search] = await page.request.get("/api/saved-job-searches").then((response) => response.json());
     // Make this one opted-in digest due without relaxing the HTTP scheduler contract.
@@ -76,9 +72,8 @@ test("saves a live search, receives a match, and tracks an exact resume without 
     })).toContain("1 new matches");
 
     await page.getByRole("link", { name: "Job alerts", exact: true }).click();
-    await page.getByRole("link", { name: "SQL trainee" }).click();
-    await page.getByRole("button", { name: "Track Job" }).click();
-    await page.getByRole("link", { name: "Open Applications" }).click();
+    await page.getByRole("link", { name: title }).click();
+    await expect(page.getByText(/Synthetic feed ·/)).toBeVisible();
 
     const buffer = await readFile(new URL("../apps/api/test/fixtures/resume-text.pdf", import.meta.url));
     const uploaded = await page.request.post("/api/resumes", { headers, multipart: {
@@ -93,7 +88,19 @@ test("saves a live search, receives a match, and tracks an exact resume without 
       edits: { ...profile.edits, skills: { hidden: [], entries: [{ id: randomUUID(), name: "SQL", details: null }] } },
     } })).toBeOK();
 
-    await page.reload();
+    await page.getByRole("link", { name: `Compare with ${title}` }).click();
+    await page.getByLabel("Resume", { exact: true }).selectOption(resumeId);
+    await page.getByRole("button", { name: "Compare", exact: true }).click();
+    const match = page.getByRole("region", { name: "Resume-to-job match" });
+    await expect(match.getByText("100%", { exact: true }).first()).toBeVisible();
+    const ranked = await page.request.get(`/api/live-recommendations?resumeId=${resumeId}&q=${run}`);
+    await expect(ranked).toBeOK();
+    const [recommendation] = (await ranked.json()).matches;
+    expect(recommendation).toMatchObject({ title, score: 100, source: "Synthetic feed", applicationUrl: url });
+    await page.getByRole("button", { name: "Save Analysis" }).click();
+    const report = await page.getByRole("link", { name: "Open saved report" }).getAttribute("href");
+    await page.getByRole("button", { name: "Track Job" }).click();
+    await page.getByRole("link", { name: "Open Applications" }).click();
     await expect(page.locator('[id^="DndLiveRegion"]')).toBeAttached();
     await page.getByLabel("Resume version").selectOption(resumeId);
     await expect(page.getByRole("status").filter({ hasText: "Application updated." })).toBeVisible();
@@ -113,7 +120,24 @@ test("saves a live search, receives a match, and tracks an exact resume without 
     await page.reload();
     await expect(page.getByLabel("Resume version")).toHaveValue(resumeId);
     await expect(page.getByLabel("Stage", { exact: true })).toHaveValue("applied");
+    await page.getByText("Interview and outcome", { exact: true }).click();
+    await page.getByLabel("Interview date and time").fill(new Date(Date.now() + 3_600_000).toISOString().slice(0, 16));
+    await page.getByLabel("Interview timezone").fill("UTC");
+    await page.getByLabel(/Private interview notes/).fill("Synthetic interview notes");
+    await page.getByRole("button", { name: "Schedule interview" }).click();
+    await expect(page.getByRole("button", { name: "Update interview" })).toBeVisible();
+    await page.getByLabel("Confirmed outcome", { exact: true }).selectOption("offer_received");
+    await expect(page.getByText("Offer Received 1")).toBeVisible();
+    await sync("closed");
+    await page.reload();
+    await expect(page.getByText("Listing closed")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Apply on source" })).toHaveCount(0);
+    await page.getByText("Interview and outcome", { exact: true }).click();
+    await page.getByRole("button", { name: "Load application history" }).click();
+    await expect(page.getByText("Outcome recorded: Offer Received")).toBeVisible();
+    await page.goto(report);
+    await expect(page.getByRole("region", { name: "Resume-to-job match" }).getByText("100%", { exact: true }).first()).toBeVisible();
   } finally {
-    await coordinator.close();
+    await rm(fixtureDirectory, { recursive: true, force: true });
   }
 });

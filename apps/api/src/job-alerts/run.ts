@@ -11,8 +11,8 @@ if (!process.env.DATABASE_URL) {
 } else {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 2000, query_timeout: 2000 }) });
   try {
-    const { digests, deadlines, errors } = await runJobAlerts(db);
-    console.log(`Job alerts: ${digests} new matches, ${deadlines} deadline reminders, ${errors} failed checks.`);
+    const { digests, deadlines, interviews, errors } = await runJobAlerts(db);
+    console.log(`Job alerts: ${digests} new matches, ${deadlines} deadline reminders, ${interviews} interview reminders, ${errors} failed checks.`);
     const env = loadEnvironment();
     const driver = env.MAIL_DRIVER ?? (env.NODE_ENV === "development" ? "console" : "disabled");
     const mailErrors = driver !== "disabled" ? await deliverJobAlertEmails(db, createAccountMail(env), env.WEB_ORIGIN) : 0;

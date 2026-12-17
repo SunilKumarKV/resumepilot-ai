@@ -29,7 +29,7 @@ export class LiveRecommendationsController {
     const userId = request.candidate.id;
     const [resumes, profile] = await Promise.all([
       this.db.resume.findMany({
-        where: { userId, archivedAt: null, analysis: { is: { OR: [
+        where: { userId, archivedAt: null, builderDraft: false, analysis: { is: { OR: [
           { extraction: { not: Prisma.AnyNull } }, { edits: { not: Prisma.AnyNull } },
         ] } } },
         orderBy: [{ createdAt: "desc" }, { id: "asc" }], select: { id: true, fileName: true },
@@ -53,7 +53,7 @@ export class LiveRecommendationsController {
           where,
           select: {
             id: true, company: true, location: true, workMode: true, employmentType: true,
-            postingDate: true, applicationUrl: true, cell: { select: { name: true } }, ...jobFields,
+            postingDate: true, applicationUrl: true, provider: true, cell: { select: { name: true } }, ...jobFields,
           },
         })),
         db.careerProfile.findUniqueOrThrow({ where: { userId }, select: preferences }),
@@ -68,7 +68,7 @@ export class LiveRecommendationsController {
           value ? choices.some((choice) => choice.toLowerCase() === value.toLowerCase()) : false;
         const role = saved.targetRoles.find((choice) => listing.title.toLowerCase().includes(choice.toLowerCase()));
         return {
-          ...match, source: listing.cell.name, postingDate: listing.postingDate, applicationUrl: listing.applicationUrl,
+          ...match, source: listing.cell?.name ?? listing.provider ?? "Live listing", postingDate: listing.postingDate, applicationUrl: listing.applicationUrl,
           matchingPreferences: [
             ...(role ? [role] : []),
             ...(exact(listing.location, saved.preferredLocations) ? [listing.location] : []),

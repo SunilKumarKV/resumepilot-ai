@@ -20,7 +20,7 @@ import { SaveAnalysis } from "./save-analysis";
 export type ResumeOption = { id: string; fileName: string; createdAt: string; sourceResumeId?: string | null };
 export type JobOption = { id: string; title: string; company: string | null; practice?: boolean };
 
-export type CampusJobOption = JobOption & { applicationUrl: string | null; cell: { id: string; name: string } };
+export type CampusJobOption = JobOption & { applicationUrl: string | null; cell: { id: string; name: string } | null; provider?: string | null };
 
 type Result = MatchResult & { comparisonToken: string };
 
@@ -128,8 +128,8 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
               {samples.length > 0 && <optgroup label="Practice examples">
                 {samples.map((job) => <option value={`sample:${job.id}`} key={job.id}>{job.title}</option>)}
               </optgroup>}
-              {campusJobs.length > 0 && <optgroup label="Campus jobs">
-                {campusJobs.map(({ id, title, cell }) => <option value={`campus:${id}`} key={id}>{title} · {cell.name}</option>)}
+              {campusJobs.length > 0 && <optgroup label="Live jobs">
+                {campusJobs.map(({ id, title, cell, provider }) => <option value={`campus:${id}`} key={id}>{title} · {cell?.name ?? provider}</option>)}
               </optgroup>}
             </select>
             <FieldError name="compare-job" error={validation.fields["compare-job"]} />

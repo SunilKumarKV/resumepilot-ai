@@ -231,6 +231,13 @@ model Application {
   sample             Boolean
   campusJobId        String?          @map("campus_job_id") @db.Uuid
   campusJob          CampusJob?       @relation(fields: [campusJobId], references: [id], onDelete: SetNull)
+  externalSource     String?          @map("external_source") @db.VarChar(120)
+  outcome            ApplicationOutcome?
+  interviewAt        DateTime?        @map("interview_at")
+  interviewTimezone  String?          @map("interview_timezone") @db.VarChar(80)
+  interviewNotes     String?          @map("interview_notes")
+  events             ApplicationEvent[]
+  reminders          AccountNotice[]
   campusName         String?          @map("campus_name") @db.VarChar(120)
   stage              ApplicationStage @default(to_apply)
   resumeId           String?          @map("resume_id") @db.Uuid
@@ -245,6 +252,36 @@ model Application {
   @@index([resumeId])
   @@index([campusJobId])
   @@map("applications")
+}
+
+enum ApplicationOutcome {
+  offer_received
+  rejected
+  withdrawn
+}
+
+model ApplicationEvent {
+  id            String      @id @default(uuid()) @db.Uuid
+  applicationId String      @map("application_id") @db.Uuid
+  kind          String      @db.VarChar(32)
+  details       Json
+  createdAt     DateTime    @default(now()) @map("created_at")
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt, id])
+  @@map("application_events")
+}
+
+model JobSyncRun {
+  id          String   @id @default(uuid()) @db.Uuid
+  provider    String   @db.VarChar(120)
+  outcome     String   @db.VarChar(16)
+  checked     Int
+  errors      String[]
+  completedAt DateTime @default(now()) @map("completed_at")
+
+  @@index([provider, completedAt])
+  @@map("job_sync_runs")
 }
 
 enum PlacementRole {
@@ -306,7 +343,7 @@ model PlacementInvitation {
 
 model CampusJob {
   id                     String          @id @default(uuid()) @db.Uuid
-  cellId                 String          @map("cell_id") @db.Uuid
+  cellId                 String?          @map("cell_id") @db.Uuid
   title                  String          @db.VarChar(120)
   description            String
   company                String?         @db.VarChar(120)
@@ -323,8 +360,13 @@ model CampusJob {
   status                 CampusJobStatus @default(draft)
   createdAt              DateTime        @default(now()) @map("created_at")
   updatedAt              DateTime        @updatedAt @map("updated_at")
-  cell                   PlacementCell   @relation(fields: [cellId], references: [id], onDelete: Cascade)
+  cell                   PlacementCell?   @relation(fields: [cellId], references: [id], onDelete: Cascade)
 
+  provider               String? @db.VarChar(120)
+  externalId             String? @map("external_id") @db.VarChar(200)
+  lastCheckedAt          DateTime? @map("last_checked_at")
+
+  @@unique([provider, externalId])
   @@index([cellId, status, updatedAt])
   applications Application[]
   notifications JobNotification[]
@@ -410,6 +452,11 @@ model AccountNotice {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt, id])
+  applicationId String? @map("application_id") @db.Uuid
+  reminderAt DateTime? @map("reminder_at")
+  application Application? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@unique([applicationId, reminderAt])
   @@map("account_notices")
 }
 

@@ -14,7 +14,7 @@ import { asCoordinator, campusJobWhere, placementId, utcDay } from "./access.js"
 
 const campusFields = {
   ...detailFields, status: true, workMode: true, employmentType: true, applicationUrl: true,
-  postingDate: true, closingDate: true, cell: { select: { id: true, name: true } } } as const;
+  postingDate: true, closingDate: true, provider: true, cell: { select: { id: true, name: true } } } as const;
 const statusInput = z.strictObject({ status: z.enum(["published", "closed", "archived"]) });
 const pageInput = liveFilters.extend({ after: z.uuid().optional() });
 const missingJob = () => new NotFoundException("Campus listing not found.");

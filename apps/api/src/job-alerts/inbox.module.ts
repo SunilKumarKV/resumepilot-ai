@@ -15,6 +15,14 @@ const noticeText: Record<string, string> = {
   email_verified: "Your email was verified",
   email_changed: "Your email address was updated",
 };
+const visibleNotices = (userId: string, now = new Date()) => ({
+  userId,
+  OR: [
+    { applicationId: null },
+    { application: { is: { userId, stage: { not: "closed" as const }, outcome: null, interviewAt: { gt: now } } },
+      user: { savedJobSearches: { some: { deadlineReminders: true } } } },
+  ],
+});
 const noStore = Header("Cache-Control", "private, no-store");
 
 @Controller("notifications")
@@ -29,7 +37,7 @@ class InboxController {
     return this.db.$transaction(async (tx) => {
       const [alerts, notices, preference] = await Promise.all([
         visibleJobAlerts(tx, userId),
-        tx.accountNotice.findMany({ where: { userId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 100 }),
+        tx.accountNotice.findMany({ where: visibleNotices(userId), include: { application: { select: { jobTitle: true } } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 100 }),
         tx.user.findUniqueOrThrow({ where: { id: userId }, select: { emailJobAlerts: true, emailVerifiedAt: true } }),
       ]);
       const items = [
@@ -37,8 +45,9 @@ class InboxController {
           id, readAt, createdAt, title: kind === "match" ? "New saved search match" : "Application deadline approaching",
           detail: job.title, href: `/placement/live/${job.id}`,
         })),
-        ...notices.map(({ id, kind, readAt, createdAt }) => ({
-          id, readAt, createdAt, title: noticeText[kind] ?? "Account notice", detail: "", href: "/settings",
+        ...notices.map(({ id, kind, readAt, createdAt, application }) => ({
+          id, readAt, createdAt, title: application ? "Interview approaching" : noticeText[kind] ?? "Account notice",
+          detail: application?.jobTitle ?? "", href: application ? "/applications" : "/settings",
         })),
       ].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id));
       return { items, unread: items.filter(({ readAt }) => !readAt).length,
@@ -81,7 +90,7 @@ class InboxController {
     if (!z.uuid().safeParse(id).success) throw new NotFoundException("Notification not found.");
     const userId = candidate.id;
     await this.db.$transaction(async (tx) => {
-      const notice = await tx.accountNotice.findFirst({ where: { id, userId }, select: { id: true, readAt: true } });
+      const notice = await tx.accountNotice.findFirst({ where: { id, ...visibleNotices(userId) }, select: { id: true, readAt: true } });
       if (notice) {
         if (!notice.readAt) await tx.accountNotice.updateMany({ where: { id, userId, readAt: null }, data: { readAt: new Date() } });
         return;

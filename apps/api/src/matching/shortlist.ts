@@ -19,7 +19,7 @@ export async function compareShortlist(db: Prisma.TransactionClient, userId: str
   if (!resume) throw new NotFoundException("Resume not found.");
   const jobs = await db.campusJob.findMany({
     where: { id: { in: input.jobIds }, ...campusJobWhere(userId) },
-    select: { ...jobFields, id: true, location: true, workMode: true, closingDate: true },
+    select: { ...jobFields, id: true, provider: true, cell: { select: { name: true } }, location: true, workMode: true, closingDate: true },
   });
   const byId = new Map(jobs.map((job) => [job.id, job]));
   const unavailable = input.jobIds.flatMap((id, index) => byId.has(id.toLowerCase()) ? [] : [index + 1]);
