@@ -70,7 +70,8 @@ test("valid uploads have distinct IDs and support private list, preview and dele
   assert.equal(resume.fileName, "Résumé.pdf");
   assert.equal(resume.fileSize, textPdf.length);
   assert.ok(Number.isFinite(Date.parse(resume.createdAt)));
-  assert.deepEqual(Object.keys(resume).sort(), ["createdAt", "fileName", "fileSize", "id"]);
+  assert.deepEqual(Object.keys(resume).sort(), ["createdAt", "fileName", "fileSize", "format", "id"]);
+  assert.equal(resume.format, "pdf");
 
   const repeated = await upload(owner.cookie);
   assert.equal(repeated.status, 201);
@@ -242,4 +243,68 @@ test("readiness evaluates extracted variants, contact gaps, dates and garbling i
   assert.equal(garbled.score, null);
   assert.equal(garbled.assessablePoints, 30);
   assert.equal(garbled.checks.find(({ id }) => id === "extraction").status, "Review needed");
+});
+
+test("extracts private DOCX text in paragraph, list and table order and redacts contact data for analysis", async (t) => {
+  const { request, signIn, upload } = await startApp(t);
+  const owner = await signIn();
+  const other = await signIn();
+  const name = "Résumé.docx";
+  const response = await upload(owner.cookie, await readFile(new URL("./fixtures/resume-text.docx", import.meta.url)), { name });
+  assert.equal(response.status, 201);
+  const { id, format, fileName } = await response.json();
+  assert.equal(format, "docx");
+  assert.equal(fileName, name);
+  assert.equal((await request(`/resumes/${id}`, { cookie: other.cookie })).status, 404);
+  const detail = await request(`/resumes/${id}`, { cookie: owner.cookie });
+  assert.equal(detail.headers.get("cache-control"), "private, no-store");
+  const { extractedText, contactFields, readiness } = await detail.json();
+  assert.match(extractedText, /Projects\n+Project: Campus timetable app\n+Implemented schedule filters\n+Skill\n+TypeScript\n+Tool\n+SQLite/u);
+  assert.deepEqual(contactFields, { email: "candidate.o'neil@example.test", phone: "+91 987 65 4 3210" });
+  assert.deepEqual(readiness.checks.filter(({ id }) => id === "reading-order").map(({ status }) => status), ["Unable to assess"]);
+  const { prepareResume } = await import("../dist/analysis/schema.js");
+  const redacted = prepareResume(extractedText);
+  assert.doesNotMatch(redacted, /candidate\.o'neil|987 65 4 3210/u);
+  assert.match(redacted, /Campus timetable app/u);
+
+  const draft = await request(`/resume-editor/${id}/versions`, { method: "POST", cookie: owner.cookie });
+  assert.equal(draft.status, 201);
+  const { id: versionId } = await draft.json();
+  const version = await request(`/resumes/${versionId}`, { cookie: owner.cookie });
+  assert.equal((await version.json()).format, "pdf");
+});
+
+test("rejects corrupt, mislabeled, unsupported, empty and oversized DOCX uploads without saving records", async (t) => {
+  const { database, signIn, upload } = await startApp(t);
+  const owner = await signIn();
+  const bytes = await readFile(new URL("./fixtures/resume-text.docx", import.meta.url));
+  const { default: JSZip } = await import("jszip");
+  const zip = await JSZip.loadAsync(bytes);
+  const document = await zip.file("word/document.xml").async("string");
+  zip.file("word/document.xml", document.replace(/<w:body>[\s\S]*<\/w:body>/u, "<w:body><w:p/></w:body>"));
+  const empty = await zip.generateAsync({ type: "nodebuffer" });
+  zip.file("word/document.xml", document);
+  zip.file("word/media/oversized.bin", Buffer.alloc(8 * 1024 * 1024 + 1));
+  const expanded = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+  zip.remove("word/media");
+  for (let index = 0; index < 257; index++) zip.file(`extra-${index}.txt`, "");
+  const entries = await zip.generateAsync({ type: "nodebuffer" });
+  const unsupported = await new JSZip().file("example.txt", "Other ZIP").generateAsync({ type: "nodebuffer" });
+
+  for (const [buffer, name, status, code] of [
+    [bytes.subarray(0, 50), "truncated.docx", 422, "invalid_docx"],
+    [textPdf, "mislabeled.docx", 422, "invalid_docx"],
+    [bytes, "mislabeled.pdf", 422, "invalid_pdf"],
+    [bytes, "old.doc", 400, "unsupported_resume_format"],
+    [unsupported, "plain-archive.docx", 422, "unsupported_docx"],
+    [empty, "empty.docx", 422, "docx_no_text"],
+    [expanded, "expanded.docx", 422, "docx_too_complex"],
+    [entries, "many-entries.docx", 422, "docx_too_complex"],
+    [Buffer.alloc(maxFileSize + 1), "oversized.docx", 413, "resume_too_large"],
+  ]) {
+    const response = await upload(owner.cookie, buffer, { name });
+    assert.equal(response.status, status, name);
+    assert.equal((await response.json()).code, code, name);
+  }
+  assert.equal(await database.resume.count({ where: { userId: owner.id } }), 0);
 });

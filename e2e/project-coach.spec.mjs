@@ -16,8 +16,8 @@ test("reviews an MCA project, edits a draft, and saves an approved bullet", asyn
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.getByRole("link", { name: "Resumes", exact: true }).click();
 
-  await page.getByLabel("Resume PDF").setInputFiles(fileURLToPath(new URL("../apps/api/test/fixtures/resume-text.pdf", import.meta.url)));
-  await page.getByRole("button", { name: "Upload PDF", exact: true }).click();
+  await page.getByLabel("Resume file").setInputFiles(fileURLToPath(new URL("../apps/api/test/fixtures/resume-text.pdf", import.meta.url)));
+  await page.getByRole("button", { name: "Upload resume", exact: true }).click();
   const preview = page.getByRole("button", { name: "Preview resume-text.pdf", exact: true });
   await preview.click();
   await page.getByRole("button", { name: "Analyze Resume", exact: true }).click();

@@ -10,13 +10,13 @@ export type Readiness = {
   checks: { id: string; label: string; points: number; status: "Detected" | "Review needed" | "Unable to assess"; finding: string; nextStep: string }[];
 };
 
-export function ReadabilityPanel({ readiness }: { readiness: Readiness }) {
+export function ReadabilityPanel({ readiness, format }: { readiness: Readiness; format: "pdf" | "docx" }) {
   const { score, version, assessablePoints, totalPoints, earnedPoints, checks } = readiness;
   const ordered = [...checks].sort((a, b) => Number(b.status === "Review needed") - Number(a.status === "Review needed") || b.points - a.points);
   return (
     <section aria-labelledby="readability-title" className="mt-7 space-y-3 border-t border-border pt-5">
       <h3 id="readability-title" className="text-xl font-semibold">ATS Readiness</h3>
-      <p className="text-sm text-ink-muted">ResumePilot’s PDF readability diagnostic · Rubric {version}</p>
+      <p className="text-sm text-ink-muted">ResumePilot’s {format.toUpperCase()} readability diagnostic · Rubric {version}</p>
       <p className="text-2xl font-semibold">{score === null ? "Insufficient data" : `${score}% readiness`}</p>
       <p className="text-sm">{earnedPoints} of {assessablePoints} assessable points earned · Coverage {assessablePoints} of {totalPoints} points</p>
       {score === null && <p className="text-sm">At least 60 assessable points are needed to show a score.</p>}
@@ -32,7 +32,7 @@ export function ReadabilityPanel({ readiness }: { readiness: Readiness }) {
       </ul>
       <p className="text-sm">{readiness.experienceHeadingDetected ? "Experience or Internships heading detected." :
         "Experience headings are optional. Fresher resumes can use education and projects as evidence."}</p>
-      <a href="#resume-file" className={linkClass}>Upload a revised PDF</a>
+      <a href="#resume-file" className={linkClass}>Upload a revised resume</a>
     </section>
   );
 }

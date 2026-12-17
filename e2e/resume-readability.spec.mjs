@@ -19,10 +19,10 @@ test("detects a Projects heading after the candidate uploads a revised PDF", asy
 
   async function uploadAndPreview(version) {
     const file = `readability-${version}.pdf`;
-    await page.getByLabel("Resume PDF").setInputFiles(
+    await page.getByLabel("Resume file").setInputFiles(
       fileURLToPath(new URL(`../apps/api/test/fixtures/${file}`, import.meta.url)),
     );
-    await page.getByRole("button", { name: "Upload PDF" }).click();
+    await page.getByRole("button", { name: "Upload resume" }).click();
     await page.getByRole("button", { name: `Preview ${file}` }).click();
     await expect(page.getByRole("heading", { name: `Preview of ${file}` })).toBeVisible();
   }
@@ -34,13 +34,13 @@ test("detects a Projects heading after the candidate uploads a revised PDF", asy
   await expect(projects.getByText(/use a standalone Projects heading/)).toBeVisible();
   await expect(panel.getByText("61% readiness")).toBeVisible();
   await page.getByText("Build Log", { exact: false }).first().waitFor({ state: "visible" });
-  await panel.getByRole("link", { name: "Upload a revised PDF" }).click();
+  await panel.getByRole("link", { name: "Upload a revised resume" }).click();
   await expect(page).toHaveURL(/#resume-file$/);
   await uploadAndPreview("after");
   await expect(projects.getByText("Detected", { exact: true })).toBeVisible();
   await expect(panel.getByText("78% readiness")).toBeVisible();
-  const before = page.getByLabel("Before PDF");
-  const after = page.getByLabel("After PDF");
+  const before = page.getByLabel("Before resume");
+  const after = page.getByLabel("After resume");
   await before.selectOption({ label: await before.locator("option").filter({ hasText: "readability-before.pdf" }).innerText() });
   await after.selectOption({ label: await after.locator("option").filter({ hasText: "readability-after.pdf" }).innerText() });
   await page.getByRole("button", { name: "Compare readiness" }).click();

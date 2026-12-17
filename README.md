@@ -62,9 +62,13 @@ Registration and login allow five requests per normalized email and action per m
 
 ### Resume uploads
 
-Sign in and open [Resumes](http://localhost:3000/resumes) to upload one unencrypted, text-based PDF per request. Files must be **5 MiB or smaller**. Image-only scans need a text layer. Upload a text-based PDF or export the original document as PDF. Extraction is limited to 30 pages, 250,000 characters, and 20 seconds per file.
+Sign in and open [Resumes](http://localhost:3000/resumes) to upload one unencrypted, text-based **PDF or DOCX** at a time. The server checks the file extension and document structure, with a **5 MiB** upload limit for either format. Older `.doc` files and macro-enabled Word documents need to be saved as standard `.docx` first. Image-only scans need selectable or editable text.
 
-Each upload gets its own ID. PostgreSQL retains the candidate association, display filename, file size, creation time, and extracted plain text. The API parses the original in memory and releases it after extraction. The library is private to the signed-in candidate, and deleting a resume removes its saved text and metadata.
+PDF extraction is limited to 30 pages, 250,000 characters and 20 seconds. DOCX extraction runs locally in a bounded worker using Mammoth, with a 20-second limit, at most 256 ZIP entries, 8 MiB per expanded entry, 24 MiB total expanded data and 250,000 extracted characters. It reads the main Word document in source order. Paragraphs and list items appear as separate text blocks. Tables are read row by row, in cell order. Visual layout, bullet glyphs, headers and footers, and embedded images are outside the text preview. The parser does not retrieve linked resources.
+
+Both formats use the same private preview and structured analysis. The preview shows the first detectable email address and phone number for review. The analysis redaction flow removes detectable contact fields before sending text to the configured provider. DOCX uses shared text readability checks, with PDF layout checks unavailable.
+
+Each upload gets its own ID. PostgreSQL retains the candidate association, display filename, format, file size, creation time and extracted plain text. The API parses the original in memory and releases it after extraction. The library is private to the signed-in candidate, and deleting a resume removes its saved text and metadata.
 
 Use **Archive** in a resume's actions menu to move it out of the active
 library. Enable **Show archived resumes** to preview, restore, or permanently

@@ -20,8 +20,8 @@ import { ReadabilityPanel } from "./readability-panel";
 import { ReadinessComparison } from "./readiness-comparison";
 import type { Readiness } from "./readability-panel";
 
-export type ResumeMetadata = { id: string; fileName: string; fileSize: number; createdAt: string; sourceResumeId?: string | null; archivedAt?: string | null };
-export type ResumeDetail = ResumeMetadata & { extractedText: string; readiness: Readiness; tailoring?: { jobTitle: string; suggestions: { kind: string; original: string; text: string }[] } | null };
+export type ResumeMetadata = { id: string; fileName: string; fileSize: number; format: "pdf" | "docx"; createdAt: string; sourceResumeId?: string | null; archivedAt?: string | null };
+export type ResumeDetail = ResumeMetadata & { extractedText: string; contactFields: { email: string | null; phone: string | null }; readiness: Readiness; tailoring?: { jobTitle: string; suggestions: { kind: string; original: string; text: string }[] } | null };
 type Operation = "upload" | "preview" | "archive";
 
 const maxFileSize = 5 * 1024 * 1024;
@@ -72,7 +72,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
     }
     if (!response.ok) {
       const { message } = await readError(response);
-      const feedback = response.status === 413 ? "Choose a PDF no larger than 5 MiB." : message;
+      const feedback = response.status === 413 ? "Choose a PDF or DOCX no larger than 5 MiB." : message;
       setError(feedback);
       if (uploading) toast.error(feedback);
       return false;
@@ -81,11 +81,10 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
   }
 
   function validateFile(selected?: File, count = 1) {
-    if (!selected || count !== 1 || !/\.pdf$/i.test(selected.name) ||
-      (selected.type && selected.type !== "application/pdf" && selected.type !== "application/octet-stream")) {
-      return "Choose one PDF file.";
+    if (!selected || count !== 1 || !/\.(?:pdf|docx)$/i.test(selected.name)) {
+      return "Choose one PDF or DOCX file.";
     }
-    if (selected.size === 0 || selected.size > maxFileSize) return "Choose a non-empty PDF no larger than 5 MiB.";
+    if (selected.size === 0 || selected.size > maxFileSize) return "Choose a non-empty PDF or DOCX no larger than 5 MiB.";
     return "";
   }
 
@@ -186,21 +185,21 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
               choose(event.dataTransfer.files);
             }
           }}>
-          <label htmlFor="resume-file-input" className="block font-semibold">Resume PDF</label>
-          <input id="resume-file-input" type="file" accept=".pdf,application/pdf" tabIndex={-1}
+          <label htmlFor="resume-file-input" className="block font-semibold">Resume file</label>
+          <input id="resume-file-input" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" tabIndex={-1}
             disabled={busy || Boolean(confirmation)} ref={fileInput} className="sr-only"
             aria-describedby={error ? "resume-file-hint resume-file-error" : "resume-file-hint"} aria-invalid={Boolean(error)}
             onChange={(event) => choose(event.currentTarget.files)} />
-          <p id="resume-file-hint" className="text-sm text-ink-muted">Drop a text-based PDF up to 5 MiB, or choose it from your device.</p>
+          <p id="resume-file-hint" className="text-sm text-ink-muted">Drop a text-based PDF or DOCX up to 5 MiB, or choose it from your device.</p>
           <Button variant="secondary" onClick={() => fileInput.current?.click()} disabled={busy || Boolean(confirmation)}>
-            <Upload aria-hidden="true" className="size-4" /> Choose PDF
+            <Upload aria-hidden="true" className="size-4" /> Choose file
           </Button>
           {file && <p className="wrap-anywhere text-sm" role="status">{file.name} · {size.format(file.size / 1024)} KiB</p>}
           {error && <p id="resume-file-error" role="alert" className="text-sm font-medium text-danger">{error}</p>}
         </div>
-        <Button type="submit" disabled={busy || Boolean(confirmation)}>Upload PDF</Button>
+        <Button type="submit" disabled={busy || Boolean(confirmation)}>Upload resume</Button>
         {operation === "upload" && <div>
-          <p role="status" className="text-sm">{extracting ? "Extracting text from the PDF…" : "Uploading PDF…"}</p>
+          <p role="status" className="text-sm">{extracting ? "Extracting document text…" : "Uploading resume…"}</p>
           <progress className="w-full accent-brand" max={1} value={extracting ? undefined : progress ?? undefined}
             aria-label={extracting ? "Extracting text" : "Upload progress"} />
         </div>}
@@ -229,7 +228,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
         {shown.length === 0 ? showArchived && !query.trim() ? (
           <EmptyState message="No archived resumes." action={{ label: "Show active resumes", onClick: () => setShowArchived(false) }} />
         ) : !optimisticResumes.some((resume) => Boolean(resume.archivedAt) === showArchived) ? (
-          <EmptyState message="No resumes uploaded yet." action={{ label: "Select a resume PDF", onClick: () => fileInput.current?.click() }} />
+          <EmptyState message="No resumes uploaded yet." action={{ label: "Select a resume file", onClick: () => fileInput.current?.click() }} />
         ) : <EmptyState message="No resumes match your search." action={{ label: "Clear search", onClick: () => setQuery("") }} /> : (
           <ul className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3">
             {shown.map((resume) => {
@@ -247,7 +246,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
                     <p aria-hidden="true" className="text-xs text-ink-muted">Readiness</p>
                   </div>
                 </div>
-                <p className="text-sm text-ink-muted">{date.format(new Date(resume.createdAt))} · {size.format(resume.fileSize / 1024)} KiB</p>
+                <p className="text-sm text-ink-muted">{resume.format.toUpperCase()} · {date.format(new Date(resume.createdAt))} · {size.format(resume.fileSize / 1024)} KiB</p>
                 <p className="text-sm text-ink-muted">{details?.lastUsed ? `Last used on this browser ${date.format(new Date(details.lastUsed))}` : "No use recorded on this browser"}</p>
                 {score === undefined && <p className="text-sm text-ink-muted">Open preview to see readiness.</p>}
                 <div className="flex flex-wrap items-start gap-3">
@@ -305,7 +304,15 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
               <p className="text-sm text-ink-muted">Original fact · {original}</p>
             </div>)}
           </section>}
-          <ReadabilityPanel readiness={preview.readiness} />
+          {(preview.contactFields.email || preview.contactFields.phone) && <section aria-labelledby="resume-contact-title" className="mt-4 space-y-2">
+            <h3 id="resume-contact-title" className="font-semibold">Detected contact details</h3>
+            <p className="text-sm text-ink-muted">Check these details against your original document. This preview is private.</p>
+            <dl className="space-y-1 text-sm">
+              {preview.contactFields.email && <div><dt>Email</dt><dd className="wrap-anywhere">{preview.contactFields.email}</dd></div>}
+              {preview.contactFields.phone && <div><dt>Phone</dt><dd>{preview.contactFields.phone}</dd></div>}
+            </dl>
+          </section>}
+          <ReadabilityPanel readiness={preview.readiness} format={preview.format} />
           <div id="resume-analysis"><AnalysisPanel key={preview.id} resumeId={preview.id} /></div>
         </section>
       )}

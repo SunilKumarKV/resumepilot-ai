@@ -16,7 +16,7 @@ export class UploadLimitInterceptor implements NestInterceptor {
         if (error instanceof PayloadTooLargeException) {
           throw new PayloadTooLargeException({
             code: "resume_too_large",
-            message: "Choose a PDF no larger than 5 MiB.",
+            message: "Choose a PDF or DOCX no larger than 5 MiB.",
           });
         }
         throw error;

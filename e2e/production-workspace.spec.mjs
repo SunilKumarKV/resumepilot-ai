@@ -173,10 +173,10 @@ test("dashboard progress and totals come from the signed-in account and separate
     await expect(resumesLink).toHaveCSS("outline-style", "solid");
     await other.keyboard.press("Enter");
     await expect(other.getByRole("heading", { name: "Resumes", exact: true })).toBeVisible();
-    await other.getByLabel("Resume PDF").setInputFiles({
+    await other.getByLabel("Resume file").setInputFiles({
       name: "Synthetic Mobile Resume.pdf", mimeType: "application/pdf", buffer: fixture,
     });
-    await other.getByRole("button", { name: "Upload PDF" }).focus();
+    await other.getByRole("button", { name: "Upload resume" }).focus();
     await other.keyboard.press("Enter");
     await expect(other.getByRole("button", { name: "Preview Synthetic Mobile Resume.pdf" })).toBeVisible();
 
