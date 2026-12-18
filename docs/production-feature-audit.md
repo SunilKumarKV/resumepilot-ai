@@ -448,3 +448,13 @@ The original baseline totals are unchanged. [Resume sharing and data lifecycle](
 | 161–162 | Deletion invalidates share links through database cascades. Verification covers version and account deletion and existing report/application behavior. |
 | 163 | Live database behavior is documented. Deployment backup periods, restore procedures and scheduled pruning remain unverified. |
 | 164–165 | Versioned per-action consent and minimal database audit events are implemented. Verify operator access and retention in deployment. |
+
+
+## Changes in PR 30
+
+| IDs | Implementation evidence |
+| --- | --- |
+| 80–83 | The [question generator](../apps/api/src/analysis/interview-practice.ts) verifies job and project sources and supports technical, HR, behavioral, and mixed sets. |
+| 84, 87–88 | The [versioned rubric](../apps/api/src/analysis/mock-feedback.ts) verifies answer excerpts, identifies missing STAR elements, and builds follow-ups for communication and technical gaps. Technical accuracy is feedback on the submitted written answer. |
+| 85–86 | The [private session API](../apps/api/src/analysis/mock-interviews.controller.ts) supports answer, skip, resume, evaluate, retry, and delete. Tests cover ownership, saved progress, and provider failure. |
+| 89–90 | Session feedback shows assessed and skipped counts, rubric points, and a short preparation plan. The [browser smoke test](../e2e/interview-practice.spec.mjs) uses synthetic data and the fake provider. Broader career goals and personalized learning roadmaps are outside this change. |

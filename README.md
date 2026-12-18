@@ -197,6 +197,43 @@ With `AI_PROVIDER=fake` and the sample catalog seeded, upload `apps/api/test/fix
 
 Practice sets live in the current page and are cleared when you change selections or leave. The API uses the existing AI provider, timeout, and shared generation rate limits. With Gemini selected, clicking **Generate Questions** sends the job title, structured skill and minimum-experience requirements, and sanitized names and details for up to two selected projects. The API filters contact-like content and omits raw resumes, evidence excerpts, unselected projects, and job descriptions. The provider chooses question templates and references. The API verifies those references and renders answer prompts that ask for the candidate's own examples.
 
+### Saved mock interviews and answer feedback
+
+From **Interview Practice**, select a reviewed resume, a job, and **Technical**,
+**HR**, **Behavioral**, or **Mixed**. Select **Start mock interview**. Save a
+written answer or skip to unlock its suggested points. Refresh to resume at
+the first unanswered question, or open a session from **Saved mock interviews**.
+Submitted answers are final for that session. Use **Delete interview** to remove
+its questions, answers, and feedback. Deleting the source resume or account
+also removes the session.
+
+After all five questions are answered or skipped, select **Evaluate answers**.
+With Gemini configured, this explicitly sends the answered questions, written
+answers, question topics and categories, and the job title. The API filters
+recognizable contact details and omits raw resumes, project details, and full
+job descriptions. Leave out confidential information. A failed evaluation
+leaves saved answers available, and a retry after completion returns the
+original feedback. With `AI_PROVIDER=fake`, both generation and feedback
+run locally using synthetic ratings.
+
+Rubric **1.0** rates each answer from 0 to 2 for relevance (addresses the
+prompt), clarity (organizes the explanation), and supporting evidence (gives
+an example, own action, or check). Technical questions add accuracy
+(correctness of the explanation). A 0 means missing or incorrect, 1 means
+partial, and 2 means strong. The score is earned points divided by assessable
+points, rounded to the nearest whole percent. Skipped and unassessable answers
+are shown separately and receive no weight. For example, 6 of 8 points on one
+technical answer and 4 of 6 on one behavioral answer gives **71%**, with two
+answers assessed and three skipped. With no assessed answers there is no
+numeric score. This is feedback on one practice session.
+
+Each review quotes an excerpt verified against the text sent for evaluation.
+Behavioral feedback uses Situation, Task, Action, and Result to suggest
+follow-ups. The practice plan uses low technical ratings and other rubric
+gaps to suggest tasks for the next practice session.
+
+Apply the schema with `pnpm --filter @resumepilot/api db:deploy`.
+
 ### Application tracker and saved PDF reports
 
 Open a private job in **Jobs** or choose **Browse sample roles → Junior Developer**, then select **Track application**. You can also track the selected job from **Compare**. Open **Applications**, choose a resume version if you used one, and move the entry through **To Apply**, **Applied**, **Interview**, or **Closed**. Use the stage filter to narrow the list. Sample jobs carry a demo label. The tracker retains the original job title and company after the listing is edited or deleted. Deleting a linked resume clears the reference and shows **Resume unavailable**.

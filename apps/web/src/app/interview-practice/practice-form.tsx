@@ -12,6 +12,8 @@ import { useFormValidation } from "../../components/ui/use-form-validation";
 import { FieldError, fieldFeedback, buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
 import type { CampusJobOption, JobOption, ResumeOption } from "../compare/comparison-form";
 
+import { MockSessions, mockModes } from "./mock-sessions";
+
 type ProfileOptions = {
   provider: "fake" | "gemini" | "disabled";
   extractedAt: string | null;
@@ -23,9 +25,9 @@ const sourceLabels = {
   project: "Project", role: "Role", required: "Required skill", preferred: "Preferred skill", experience: "Experience requirement",
 };
 
-export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResumeId, initialJobChoice }: {
+export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResumeId, initialJobChoice, initialMock }: {
   resumes: ResumeOption[]; jobs: JobOption[]; samples: JobOption[]; campusJobs: CampusJobOption[];
-  initialResumeId: string; initialJobChoice: string;
+  initialResumeId: string; initialJobChoice: string; initialMock: string;
 }) {
   const router = useRouter();
   const [resumeId, setResumeId] = useState(initialResumeId);
@@ -35,6 +37,16 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
   const [loadingProfile, setLoadingProfile] = useState(Boolean(initialResumeId));
   const [profileError, setProfileError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [mode, setMode] = useState<keyof typeof mockModes>("mixed");
+  const [activeMock, setActiveMock] = useState(initialMock);
+
+  function selectMock(id: string) {
+    setActiveMock(id);
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("mock", id);
+    else url.searchParams.delete("mock");
+    window.history.replaceState(null, "", url);
+  }
   const [error, setError] = useState("");
   const [questions, setQuestions] = useState<Question[]>([]);
   const [questionIndex, setQuestionIndex] = useState(0);
@@ -87,16 +99,24 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
     clearPractice();
     setLoading(true);
     const [jobSource, jobId] = jobChoice.split(":");
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const mock = submitter instanceof HTMLButtonElement && submitter.value === "mock";
     try {
-      const response = await fetch("/api/interview-practice", {
+      const response = await fetch(mock ? "/api/mock-interviews" : "/api/interview-practice", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resumeId, jobId, jobSource, projectIds, provider: profile.provider }),
+        body: JSON.stringify({ resumeId, jobId, jobSource, projectIds, provider: profile.provider, ...(mock && { mode }) }),
       });
       if (response.status === 401) expireSession();
       else if (response.status === 504) setError("Generation took too long. Retry Generate Questions with the same selections.");
       else if (response.status >= 500) setError("Practice questions are unavailable. Retry Generate Questions in a moment.");
       else if (!response.ok) setError((await readError(response)).message);
-      else setQuestions((await response.json()).questions);
+      else {
+        const data = await response.json();
+        if (mock) {
+          selectMock(data.id);
+          document.getElementById("mock-heading")?.focus();
+        } else setQuestions(data.questions);
+      }
     } catch {
       setError("The request could not be completed. Check your connection and retry Generate Questions.");
     } finally {
@@ -166,13 +186,23 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
                 })}
             </fieldset>
           )}
-          {profile?.provider === "gemini" && <p className="text-sm">Generate Questions sends the job title and structured requirements, plus the selected project names and details, to Gemini.</p>}
+          <div>
+            <label className="font-medium" htmlFor="mock-mode">Mock interview mode</label>
+            <select id="mock-mode" className={inputClass} value={mode} onChange={(event) => setMode(event.target.value as typeof mode)}>
+              {Object.entries(mockModes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </div>
+          {profile?.provider === "gemini" && <p className="text-sm">Generating questions or starting a mock interview sends the job title and structured requirements, plus the selected project names and details, to Gemini.</p>}
           {profile?.provider === "fake" && <p className="text-sm">The demo provider generates questions locally.</p>}
           {profile?.provider === "disabled" && <p>Interview practice is unavailable until an AI provider is configured.</p>}
         </fieldset>
         <button type="submit" className={`${buttonClass} mt-4`}
           disabled={loading || !reviewed || !jobChoice || profile?.provider === "disabled"}>
           {loading ? "Generating questions…" : "Generate Questions"}
+        </button>
+        <button type="submit" value="mock" className={`${buttonClass} ms-2 mt-4`}
+          disabled={loading || !reviewed || !jobChoice || profile?.provider === "disabled"}>
+          Start mock interview
         </button>
       </form>
       {error && <p role="alert" className="mt-4 text-sm font-medium text-danger">{error}</p>}
@@ -194,6 +224,7 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
           </div>
         </section>
       )}
+      <MockSessions selected={activeMock} onSelect={selectMock} />
     </>
   );
 }
