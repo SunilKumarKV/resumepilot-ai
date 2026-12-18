@@ -29,7 +29,9 @@ import { reviewAssessment, type AssessmentInput } from "./mock-feedback.js";
 
 import { reviewRoadmap, type CareerContext } from "../career/roadmap.js";
 
-const savedFields = { extraction: true, edits: true, extractedAt: true, editedAt: true, editVersion: true } as const;
+import { resumeProvenance } from "./tracked-extraction.js";
+
+const savedFields = { provenance: true, extraction: true, edits: true, extractedAt: true, editedAt: true, editVersion: true } as const;
 const missingResume = () => new NotFoundException("Resume not found.");
 
 @Injectable()
@@ -71,6 +73,8 @@ export class AnalysisService {
     const reviewed = review(analysis?.extraction, analysis?.edits);
     return {
       provider: this.provider?.name ?? "disabled",
+      fallbackAvailable: this.provider?.name === "gemini" && Boolean(this.config.GEMINI_RESUME_FALLBACK_MODEL),
+      provenance: analysis?.provenance ?? null,
       readOnly: resume.builderDraft || isSavedVersion(resume),
       extractedAt: analysis?.extractedAt ?? null,
       editedAt: analysis?.editedAt ?? null,
@@ -145,7 +149,8 @@ export class AnalysisService {
       try {
         ({ count } = await this.db.resumeAnalysis.updateMany({
           where: { resumeId: id, generationToken, generationVersion: claim.generationVersion, resume: { userId } },
-          data: { extraction, extractedAt: new Date(), generationVersion: { increment: 1 } },
+          data: { extraction, extractedAt: new Date(), generationVersion: { increment: 1 }, cacheKey: null,
+            provenance: resumeProvenance(this.config, this.provider.name) },
         }));
       } catch {
         throw new InternalServerErrorException("The analysis could not be saved. Try again.");
@@ -283,7 +288,7 @@ export class AnalysisService {
     const suggestions = await this.withProvider((signal) => ai.tailor({
       facts, requirements: { title: role, requiredSkills: requiredSkills.map(prepareResume), preferredSkills: preferredSkills.map(prepareResume),
         minimumExperienceYears: job?.minimumExperienceYears ?? null, ...(description && { context: prepareResume(description).slice(0, 4000) }) },
-    }, signal).then((output) => reviewTailoring(output, facts)),
+    }, signal, "cover letter").then((output) => reviewTailoring(output, facts)),
     "Cover letter generation timed out. Try again.", "Cover letter evidence could not be verified. Try again.");
     const opening = selection.tone === "warm" ? "Hello," : "Dear hiring team,";
     const closing = selection.tone === "concise" ? "Thank you for your consideration." : "Thank you for reviewing my application. I would welcome the opportunity to discuss my background.";
@@ -395,16 +400,6 @@ export class AnalysisService {
       "Evaluation timed out. Your answers are saved. Try again.",
       "Evaluation could not be verified. Your answers are saved. Try again.",
     );
-  }
-
-  async extractQueued(providerName: string, original: string) {
-    const provider = this.provider;
-    if (!provider || provider.name !== providerName) {
-      throw new ConflictException("The worker provider does not match the approved request.");
-    }
-    const text = prepareResume(original);
-    if (!text) throw new UnprocessableEntityException("No usable resume text after filtering.");
-    return this.extract(provider, text, original);
   }
 
   private extract(provider: ResumeAiProvider, text: string, originalText: string) {

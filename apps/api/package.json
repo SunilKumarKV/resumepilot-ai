@@ -13,6 +13,8 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "jobs:sync-fixture": "node --env-file-if-exists=../../.env dist/jobs/sync-fixture.js",
+    "ai:evaluate": "node --env-file-if-exists=../../.env dist/analysis/evaluation/run.js",
+    "ai:usage": "node --env-file-if-exists=../../.env dist/analysis/report-usage.js",
     "analysis:worker": "node --env-file-if-exists=../../.env dist/analysis/run-worker.js",
     "alerts:run": "node --env-file-if-exists=../../.env dist/job-alerts/run.js",
     "placement:provision": "pnpm db:generate && tsx --env-file-if-exists=../../.env src/placement/provision.ts",

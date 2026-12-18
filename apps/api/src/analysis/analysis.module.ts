@@ -21,6 +21,8 @@ import { CareerController } from "../career/career.controller.js";
 
 import { AnalysisJobs, AnalysisJobsController } from "./analysis-jobs.js";
 
+import { TrackedExtraction } from "./tracked-extraction.js";
+
 const resumeId = z.uuid();
 
 function checkedId(value: string): string {
@@ -112,14 +114,14 @@ class InterviewPracticeController {
   exports: [AnalysisService, AnalysisJobs],
   controllers: [AnalysisController, InterviewPracticeController, MockInterviewsController, CareerController, AnalysisJobsController],
   providers: [
-    AnalysisService, AnalysisJobs,
+    AnalysisService, AnalysisJobs, TrackedExtraction,
     {
       provide: AI_PROVIDER,
       inject: [API_ENVIRONMENT],
       useFactory: (env: Environment): ResumeAiProvider | null => {
         if (env.AI_PROVIDER === "fake") return new FakeResumeProvider();
         if (env.AI_PROVIDER === "gemini" && env.GEMINI_API_KEY) {
-          return new GeminiResumeProvider(env.GEMINI_API_KEY, env.GEMINI_MODEL);
+          return new GeminiResumeProvider(env.GEMINI_API_KEY, env.GEMINI_MODEL, env.GEMINI_TASK_MODELS);
         }
         return null;
       },

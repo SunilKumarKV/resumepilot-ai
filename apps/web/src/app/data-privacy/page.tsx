@@ -16,12 +16,12 @@ export default function DataPrivacyPage() {
     <section className="space-y-2">
       <h2 className="text-lg font-semibold">What AI actions send</h2>
       <ul className="list-disc space-y-1 pl-5">
-        <li>Resume analysis sends up to 20,000 characters after filtering common contact details. Other personal details may remain.</li>
+        <li>Resume analysis sends up to 20,000 characters after filtering common contact details. Other personal details may remain. If you explicitly allow a fallback, the same filtered text may be sent to one other Gemini model after a transient failure or timeout. Fallback disclosure version 2026-12-19.1.</li>
         <li>Editorial feedback sends selected excerpts. Project Coach sends the project facts you enter.</li>
         <li>Tailoring, interview practice and cover letters send selected reviewed facts or excerpts and relevant job requirements.</li>
         <li>Job analysis sends the job description text you approve.</li>
       </ul>
-      <p>Gemini receives these inputs when configured. The fake provider works locally. Each approved AI action records its purpose, provider, policy version and time, with no input text in that record.</p>
+      <p>Gemini receives these inputs when configured. The fake provider works locally. Each approved AI action records its purpose, provider, policy version and time, with no input text in that record. Queued resume analysis also stores model, prompt version, timings, outcomes and available token counts. These operational records do not contain prompts, resume text or provider responses.</p>
     </section>
     <section className="space-y-2">
       <h2 className="text-lg font-semibold">Links and retention</h2>

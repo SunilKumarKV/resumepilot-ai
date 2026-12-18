@@ -11,18 +11,21 @@ import { validate } from "../accounts/validation.js";
 import { DatabaseService } from "../database/database.module.js";
 import { isSavedVersion, editorMetadata } from "../documents/document-input.js";
 import { Prisma, type ResumeAnalysisJob } from "../generated/prisma/client.js";
-import { recordPrivacyEvent } from "../privacy/privacy-event.js";
+import { recordPrivacyEvent, resumeFallbackPolicy } from "../privacy/privacy-event.js";
 import { AnalysisService } from "./analysis.service.js";
 import { generationSchema } from "./schema.js";
 
-const queueInput = generationSchema.extend({ requestId: z.uuid() });
+import { InvalidAnalysisOutput, TrackedExtraction } from "./tracked-extraction.js";
+
+const queueInput = generationSchema.extend({ requestId: z.uuid(), allowFallback: z.boolean().default(false) });
 const noStore = Header("Cache-Control", "private, no-store");
 const active = ["queued", "running"];
 const maxAttempts = 3;
-const leaseSeconds = 180;
+const leaseSeconds = 270;
 const missing = () => new NotFoundException("Resume or analysis job not found.");
 const failures = {
   provider_timeout: "The provider timed out. Try analysis again.",
+  invalid_response: "The provider returned an invalid analysis. Review the resume and try again.",
   provider_error: "The provider could not return verified results. Try analysis again.",
   provider_changed: "The analysis provider changed. Review the transfer and try again.",
   unusable_text: "No usable text remained after contact and instruction filtering.",
@@ -31,8 +34,8 @@ const failures = {
 } as const;
 type Failure = keyof typeof failures;
 
-function view({ id, resumeId, state, attempts, failure, createdAt, finishedAt }: ResumeAnalysisJob) {
-  return { id, resumeId, state, attempts, failure, createdAt, finishedAt,
+function view({ id, resumeId, state, attempts, failure, createdAt, finishedAt, reused, provenance }: ResumeAnalysisJob) {
+  return { id, resumeId, state, attempts, failure, createdAt, finishedAt, reused, provenance,
     message: failure ? failures[failure as Failure] ?? failures.worker_interrupted : null };
 }
 
@@ -47,10 +50,11 @@ export class AnalysisJobs {
     @Inject(DatabaseService) private readonly db: DatabaseService,
     @Inject(AnalysisService) private readonly analysis: AnalysisService,
     @Inject(AttemptLimit) private readonly limits: AttemptLimit,
+    @Inject(TrackedExtraction) private readonly tracked: TrackedExtraction,
   ) {}
 
   async enqueue(resumeId: string, userId: string, body: unknown) {
-    const { provider, requestId } = validate(queueInput, body);
+    const { provider, requestId, allowFallback } = validate(queueInput, body);
     return this.db.$transaction(async (tx) => {
       // Serialize submissions by owning resume so a retry cannot reserve another slot.
       const [locked] = await tx.$queryRaw<Array<{ id: string }>>`
@@ -58,7 +62,7 @@ export class AnalysisJobs {
       if (!locked) throw missing();
       const previous = await tx.resumeAnalysisJob.findUnique({ where: { resumeId_requestId: { resumeId, requestId } } });
       if (previous) {
-        if (previous.provider !== provider) throw new ConflictException("This request ID was used with a different provider.");
+        if (previous.provider !== provider || previous.allowFallback !== allowFallback) throw new ConflictException("This request ID was used with a different provider or fallback consent.");
         return view(previous);
       }
       const resume = await tx.resume.findUniqueOrThrow({ where: { id: resumeId }, select: editorMetadata });
@@ -71,12 +75,16 @@ export class AnalysisJobs {
       const configured = this.analysis.jobAnalysisProvider();
       if (configured === "disabled") throw new ServiceUnavailableException("Analysis is unavailable. Your saved profile is still available.");
       if (configured !== provider) throw new ConflictException("The provider changed. Reload and review the transfer.");
+      const { key: configurationKey } = this.tracked.configuration(provider, allowFallback);
       await this.limits.generation(userId, tx);
       const { editVersion, generationVersion } = await tx.resumeAnalysis.upsert({
         where: { resumeId }, create: { resumeId }, update: {}, select: { editVersion: true, generationVersion: true },
       });
       await recordPrivacyEvent(tx, userId, `consent_${provider}_resume`);
-      return view(await tx.resumeAnalysisJob.create({ data: { resumeId, requestId, provider, editVersion, generationVersion } }));
+      if (allowFallback && provider === "gemini") await recordPrivacyEvent(tx, userId, "consent_gemini_resume_fallback", resumeFallbackPolicy);
+      return view(await tx.resumeAnalysisJob.create({ data: {
+        resumeId, requestId, provider, editVersion, generationVersion, configurationKey, allowFallback,
+      } }));
     });
   }
 
@@ -85,13 +93,26 @@ export class AnalysisJobs {
     const job = await this.db.resumeAnalysisJob.findFirst({
       where: { resumeId, resume: { userId } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
-    return { job: job ? view(job) : null };
+    return { job: job ? await this.details(job) : null };
   }
 
   async status(id: string, userId: string) {
     const job = await this.db.resumeAnalysisJob.findUnique({ where: { id, resume: { userId } } });
     if (!job) throw missing();
-    return view(job);
+    return this.details(job);
+  }
+
+  private async details(job: ResumeAnalysisJob) {
+    if (active.includes(job.state)) return view(job);
+    const calls = await this.db.aiProviderAttempt.findMany({ where: { jobId: job.id },
+      select: { fallback: true, totalTokens: true, estimatedUsd: true } });
+    if (!job.configurationKey && !calls.length && !job.reused) return view(job);
+    const total = calls.length && calls.every(({ totalTokens }) => totalTokens !== null)
+      ? calls.reduce((sum, { totalTokens }) => sum + (totalTokens ?? 0), 0) : null;
+    const cost = calls.length && calls.every(({ estimatedUsd }) => estimatedUsd !== null)
+      ? calls.reduce((sum, { estimatedUsd }) => sum.plus(estimatedUsd ?? 0), new Prisma.Decimal(0)).toString() : null;
+    return { ...view(job), usage: { providerCalls: calls.length, fallbackCalls: calls.filter(({ fallback }) => fallback).length,
+      totalTokens: total, estimatedUsd: cost } };
   }
 
   async processOne(): Promise<boolean> {
@@ -99,6 +120,9 @@ export class AnalysisJobs {
     await this.db.resumeAnalysisJob.updateMany({
       where: { state: "running", attempts: { gte: maxAttempts }, leaseUntil: { lte: new Date() } },
       data: { state: "failed", failure: "worker_interrupted", finishedAt: new Date(), leaseToken: null, leaseUntil: null },
+    });
+    await this.db.aiProviderAttempt.updateMany({
+      where: { outcome: "started", job: { state: "failed", failure: "worker_interrupted" } }, data: { outcome: "interrupted" },
     });
     const [claim] = await this.db.$queryRaw<Array<{ id: string }>>`
       WITH next_job AS (
@@ -115,8 +139,8 @@ export class AnalysisJobs {
     if (!claim) return false;
     const job = await this.db.resumeAnalysisJob.findUnique({
       where: { id: claim.id, leaseToken },
-      include: { resume: { select: { ...editorMetadata, extractedText: true,
-        analysis: { select: { editVersion: true, generationVersion: true } } } } },
+      include: { resume: { select: { ...editorMetadata, extractedText: true, userId: true,
+        analysis: { select: { editVersion: true, generationVersion: true, cacheKey: true, provenance: true, extraction: true } } } } },
     });
     if (!job) return true;
     const where = { id: job.id, leaseToken, state: "running", leaseUntil: { gt: new Date() } };
@@ -126,26 +150,40 @@ export class AnalysisJobs {
         await this.finish(where, "source_changed", false, job.attempts);
         return true;
       }
-      const extraction = await this.analysis.extractQueued(job.provider, job.resume.extractedText);
-      await this.db.$transaction(async (tx) => {
+      await this.db.aiProviderAttempt.updateMany({
+        where: { jobId: job.id, claim: { lt: job.attempts }, outcome: "started" }, data: { outcome: "interrupted" },
+      });
+      const configuration = this.tracked.configuration(job.provider, job.allowFallback);
+      if (job.configurationKey && job.configurationKey !== configuration.key) {
+        await this.finish(where, "provider_changed", false, job.attempts);
+        return true;
+      }
+      const cacheKey = this.tracked.cacheKey(job, job.resume.userId, job.resume.extractedText, configuration.key);
+      const previous = job.resume.analysis;
+      const cached = previous.cacheKey === cacheKey
+        ? this.tracked.cached(previous.extraction, previous.provenance, job.resume.extractedText) : null;
+      const { extraction, provenance } = cached ?? await this.tracked.run(job, job.resume.extractedText, configuration);
+      const written = await this.db.$transaction(async (tx) => {
         // Fence the write with the currently held lease. A recovered worker cannot write late results.
         const held = await tx.resumeAnalysisJob.updateMany({
           where: { ...where, leaseUntil: { gt: new Date() } },
-          data: { state: "succeeded", failure: null, finishedAt: new Date(), leaseToken: null, leaseUntil: null },
+          data: { state: "succeeded", failure: null, finishedAt: new Date(), leaseToken: null, leaseUntil: null, reused: Boolean(cached), provenance },
         });
-        if (!held.count) return;
+        if (!held.count) return false;
         const written = await tx.resumeAnalysis.updateMany({
           where: { resumeId: job.resumeId, editVersion: job.editVersion, generationVersion: job.generationVersion },
-          data: { extraction, extractedAt: new Date(), generationVersion: { increment: 1 } },
+          data: { extraction, ...(cached ? {} : { extractedAt: new Date() }), generationVersion: { increment: 1 }, cacheKey, provenance },
         });
         if (!written.count) await tx.resumeAnalysisJob.update({
-          where: { id: job.id }, data: { state: "failed", failure: "source_changed" },
+          where: { id: job.id }, data: { state: "failed", failure: "source_changed", reused: false, provenance: Prisma.DbNull },
         });
+        return Boolean(written.count);
       });
+      if (written && cached) this.tracked.cacheHit();
     } catch (error) {
       const status = error instanceof HttpException ? error.getStatus() : 500;
       const failure = status === 504 ? "provider_timeout" : status === 503 ? "provider_error" :
-        status === 409 ? "provider_changed" : status === 422 ? "unusable_text" : "worker_interrupted";
+        error instanceof InvalidAnalysisOutput ? "invalid_response" : status === 409 ? "provider_changed" : status === 422 ? "unusable_text" : "worker_interrupted";
       await this.finish({ ...where, leaseUntil: { gt: new Date() } }, failure, status >= 500, job.attempts);
     }
     return true;
@@ -161,6 +199,7 @@ export class AnalysisJobs {
   }
 
   async cleanup() {
+    await this.tracked.flush();
     await this.db.$executeRaw`DELETE FROM rate_buckets WHERE key IN (
       SELECT key FROM rate_buckets WHERE expires_at <= now() ORDER BY expires_at LIMIT 2000 FOR UPDATE SKIP LOCKED
     ) AND expires_at <= now()`;

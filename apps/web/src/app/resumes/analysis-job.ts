@@ -4,7 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { expireSession } from "../../lib/session-feedback";
 import { readError } from "../../components/form-feedback";
 
-type Job = { id: string; state: "queued" | "running" | "succeeded" | "failed"; message: string | null };
+type Job = { id: string; state: "queued" | "running" | "succeeded" | "failed"; message: string | null; reused?: boolean;
+  provenance?: { model: string; promptVersion: string } | null;
+  usage?: { providerCalls: number; fallbackCalls: number; totalTokens: number | null; estimatedUsd: string | null };
+};
 const active = (job: Job | null) => job?.state === "queued" || job?.state === "running";
 
 export function useAnalysisJob(resumeId: string, onComplete: () => void) {
@@ -14,7 +17,7 @@ export function useAnalysisJob(resumeId: string, onComplete: () => void) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
-  const requestId = useRef<string | null>(null);
+  const submission = useRef<{ requestId: string; provider: string; allowFallback: boolean } | null>(null);
   const complete = useRef(onComplete);
   useEffect(() => { complete.current = onComplete; }, [onComplete]);
 
@@ -47,18 +50,20 @@ export function useAnalysisJob(resumeId: string, onComplete: () => void) {
     return () => { controller.abort(); clearTimeout(timer); };
   }, [path, reload]);
 
-  async function enqueue(provider: "fake" | "gemini") {
+  async function enqueue(provider: "fake" | "gemini", allowFallback: boolean) {
     if (submitting || active(job)) return;
-    requestId.current ??= crypto.randomUUID();
+    if (submission.current?.provider !== provider || submission.current.allowFallback !== allowFallback) {
+      submission.current = { requestId: crypto.randomUUID(), provider, allowFallback };
+    }
     setSubmitting(true);
     setError("");
     try {
       const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ consent: true, provider, requestId: requestId.current }) });
+        body: JSON.stringify({ consent: true, ...submission.current }) });
       if (response.status === 401) { expireSession(); return; }
       if (response.status === 409) {
         const { message } = await readError(response);
-        requestId.current = null;
+        submission.current = null;
         setError(message);
         setReload((value) => value + 1);
         return;
@@ -66,7 +71,7 @@ export function useAnalysisJob(resumeId: string, onComplete: () => void) {
       if (!response.ok) { setError((await readError(response)).message); return; }
       const updated: Job = await response.json();
       setJob(updated);
-      requestId.current = null;
+      submission.current = null;
       setReload((value) => value + 1);
     } catch {
       setError("Analysis could not be submitted. Retry to check the same request.");

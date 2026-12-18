@@ -124,12 +124,21 @@ class ApiDocument {
           Registration: { allOf: [ref("Login"), { type: "object", required: ["displayName"],
             properties: { displayName: { type: "string", example: "Synthetic Candidate" } } }] },
           EnqueueAnalysis: { ...generation, required: [...generation.required, "requestId"],
-            properties: { ...generation.properties, requestId: uuid } },
+            properties: { ...generation.properties, requestId: uuid, allowFallback: { type: "boolean", default: false,
+              description: "Explicitly permit one configured alternate Gemini model to receive the same filtered input." } } },
           AnalysisJob: { type: "object", required: ["id", "resumeId", "state", "attempts", "createdAt"],
             properties: { id: uuid, resumeId: uuid, state: { type: "string", enum: ["queued", "running", "succeeded", "failed"] },
               attempts: { type: "integer", minimum: 0, maximum: 3 }, failure: { type: ["string", "null"] },
               message: { type: ["string", "null"] }, createdAt: { type: "string", format: "date-time" },
-              finishedAt: { type: ["string", "null"], format: "date-time" } } },
+              finishedAt: { type: ["string", "null"], format: "date-time" },
+              reused: { type: "boolean" },
+              provenance: { type: ["object", "null"], properties: {
+                task: { type: "string" }, model: { type: "string" }, provider: { type: "string" }, promptVersion: { type: "string" },
+              } },
+              usage: { type: "object", description: "Available for terminal jobs. Missing counts and costs are null.", properties: {
+                providerCalls: { type: "integer" }, fallbackCalls: { type: "integer" }, totalTokens: { type: ["integer", "null"] },
+                estimatedUsd: { type: ["string", "null"] },
+              } } } },
         },
       },
     };

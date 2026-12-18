@@ -517,9 +517,9 @@ Playwright starts its own worker for local checks.
 - `GET /v1/analysis-jobs/{id}` returns owner-only queued, running, succeeded, or
   failed status. `GET /v1/resumes/{id}/analysis/jobs/latest` lets the web resume
   polling after refresh. Fetch the saved analysis to read a successful result.
-- The queue stores identifiers, the approved provider, and edit/extraction
+- The queue stores identifiers, the approved provider and fallback preference, and edit/extraction
   revisions. It does not store a copy of the resume or provider output.
-  Workers claim rows atomically. Expired leases can be reclaimed after three
+  Workers claim rows atomically. Expired leases can be reclaimed after four and a half
   minutes. Transient provider or worker failures retry at most twice with
   delays of five and ten seconds. A newer edit or extraction fences the write.
 - For a stalled job, verify the worker is running against the API database
@@ -540,6 +540,69 @@ when the trusted ingress chain appends verified addresses and use
 `TRUSTED_PROXY_CIDRS` to identify its direct peers. Restrict direct ingress
 and verify the hop count in each hosting environment before enabling
 forwarded client IPs.
+
+### AI usage and extraction evaluation
+
+Queued resume analysis records one logical job and one row for each initiated
+provider call. Each call records the task, configured model, prompt version,
+duration, outcome, available token counts, and estimated cost. The worker uses
+one HTTP request per recorded Gemini attempt. Retries, a separately authorized
+fallback, and app-level reuse remain distinguishable. A call interrupted by a
+worker change can have unknown duration or usage. Existing saved analyses
+without provenance remain readable.
+
+- `GEMINI_TASK_MODELS` is an optional JSON object keyed by task name. The
+  default remains `GEMINI_MODEL`. See the
+  [prompt registry](apps/api/src/analysis/prompt-registry.ts) for keys and versions.
+  Bump the extraction version when its prompt, schema, or evidence rules change so earlier results miss the cache.
+- `GEMINI_RESUME_FALLBACK_MODEL` is optional and off by default. The alternate
+  must be a different model under the same Google Gemini provider. The
+  candidate must expressly permit it on that request. The worker makes at most
+  one fallback call per logical job and only after a transient failure or
+  timeout. The alternate receives the same redacted input and is subject to
+  the same validation. A model or prompt change after submission requires a
+  new request.
+- `AI_MODEL_RATES_USD` is an optional JSON object keyed by Gemini model.
+  Specify `input`, `output`, and, where applicable, `cachedInput` in USD per
+  million tokens. The estimate charges uncached prompt tokens at the input rate,
+  cached prompt tokens at their own rate, and visible output plus reported
+  thinking tokens at the output rate. Missing usage or rates yield an unknown
+  estimate. Provider-reported cached tokens are distinct from app-level reuse.
+  Estimates are informational and omit any charges outside reported token usage.
+  Use the actual billing tier's rates.
+  [Gemini usage metadata](https://ai.google.dev/api/generate-content#UsageMetadata),
+  [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing).
+- Reuse is scoped to the owned resume, source text, candidate edit revision,
+  task, prompt version and approved model configuration. The worker revalidates
+  evidence before reuse and still fences the write against newer edits and
+  generations. It keeps only the latest validated extraction, with no duplicate
+  cached resume or prompt. Resume or account deletion removes the extraction,
+  job rows and attempt records. Finished jobs and their attempts share the
+  seven-day retention window.
+
+Build and run the deterministic synthetic evaluation. The same command runs
+in CI using the fake provider.
+
+```sh
+pnpm --filter @resumepilot/api build
+pnpm --filter @resumepilot/api ai:evaluate
+pnpm --filter @resumepilot/api ai:usage
+```
+
+The evaluation checks schema validity, expected fields, omitted information
+and rejection of unsupported entries. It reports results by provider, model
+and prompt version. When authorized to use a live Gemini key on synthetic data,
+run `pnpm --filter @resumepilot/api ai:evaluate --gemini` separately and compare
+the output with the fake run. This repo's fake evaluation needs no key.
+
+The usage command reads the configured database and emits aggregate counts and
+known subtotals. With `ERROR_MONITOR_URL` configured, the worker sends numeric
+latency, failure, invalid-response, suspected-unsupported-entry and reuse
+summaries through the existing HTTPS monitoring path. Summaries are scoped to
+each worker's reporting window. They omit raw prompts, resumes, contact data,
+provider responses, record identifiers, and keys. Other synchronous AI tasks
+use the task-model configuration but are outside the queued accounting,
+fallback and cache rollout.
 
 ### Career Assistant and learning roadmaps
 
