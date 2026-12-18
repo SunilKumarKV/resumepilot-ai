@@ -491,3 +491,74 @@ test("saved searches round-trip filters and alert only for new visible matches a
   assert.equal((await (await send(student, "GET", "/applications")).json())[0].liveListing, null);
   assert.equal((await send(student, "DELETE", `${searches}/${first.id}`)).status, 204);
 });
+
+test("fixture feed sync retries and paginates, keeps omitted rows, and closes only explicit or expired listings", async (t) => {
+  const { syncJobSource, SourceUnavailable } = await import("../dist/jobs/sync-source.js");
+  const { db, candidate, cell, send } = await start(t);
+  const user = await candidate();
+  const campusId = await cell(user);
+  const provider = `Synthetic ${randomUUID()}`;
+  const skill = randomUUID();
+  const now = new Date();
+  const day = new Date(+now - 86_400_000).toISOString().slice(0, 10);
+  const listing = (externalId, fields = {}, status = "open") => ({ externalId, status,
+    listing: { title: `Synthetic fixture ${externalId}`, description: "Fixture feed", applicationUrl: "https://jobs.example.test/role",
+      requiredSkills: [skill], ...fields } });
+  const batch = (listings, nextCursor) => ({ listings, nextCursor, complete: true, errors: [] });
+  const adapter = (check) => ({ source: provider, check });
+  const restricted = await db.campusJob.create({ data: {
+    cellId: campusId, title: "Restricted synthetic fixture", description: "Campus only", status: "published",
+  } });
+  let tries = 0;
+  const feed = adapter(async (_signal, cursor) => {
+    if (!cursor && tries++ === 0) throw new SourceUnavailable(1);
+    return cursor ? batch([listing("B", { closingDate: day })]) : batch([listing("A"), listing("C")], "next");
+  });
+  assert.deepEqual(await syncJobSource(db, feed, now), { outcome: "complete", checked: 3, errors: [] });
+  assert.equal((await syncJobSource(db, feed, now)).checked, 3);
+  const rows = () => db.campusJob.findMany({ where: { provider }, orderBy: { externalId: "asc" } });
+  const [a, b, c] = await rows();
+  assert.equal(b.status, "closed");
+  assert.equal(a.lastCheckedAt.getTime(), +now);
+  const matching = await send(user, "GET", `/live-jobs?q=${skill}`);
+  assert.ok((await matching.json()).listings.some(({ id }) => id === a.id));
+  assert.equal((await send(user, "GET", `/live-jobs/${restricted.id}`)).status, 404);
+  assert.equal((await send(user, "GET", `/live-jobs/${b.id}`)).status, 404);
+  assert.equal((await send(user, "POST", "/applications", {
+    jobId: a.id, jobSource: "campus", requestId: randomUUID(),
+  })).status, 200);
+  const next = new Date(+now + 1000);
+  assert.equal((await syncJobSource(db, adapter(async (_signal, cursor) => {
+    if (cursor) throw new Error("Synthetic failure");
+    return batch([{ externalId: "A", status: "closed" }], "next");
+  }), next)).outcome, "partial");
+  const [closed, , retained] = await rows();
+  assert.equal(closed.id, a.id);
+  assert.equal(closed.status, "closed");
+  assert.equal(retained.id, c.id);
+  assert.equal(retained.status, "published");
+  assert.equal(retained.lastCheckedAt.getTime(), +now);
+  const [application] = await (await send(user, "GET", "/applications")).json();
+  assert.equal(application.externalSource, provider);
+  assert.equal(application.liveListing.availability, "closed");
+  assert.equal(application.liveListing.applicationUrl, null);
+
+  let entered;
+  let release;
+  const started = new Promise((resolve) => { entered = resolve; });
+  const paused = new Promise((resolve) => { release = resolve; });
+  const inFlight = syncJobSource(db, adapter(async () => {
+    entered();
+    await paused;
+    return batch([]);
+  }), now);
+  await started;
+  try {
+    assert.equal((await syncJobSource(db, feed, now)).outcome, "busy");
+  } finally {
+    release();
+    await inFlight;
+  }
+  await db.campusJob.deleteMany({ where: { provider } });
+  await db.jobSyncRun.deleteMany({ where: { provider } });
+});

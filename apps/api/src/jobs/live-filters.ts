@@ -32,8 +32,10 @@ export async function filteredCampusJobs(db: Prisma.TransactionClient, userId: s
   if (q) {
     const skillMatches = await db.$queryRaw<Array<{ id: string }>>`
       SELECT j.id FROM campus_jobs j
-      JOIN placement_memberships m ON m.cell_id = j.cell_id
-      WHERE m.user_id = ${userId}::uuid AND m.role = 'student'
+      WHERE ((j.cell_id IS NULL AND j.provider IS NOT NULL) OR EXISTS (
+        SELECT 1 FROM placement_memberships m
+        WHERE m.cell_id = j.cell_id AND m.user_id = ${userId}::uuid AND m.role = 'student'
+      ))
         AND j.status = 'published' AND (j.closing_date IS NULL OR j.closing_date >= ${utcDay(now).toISOString().slice(0, 10)}::date)
         AND EXISTS (SELECT 1 FROM unnest(j.required_skills || j.preferred_skills) AS skill
                     WHERE strpos(lower(skill), lower(${q})) > 0)
@@ -52,5 +54,6 @@ export async function filteredCampusJobs(db: Prisma.TransactionClient, userId: s
   if (experience === "experienced") and.push({ minimumExperienceYears: { gt: 0 } });
   if (experience === "unspecified") and.push({ minimumExperienceYears: null });
   if (postedSince) and.push({ postingDate: { gte: new Date(`${postedSince}T00:00:00Z`) } });
-  return { ...campusJobWhere(userId, now), AND: and };
+  const visible = campusJobWhere(userId, now);
+  return { ...visible, AND: [...visible.AND, ...and] };
 }

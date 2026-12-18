@@ -160,8 +160,8 @@ export function VersionForm({ resumes, jobs, samples, campusJobs, initial }: {
               {samples.length > 0 && <optgroup label="Practice examples">
                 {samples.map(({ id, title }) => <option key={id} value={`sample:${id}`}>{title}</option>)}
               </optgroup>}
-              {campusJobs.length > 0 && <optgroup label="Campus jobs">
-                {campusJobs.map(({ id, title, cell }) => <option key={id} value={`campus:${id}`}>{title} · {cell.name}</option>)}
+              {campusJobs.length > 0 && <optgroup label="Live jobs">
+                {campusJobs.map(({ id, title, cell, provider }) => <option key={id} value={`campus:${id}`}>{title} · {cell?.name ?? provider}</option>)}
               </optgroup>}
             </select>
           </div>

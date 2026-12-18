@@ -12,7 +12,7 @@ type JobAlert = {
   id: string;
   kind: "match" | "deadline";
   createdAt: string;
-  job: { id: string; title: string; closingDate: string | null; cell: { name: string } };
+  job: { id: string; title: string; closingDate: string | null; cell: { name: string } | null; provider?: string | null };
 };
 
 export default async function JobAlertsPage() {
@@ -27,7 +27,7 @@ export default async function JobAlertsPage() {
           {alerts.map(({ id, kind, createdAt, job }) => <li key={id} className="rounded-lg border border-border p-4">
             <h2 className="font-semibold">{kind === "match" ? "New saved search match" : "Application deadline approaching"}</h2>
             <Link className={linkClass} href={`/placement/live/${job.id}`}>{job.title}</Link>
-            <p>{job.cell.name}{job.closingDate && ` · Closes ${job.closingDate.slice(0, 10)} UTC`}</p>
+            <p>{job.cell?.name ?? job.provider}{job.closingDate && ` · Closes ${job.closingDate.slice(0, 10)} UTC`}</p>
             <time className="text-sm text-ink-muted" dateTime={createdAt}>{createdAt.slice(0, 10)} UTC</time>
           </li>)}
         </ul>}

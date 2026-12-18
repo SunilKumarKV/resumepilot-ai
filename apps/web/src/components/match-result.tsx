@@ -25,7 +25,7 @@ type ReviewedOutcome = { name: string; status: "evidenced" | "unevidenced" | "am
 
 export type MatchResult = {
   resume: { id: string; fileName: string };
-  job: { id: string; title: string; source: "private" | "sample" | "campus" };
+  job: { id: string; title: string; source: "private" | "sample" | "campus"; attribution?: string };
   scoringVersion: string;
   score: number | null;
   unroundedScore: number | null;
@@ -152,7 +152,7 @@ export function MatchResultView({ result, example = false }: { result: MatchResu
     <section aria-label="Resume-to-job match" className="mt-8 space-y-4 border-t border-border pt-5">
       <div>
         <h2 className="text-2xl font-semibold">Resume-to-job match</h2>
-        <p className="mt-1 text-sm text-ink-muted">{result.resume.fileName} · {result.job.title}{result.job.source === "sample" && " (sample)"}</p>
+        <p className="mt-1 text-sm text-ink-muted">{result.resume.fileName} · {result.job.title}{result.job.source === "sample" && " (sample)"}{result.job.attribution && ` · ${result.job.attribution}`}</p>
         {result.score === null && <p className="mt-3 text-xl font-semibold">{result.message}</p>}
         <div className="my-4 flex flex-col items-start gap-4 rounded-2xl bg-surface-muted p-4 sm:flex-row sm:items-center">
           <ScoreRing score={result.score} label="Match score" />

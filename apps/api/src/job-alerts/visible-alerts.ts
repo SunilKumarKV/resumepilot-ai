@@ -18,7 +18,7 @@ export async function visibleJobAlerts(tx: Prisma.TransactionClient, userId: str
     where: { userId, job, OR: branches },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 100,
     select: { id: true, eventKey: true, createdAt: true, readAt: true, emailedAt: true,
-      job: { select: { id: true, title: true, closingDate: true, cell: { select: { name: true } } } },
+      job: { select: { id: true, title: true, closingDate: true, provider: true, cell: { select: { name: true } } } },
     },
   });
   return rows.flatMap(({ eventKey, ...row }) => {

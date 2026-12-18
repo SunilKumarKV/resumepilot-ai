@@ -54,7 +54,7 @@ async function checkSearch(db: PrismaClient, id: string, now: Date) {
 async function checkDeadlines(db: PrismaClient, userId: string, now: Date) {
   return serial(db, async (tx) => {
     const optedIn = await tx.savedJobSearch.findFirst({ where: { userId, deadlineReminders: true }, select: { id: true } });
-    if (!optedIn) return 0;
+    if (!optedIn) return { deadlines: 0, interviews: 0 };
     const today = utcDay(now);
     const through = new Date(today);
     through.setUTCDate(today.getUTCDate() + 3);
@@ -63,14 +63,24 @@ async function checkDeadlines(db: PrismaClient, userId: string, now: Date) {
         closingDate: { gte: today, lte: through } },
       select: { id: true, closingDate: true },
     });
-    if (!jobs.length) return 0;
-    const notifications = await tx.jobNotification.createMany({
+    const notifications = jobs.length ? await tx.jobNotification.createMany({
       data: jobs.map(({ id, closingDate }) => ({
         userId, jobId: id, eventKey: `deadline:${closingDate!.toISOString().slice(0, 10)}`, createdAt: now,
       })),
       skipDuplicates: true,
+    }) : { count: 0 };
+    const interviews = await tx.application.findMany({
+      where: { userId, stage: { not: "closed" }, outcome: null,
+        interviewAt: { gt: now, lte: new Date(+now + 24 * 60 * 60 * 1000) } },
+      select: { id: true, interviewAt: true },
     });
-    return notifications.count;
+    const notices = interviews.length ? await tx.accountNotice.createMany({
+      data: interviews.map(({ id, interviewAt }) => ({
+        userId, kind: "interview_reminder", applicationId: id, reminderAt: interviewAt, createdAt: now,
+      })),
+      skipDuplicates: true,
+    }) : { count: 0 };
+    return { deadlines: notifications.count, interviews: notices.count };
   });
 }
 
@@ -81,14 +91,19 @@ export async function runJobAlerts(db: PrismaClient, now = new Date()) {
   ]);
   let digests = 0;
   let deadlines = 0;
+  let interviews = 0;
   let errors = 0;
   for (const { id } of due) {
     try { digests += await checkSearch(db, id, now); }
     catch { errors++; }
   }
   for (const { userId } of reminders) {
-    try { deadlines += await checkDeadlines(db, userId, now); }
+    try {
+      const result = await checkDeadlines(db, userId, now);
+      deadlines += result.deadlines;
+      interviews += result.interviews;
+    }
     catch { errors++; }
   }
-  return { digests, deadlines, errors };
+  return { digests, deadlines, interviews, errors };
 }

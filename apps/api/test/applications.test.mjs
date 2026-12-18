@@ -106,3 +106,45 @@ test("application tracker snapshots job metadata, deduplicates retries, and clea
   assert.equal((await request(path, { method: "DELETE", cookie: owner.cookie })).status, 204);
   assert.deepEqual(await (await request("/applications", { cookie: owner.cookie })).json(), []);
 });
+
+test("interviews and confirmed outcomes are private, with timezone validation and deduplicated reminders", async (t) => {
+  const { interviewInstant } = await import("../dist/applications/interview-time.js");
+  const { runJobAlerts } = await import("../dist/job-alerts/worker.js");
+  assert.equal(interviewInstant("2027-01-01T10:30", "Asia/Kolkata").toISOString(), "2027-01-01T05:00:00.000Z");
+  assert.throws(() => interviewInstant("2026-03-08T02:30", "America/New_York"), /skipped or repeated/);
+  assert.throws(() => interviewInstant("2026-11-01T01:30", "America/New_York"), /skipped or repeated/);
+  const { db, request, candidate } = await start(t);
+  const owner = await candidate();
+  const other = await candidate();
+  const job = await db.jobDescription.create({ data: {
+    userId: owner.id, title: "Interview role", description: "Synthetic interview",
+  } });
+  const created = await request("/applications", {
+    method: "POST", cookie: owner.cookie, body: { jobId: job.id, jobSource: "private", requestId: randomUUID() },
+  });
+  const { id } = await created.json();
+  const path = `/applications/${id}`;
+  const patch = (cookie, body) => request(path, { method: "PATCH", cookie, body });
+  const interview = { local: new Date(Date.now() + 3_600_000).toISOString().slice(0, 16), timezone: "UTC", notes: "private note" };
+  assert.equal((await patch(other.cookie, { interview })).status, 404);
+  assert.equal((await patch(owner.cookie, { interview: { ...interview, timezone: "invalid-zone" } })).status, 400);
+  assert.equal((await patch(owner.cookie, { interview })).status, 200);
+  assert.equal((await runJobAlerts(db)).interviews, 0);
+  const search = await db.savedJobSearch.create({ data: { userId: owner.id, name: "Reminder opt in",
+    deadlineReminders: true, filters: {}, timezone: "UTC" } });
+  assert.equal((await runJobAlerts(db)).interviews, 1);
+  assert.equal((await runJobAlerts(db)).interviews, 0);
+  const notifications = () => request("/notifications", { cookie: owner.cookie }).then((response) => response.json());
+  assert.equal((await notifications()).items[0].title, "Interview approaching");
+  assert.doesNotMatch(JSON.stringify(await notifications()), /private note/);
+  await db.savedJobSearch.update({ where: { id: search.id }, data: { deadlineReminders: false } });
+  assert.deepEqual((await notifications()).items, []);
+  await db.savedJobSearch.update({ where: { id: search.id }, data: { deadlineReminders: true } });
+  assert.equal((await patch(owner.cookie, { interview: null, outcome: "offer_received" })).status, 200);
+  assert.deepEqual((await notifications()).items, []);
+  assert.equal((await request(`${path}/history`, { cookie: other.cookie })).status, 404);
+  const history = await request(`${path}/history`, { cookie: owner.cookie }).then((response) => response.json());
+  assert.equal(history.filter(({ kind }) => kind === "interview").length, 2);
+  assert.equal(history.find(({ kind }) => kind === "outcome").details.to, "offer_received");
+  assert.doesNotMatch(JSON.stringify(history), /private note/);
+});

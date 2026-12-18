@@ -129,7 +129,7 @@ export function SavedSearches({ initial, filters }: { initial: SavedSearch[]; fi
             </label>
             <label className="flex items-center gap-2 sm:col-span-3">
               <input type="checkbox" name="deadlineReminders" defaultChecked={item.deadlineReminders} />
-              Remind me when my tracked jobs are close to their application deadline
+              Remind me about application deadlines and scheduled interviews
             </label>
             {item.nextCheckAt && !changing && <p className="text-sm sm:col-span-3">Next digest check · {new Intl.DateTimeFormat("en", {
               dateStyle: "medium", timeStyle: "short", timeZone: item.timezone,
