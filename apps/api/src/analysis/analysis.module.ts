@@ -17,6 +17,8 @@ import type { ResumeAiProvider } from "./providers.js";
 
 import { MockInterviewsController } from "./mock-interviews.controller.js";
 
+import { CareerController } from "../career/career.controller.js";
+
 const resumeId = z.uuid();
 
 function checkedId(value: string): string {
@@ -106,7 +108,7 @@ class InterviewPracticeController {
 @Module({
   imports: [AccountsModule, DatabaseModule],
   exports: [AnalysisService],
-  controllers: [AnalysisController, InterviewPracticeController, MockInterviewsController],
+  controllers: [AnalysisController, InterviewPracticeController, MockInterviewsController, CareerController],
   providers: [
     AnalysisService,
     {

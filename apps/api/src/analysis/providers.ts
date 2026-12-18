@@ -13,6 +13,8 @@ import type { TailoringRequest } from "./tailoring.js";
 
 import { evaluationPrompt, evaluationSchema, fakeAssessment, type AssessmentInput } from "./mock-feedback.js";
 
+import { careerPrompt, careerResponseSchema, fakeRoadmap, providerContext, type CareerContext } from "../career/roadmap.js";
+
 export const AI_PROVIDER = Symbol("AI_PROVIDER");
 export type AvailableProvider = "fake" | "gemini";
 export interface ResumeAiProvider {
@@ -22,6 +24,7 @@ export interface ResumeAiProvider {
   analyzeJob(text: string, signal: AbortSignal): Promise<unknown>;
   draftProject(facts: ProjectFacts, signal: AbortSignal): Promise<unknown>;
   tailor(input: TailoringRequest, signal: AbortSignal): Promise<unknown>;
+  careerRoadmap(context: CareerContext, signal: AbortSignal): Promise<unknown>;
   evaluateMock(input: AssessmentInput, signal: AbortSignal): Promise<unknown>;
   interviewPractice(
     facts: PracticeFact[],
@@ -113,7 +116,7 @@ const transportHints: Record<number, string> = {
   429: "Check Gemini quota, billing, and request rates.",
 };
 const retryableStatuses = new Set([500, 502, 503, 504]);
-type Operation = "resume analysis" | "project coach" | "interview practice" | "resume tailoring" | "job description analysis" | "resume editorial review" | "mock interview evaluation";
+type Operation = "resume analysis" | "project coach" | "interview practice" | "resume tailoring" | "job description analysis" | "resume editorial review" | "mock interview evaluation" | "career guidance";
 
 async function readResponse(response: Response, operation: Operation): Promise<unknown> {
   if (!response.ok || !response.body) {
@@ -171,6 +174,10 @@ export class GeminiResumeProvider implements ResumeAiProvider {
       2048,
       signal,
     );
+  }
+
+  careerRoadmap(context: CareerContext, signal: AbortSignal) {
+    return this.generate("career guidance", JSON.stringify(providerContext(context)), careerPrompt, careerResponseSchema, 1024, signal);
   }
 
   evaluateMock(input: AssessmentInput, signal: AbortSignal) {
@@ -287,6 +294,11 @@ export class FakeResumeProvider implements ResumeAiProvider {
   ): Promise<unknown> {
     signal.throwIfAborted();
     return { bullets: expectedRecipes(facts) };
+  }
+
+  async careerRoadmap(context: CareerContext, signal: AbortSignal) {
+    signal.throwIfAborted();
+    return fakeRoadmap(context);
   }
 
   async evaluateMock(input: AssessmentInput, signal: AbortSignal) {

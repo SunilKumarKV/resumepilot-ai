@@ -7,7 +7,7 @@ export const privateRoutes = [
   "/shared-resume", "/data-privacy",
   "/cover-letters", "/resume-editor", "/notifications",
   "/forgot-password", "/reset-password", "/verify-email", "/settings",
-  "/api", "/applications", "/compare", "/dashboard", "/interview-practice", "/jobs", "/login",
+  "/api", "/applications", "/career", "/compare", "/dashboard", "/interview-practice", "/jobs", "/login",
   "/placement", "/profile", "/recommendations", "/register", "/resumes", "/start",
 ];
 

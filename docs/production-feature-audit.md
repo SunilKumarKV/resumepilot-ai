@@ -458,3 +458,12 @@ The original baseline totals are unchanged. [Resume sharing and data lifecycle](
 | 84, 87–88 | The [versioned rubric](../apps/api/src/analysis/mock-feedback.ts) verifies answer excerpts, identifies missing STAR elements, and builds follow-ups for communication and technical gaps. Technical accuracy is feedback on the submitted written answer. |
 | 85–86 | The [private session API](../apps/api/src/analysis/mock-interviews.controller.ts) supports answer, skip, resume, evaluate, retry, and delete. Tests cover ownership, saved progress, and provider failure. |
 | 89–90 | Session feedback shows assessed and skipped counts, rubric points, and a short preparation plan. The [browser smoke test](../e2e/interview-practice.spec.mjs) uses synthetic data and the fake provider. Broader career goals and personalized learning roadmaps are outside this change. |
+
+## Changes in PR 31
+
+| IDs | Implementation evidence |
+| --- | --- |
+| 91–93 | The [private assistant](../apps/web/src/app/career) accepts scoped career questions, previews deliberate selections, and uses saved match gaps, reviewed skills, or interview topics to prioritize advice. This release handles one question at a time. |
+| 94–96, 100 | The [roadmap engine and catalog](../apps/api/src/career/roadmap.ts) validate evidence and resource IDs, suggest role-transition and growth tasks, and link selected learning resources and certifications. Catalog coverage is limited to curated topics. |
+| 97 | Salary insight coverage remains unavailable. Activation depends on a verified, permitted dataset with role, location, experience band, currency, publication date, and attribution. |
+| 98–99 | The [goal API](../apps/api/src/career/career.controller.ts) saves private goals and candidate-reviewed plans with version checks, weekly study budgets, progress, and preservation of completed milestones during regeneration. [API tests](../apps/api/test/career.test.mjs) cover access, preview selection, provider failure, invalid catalog references, and regeneration. The [browser smoke test](../e2e/career-assistant.spec.mjs) uses the fake provider. |

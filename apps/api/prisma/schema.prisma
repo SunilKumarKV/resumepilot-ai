@@ -27,6 +27,7 @@ model User {
   accountNotices AccountNotice[]
   emailJobAlerts Boolean @default(false) @map("email_job_alerts")
   sessions     Session[]
+  careerGoals CareerGoal[]
   mockInterviews MockInterview[]
   resumes      Resume[]
   jobs         JobDescription[]
@@ -508,4 +509,22 @@ model MockInterview {
   @@index([userId, updatedAt, id])
   @@index([resumeId])
   @@map("mock_interviews")
+}
+
+model CareerGoal {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  role          String   @db.VarChar(120)
+  job           Json?
+  targetDate    DateTime? @map("target_date") @db.Date
+  weeklyMinutes Int      @map("weekly_minutes")
+  milestones    Json
+  version       Int      @default(0)
+  archivedAt    DateTime? @map("archived_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, archivedAt, updatedAt, id])
+  @@map("career_goals")
 }

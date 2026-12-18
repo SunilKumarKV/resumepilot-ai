@@ -485,3 +485,35 @@ The account rate limiter uses fixed, in-process windows. Without a trusted proxy
 - **Notifications** in the account menu includes new job matches, deadlines, and account activity. Mark items read individually or together. Job alert email is off by default and can be enabled under Settings after email verification. The existing `alerts:run` scheduler sends email using the configured SMTP or development mail transport. The email directs recipients to their private inbox.
 - **Error monitoring** is optional. Set `ERROR_MONITOR_URL` on the API and web services to an HTTPS receiver accepting JSON. Set `NEXT_PUBLIC_ERROR_MONITORING=true` when building the web app to enable its error reporter. Events contain a service name, event name, timestamp, and API status where available. They exclude request and exception contents, session cookies, email addresses, and resume data.
 - **Web unit tests** run with `pnpm test` or `pnpm --filter @resumepilot/web test`. Vitest prints coverage and writes an HTML report under `apps/web/coverage/`.
+
+### Career Assistant and learning roadmaps
+
+Open **Career profile** from the workspace menu, then select **Open Career Assistant**. Create a goal for any role,
+optionally link a job, and set a target date and weekly study minutes. Linked
+jobs are checked for access when selected and retained on the goal as a
+reference. Use the goal selector to open active and archived goals.
+
+Enter a career question and optionally select reviewed resume skills, a saved
+job comparison, or assessed interview feedback. **Preview context** shows the
+sanitized question, role, timing, skill names, and topics before **Generate
+plan** sends them to the configured provider. The assistant omits raw resumes,
+full job descriptions, interview answers, and saved evidence excerpts. Its
+recommendations describe unevidenced skills as topics to review. Editing
+selected evidence or the goal invalidates an earlier preview.
+
+Review the tasks, priorities and estimated minutes before selecting **Save
+plan**. The plan fits the weekly study budget and retains completed
+milestones when you regenerate. Mark milestones To Do, In Progress, or
+Complete. Goals and saved plans remain available with AI disabled, including
+manual plan editing. With `AI_PROVIDER=fake`, guidance is generated locally.
+
+Learning and certification links come from the curated catalog. Its initial
+entries are [MDN Learn Web Development](https://developer.mozilla.org/en-US/docs/Learn_web_development),
+[OpenLearn workplace communication](https://www.open.edu/openlearn/money-business/effective-communication-the-workplace),
+and [Microsoft Power BI Data Analyst Associate](https://learn.microsoft.com/en-us/credentials/certifications/data-analyst-associate/).
+Salary insights show an unavailable state until a verified dataset can provide
+role, location, experience band, currency, publication date, and source
+attribution. The assistant does not generate salary figures.
+
+Apply the schema with `pnpm --filter @resumepilot/api db:deploy`. No new
+environment variables are required.
