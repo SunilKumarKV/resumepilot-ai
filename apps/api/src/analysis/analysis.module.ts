@@ -15,6 +15,8 @@ import { AnalysisService } from "./analysis.service.js";
 import { AI_PROVIDER, FakeResumeProvider, GeminiResumeProvider } from "./providers.js";
 import type { ResumeAiProvider } from "./providers.js";
 
+import { MockInterviewsController } from "./mock-interviews.controller.js";
+
 const resumeId = z.uuid();
 
 function checkedId(value: string): string {
@@ -95,15 +97,16 @@ class InterviewPracticeController {
   @HttpCode(200)
   @Header("Cache-Control", "private, no-store")
   @RateLimit("ai")
-  generate(@Req() request: SessionRequest, @Body() body: unknown) {
-    return this.analysis.practice(request.candidate.id, body);
+  async generate(@Req() request: SessionRequest, @Body() body: unknown) {
+    const { questions } = await this.analysis.practice(request.candidate.id, body);
+    return { questions: questions.map(({ question, points, source }) => ({ question, points, source })) };
   }
 }
 
 @Module({
   imports: [AccountsModule, DatabaseModule],
   exports: [AnalysisService],
-  controllers: [AnalysisController, InterviewPracticeController],
+  controllers: [AnalysisController, InterviewPracticeController, MockInterviewsController],
   providers: [
     AnalysisService,
     {

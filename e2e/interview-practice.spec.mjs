@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
-test("starts practice from Compare and reveals one question outline at a time", async ({ page, baseURL }) => {
+test("starts from Compare, resumes a mixed mock interview, and reviews feedback", async ({ page, baseURL }) => {
   await page.goto("/interview-practice");
   await expect(page).toHaveURL(/\/login$/);
   const email = `practice-smoke-${randomUUID()}@example.test`;
@@ -23,9 +23,14 @@ test("starts practice from Compare and reveals one question outline at a time", 
   });
   expect(uploaded.status()).toBe(201);
   const { id } = await uploaded.json();
-  await expect(await page.request.post(`/api/resumes/${id}/analysis`, {
-    headers, data: { consent: true, provider: "fake" },
-  })).toBeOK();
+  const analysisPath = `/api/resumes/${id}/analysis`;
+  const profile = await page.request.get(analysisPath).then((response) => response.json());
+  await expect(await page.request.patch(analysisPath, { headers, data: {
+    editVersion: profile.editVersion,
+    edits: { ...profile.edits, projects: { hidden: [], entries: [{
+      id: randomUUID(), name: "Campus timetable app", details: "I checked the room filter.",
+    }] } },
+  } })).toBeOK();
 
   await page.goto("/compare");
   await page.getByLabel("Resume", { exact: true }).selectOption(id);
@@ -50,4 +55,37 @@ test("starts practice from Compare and reveals one question outline at a time", 
   await expect(page.getByText("Project · Campus timetable app")).toBeVisible();
   await page.getByRole("button", { name: "Previous", exact: true }).click();
   await expect(page.getByText("Question 2 of 5")).toBeVisible();
+
+  await page.getByLabel("Mock interview mode").selectOption("mixed");
+  await page.getByRole("button", { name: "Start mock interview" }).click();
+  await expect(page.getByText(/Mock question 1 of 5/)).toBeVisible();
+  const mock = page.getByRole("region", { name: "Saved mock interviews" });
+  await expect(mock.getByText("Suggested answer points")).toHaveCount(0);
+  await mock.getByLabel("Your answer").fill("I tested the room filter against normal and empty input and checked the expected result.");
+  await mock.getByRole("button", { name: "Save answer" }).click();
+  await expect(mock.getByText("Suggested answer points")).toBeVisible();
+  await mock.getByRole("button", { name: "Next question" }).click();
+  await mock.getByRole("button", { name: "Skip question" }).click();
+  await expect(mock.getByText("Question skipped.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/Mock question 3 of 5/)).toBeVisible();
+  await page.getByRole("button", { name: "Skip question" }).click();
+  await page.getByRole("button", { name: "Next question" }).click();
+  await page.getByLabel("Your answer").fill("My team needed a timetable. I owned the room filter, checked empty inputs, and documented the results.");
+  await page.getByRole("button", { name: "Save answer" }).click();
+  await page.getByRole("button", { name: "Next question" }).click();
+  await page.getByRole("button", { name: "Skip question" }).click();
+  await page.getByRole("button", { name: "Evaluate answers" }).click();
+  await expect(page.getByRole("heading", { name: "Preparation score" })).toBeVisible();
+  await expect(page.getByText(/2 of 5 assessed · 3 skipped/)).toBeVisible();
+  await page.getByText("Question 1 feedback", { exact: true }).click();
+  await expect(page.getByRole("blockquote").filter({ hasText: "I tested the room filter" })).toBeVisible();
+  await page.getByText("Question 4 feedback", { exact: true }).click();
+  await expect(page.getByText("STAR details to strengthen")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Practice plan" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Preparation score" })).toBeVisible();
+  await page.getByRole("button", { name: "Delete interview" }).click();
+  await page.getByRole("button", { name: "Delete permanently" }).click();
+  await expect(page.getByRole("heading", { name: "Preparation score" })).toHaveCount(0);
 });

@@ -8,10 +8,10 @@ import { FakeResumeProvider, GeminiResumeProvider } from "../dist/analysis/provi
 import { emptyExtraction } from "../dist/analysis/schema.js";
 import { DatabaseService } from "../dist/database/database.module.js";
 
-async function setup(t) {
+async function setup(t, timeout = "150") {
   const previous = { AI_PROVIDER: process.env.AI_PROVIDER, AI_TIMEOUT_MS: process.env.AI_TIMEOUT_MS };
   process.env.AI_PROVIDER = "fake";
-  process.env.AI_TIMEOUT_MS = "150";
+  process.env.AI_TIMEOUT_MS = timeout;
   let app;
   try {
     app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
@@ -179,4 +179,89 @@ test("Gemini receives eligible source IDs for each practice question and cannot 
   assert.equal(mock.mock.callCount(), 1);
   mock.mock.mockImplementation(async () => envelope({ ...selections, reflection: "0" }));
   await assert.rejects(provider.interviewPractice(facts, signal));
+});
+
+test("mock interviews save progress privately, reveal answered points, and safely retry verified feedback", async (t) => {
+  const { db, request, candidate } = await setup(t, "1000");
+  const owner = await candidate();
+  const stranger = await candidate();
+  const selection = { ...await fixture(db, owner), projectIds: [], mode: "mixed" };
+  const provider = t.mock.method(FakeResumeProvider.prototype, "evaluateMock", async () => ({ answers: [{ excerpt: "invented" }] }));
+  const send = (path, method, body, cookie = owner.cookie, origin) => request(path, { method, body, cookie, origin });
+  assert.equal((await send("/mock-interviews", "POST", selection, stranger.cookie)).status, 404);
+  assert.equal((await send("/mock-interviews", "POST", selection, owner.cookie, "https://foreign.example.test")).status, 403);
+  const start = await send("/mock-interviews", "POST", selection);
+  assert.equal(start.status, 201);
+  const session = await start.json();
+  const path = `/mock-interviews/${session.id}`;
+  assert.equal(start.headers.get("cache-control"), "private, no-store");
+  assert.equal(session.questions.length, 1);
+  assert.equal(session.questions[0].points, undefined);
+  assert.equal((await send(path, "GET", undefined, stranger.cookie)).status, 404);
+  assert.equal((await send(path, "PATCH", { position: 0, answer: null }, stranger.cookie)).status, 404);
+  assert.equal((await send(path, "DELETE", undefined, stranger.cookie)).status, 404);
+  const consent = { provider: "fake", consent: true };
+  assert.equal((await send(`${path}/evaluate`, "POST", consent, stranger.cookie)).status, 404);
+  assert.equal((await send(`${path}/evaluate`, "POST", consent)).status, 409);
+  assert.equal(provider.mock.callCount(), 0);
+  const answer = { position: 0, answer: "I checked both expected output and edge cases. My email was candidate@example.test." };
+  assert.equal((await send(path, "PATCH", { position: 1, answer: null })).status, 409);
+  assert.equal((await send(path, "PATCH", answer)).status, 200);
+  assert.equal((await send(path, "PATCH", answer)).status, 200);
+  assert.equal((await send(path, "PATCH", { ...answer, answer: "A different answer" })).status, 409);
+  assert.equal((await send(path, "PATCH", { position: 1, answer: null })).status, 200);
+  const resumed = await (await send(path, "GET")).json();
+  assert.equal(resumed.position, 2);
+  assert.equal(resumed.answers[0].answer, answer.answer);
+  assert.equal(resumed.answers[1].answer, null);
+  assert.ok(resumed.questions[0].points.length);
+  assert.ok(resumed.questions[1].points.length);
+  assert.equal(resumed.questions[2].points, undefined);
+  for (const position of [2, 3, 4]) {
+    assert.equal((await send(path, "PATCH", { position, answer: position === 3 ? "My team needed a timetable. I tested the room filter." : null })).status, 200);
+  }
+  const evaluate = () => send(`${path}/evaluate`, "POST", consent);
+  assert.equal((await evaluate()).status, 503);
+  assert.equal((await (await send(path, "GET")).json()).answers[0].answer, answer.answer);
+  const [modelInput] = provider.mock.calls[0].arguments;
+  assert.doesNotMatch(JSON.stringify(modelInput), /candidate@example|Raw resume|Raw job/);
+  assert.equal(modelInput.answers.length, 2);
+  const { promise: entered, resolve: ready } = Promise.withResolvers();
+  const { promise: evaluation, resolve: release } = Promise.withResolvers();
+  provider.mock.mockImplementation(() => { ready(); return evaluation; });
+  const running = evaluate();
+  assert.equal(await Promise.race([entered.then(() => "entered"), running.then((response) => response.status)]), "entered");
+  assert.equal((await evaluate()).status, 409);
+  release({ answers: [
+    { position: 0, relevance: 2, clarity: 2, evidence: 1, accuracy: 1, excerpt: "expected output", star: [] },
+    { position: 3, relevance: 2, clarity: 1, evidence: 1, accuracy: null, excerpt: "needed a timetable", star: ["Situation", "Action"] },
+  ] });
+  const feedback = (await (await running).json()).feedback;
+  assert.equal(feedback.assessed, 2);
+  assert.equal(feedback.skipped, 3);
+  assert.equal(feedback.earned, 10);
+  assert.equal(feedback.possible, 14);
+  assert.equal(feedback.score, 71);
+  assert.deepEqual(feedback.answers[1].star.map(({ element }) => element), ["Task", "Result"]);
+  assert.ok(feedback.plan.some((step) => /TypeScript/.test(step)));
+  assert.deepEqual((await (await evaluate()).json()).feedback, feedback);
+  assert.equal(provider.mock.callCount(), 2);
+  assert.equal((await send(path, "DELETE")).status, 204);
+  assert.equal(await db.mockInterview.count({ where: { id: session.id } }), 0);
+});
+
+test("mock modes cover distinct question types and the rubric refuses invented evidence", async () => {
+  const { fakePractice, reviewPractice, practiceModes } = await import("../dist/analysis/interview-practice.js");
+  const { reviewAssessment } = await import("../dist/analysis/mock-feedback.js");
+  const facts = [{ kind: "role", label: "Synthetic developer" }];
+  for (const mode of practiceModes) {
+    const reviewed = reviewPractice(fakePractice(facts, mode), facts, mode);
+    assert.equal(reviewed.length, 5);
+    assert.deepEqual([...new Set(reviewed.map(({ kind }) => kind))], mode === "mixed" ? ["technical", "hr", "behavioral"] : [mode]);
+  }
+  const input = { role: "Synthetic developer", answers: [{ position: 0, kind: "hr", topic: "Role", question: "Why?", answer: "I enjoy debugging." }] };
+  const entry = { position: 0, relevance: 2, clarity: 1, evidence: 1, accuracy: null, excerpt: "Invented detail", star: [] };
+  assert.throws(() => reviewAssessment({ answers: [entry] }, input, 5, 4), /Unverified/);
+  assert.throws(() => reviewAssessment({ answers: [{ ...entry, excerpt: "debugging", accuracy: 2 }] }, input, 5, 4), /Unverified/);
+  assert.equal(reviewAssessment({ answers: [] }, { ...input, answers: [] }, 5, 5).score, null);
 });

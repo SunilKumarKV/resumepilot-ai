@@ -3,6 +3,9 @@ import { comparisonInput } from "../matching/comparison.js";
 import { redactDetectedPhones } from "../resumes/readability.js";
 import { normalizeEvidence, prepareResume } from "./schema.js";
 
+export const practiceModes = ["technical", "hr", "behavioral", "mixed"] as const;
+export type PracticeMode = typeof practiceModes[number];
+
 export const practiceInput = comparisonInput.extend({
   projectIds: z.array(z.union([z.uuid(), z.string().regex(/^[a-f0-9]{32}$/)])).max(2)
     .refine((ids) => new Set(ids).size === ids.length),
@@ -55,6 +58,26 @@ const prompts = {
     question: "Describe a real example of learning something relevant to this role. How did you put it into practice?",
     points: ["Explain what you needed to learn and how you approached it.", "Describe what you applied and what you would do differently."],
   },
+  debugging: { source: "job", question: "What evidence would distinguish a defect from a misunderstanding of the requirement?",
+    points: ["Compare observed and expected behavior.", "Name a check that could rule out one explanation."] },
+  motivation: { source: "job", question: "What interests you about this role, and how does it fit what you want to learn?",
+    points: ["Connect a role requirement to a genuine interest.", "Identify a skill you want to develop."] },
+  strengths: { source: "job", question: "Which strength would you bring to this role, and what example supports it?",
+    points: ["Name a relevant strength.", "Explain your contribution in a concrete example."] },
+  onboarding: { source: "job", question: "What would you prioritize in your first weeks in this role?",
+    points: ["Identify a learning priority.", "Explain how you would ask for and use feedback."] },
+  expectations: { source: "job", question: "What would you ask the hiring team about this role?",
+    points: ["Ask about a responsibility or expectation.", "Explain how the answer would inform your decision."] },
+  growth: { source: "job", question: "Which part of this role would stretch your current skills, and how would you prepare?",
+    points: ["Identify a specific skill.", "Explain how you would practice and ask for feedback."] },
+  teamwork: { source: "job", question: "Tell me about a time you worked with someone whose approach differed from yours.",
+    points: ["Set the context and describe your responsibility.", "Explain your actions and what changed."] },
+  setback: { source: "job", question: "Describe a setback and how you adjusted your approach.",
+    points: ["Describe the setback and your task.", "Explain your actions and the outcome."] },
+  feedback: { source: "job", question: "Tell me about a time you received feedback and put it into practice.",
+    points: ["Explain the situation and what was expected.", "Describe the change you made and how you evaluated it."] },
+  priority: { source: "job", question: "Tell me about a time you had competing priorities. How did you decide what to do?",
+    points: ["Explain the context and the decision you owned.", "Share the result and what you learned."] },
 } as const;
 
 type Template = keyof typeof prompts;
@@ -68,18 +91,29 @@ function eligible(template: Template, fact: PracticeFact) {
   return source === "either" || (source === "project") === (fact.kind === "project");
 }
 
-export function practiceTemplates(facts: PracticeFact[]): Template[] {
+function questionKind(template: Template): Exclude<PracticeMode, "mixed"> {
+  if (["motivation", "strengths", "onboarding", "expectations", "growth"].includes(template)) return "hr";
+  if (["reflection", "behavioral", "teamwork", "setback", "feedback", "priority"].includes(template)) return "behavioral";
+  return "technical";
+}
+
+export function practiceTemplates(facts: PracticeFact[], mode?: PracticeMode): Template[] {
+  const project = facts.some(({ kind }) => kind === "project");
+  if (mode === "technical") return ["fundamentals", "application", project ? "decision" : "debugging", "verification", "troubleshooting"];
+  if (mode === "hr") return ["motivation", "strengths", "onboarding", "expectations", "growth"];
+  if (mode === "behavioral") return [project ? "reflection" : "behavioral", "teamwork", "setback", "feedback", "priority"];
+  if (mode === "mixed") return ["fundamentals", "motivation", project ? "decision" : "application", project ? "reflection" : "behavioral", "verification"];
   return facts.some(({ kind }) => kind === "project")
     ? ["fundamentals", "application", "decision", "verification", "reflection"]
     : ["fundamentals", "application", "verification", "troubleshooting", "behavioral"];
 }
 
-export function geminiPracticeRequest(facts: PracticeFact[]) {
+export function geminiPracticeRequest(facts: PracticeFact[], mode?: PracticeMode) {
   const limits = { role: 1, required: 4, preferred: 2, experience: 1, project: 2 };
   const indexedFacts = facts.flatMap((fact, source) =>
     limits[fact.kind]-- > 0 ? [{ ...fact, source: String(source) }] : [],
   );
-  const templates = practiceTemplates(facts);
+  const templates = practiceTemplates(facts, mode);
   const choices = templates.map((template) => [
     template, indexedFacts.filter((fact) => eligible(template, fact)).map(({ source }) => source),
   ] as const);
@@ -101,8 +135,8 @@ export function geminiPracticeRequest(facts: PracticeFact[]) {
   };
 }
 
-export function fakePractice(facts: PracticeFact[]) {
-  return { questions: practiceTemplates(facts).map((template, index): Recipe => {
+export function fakePractice(facts: PracticeFact[], mode?: PracticeMode) {
+  return { questions: practiceTemplates(facts, mode).map((template, index): Recipe => {
     const choices = facts.flatMap((fact, source) => eligible(template, fact) ? [source] : []);
     const skills = choices.filter((source) => facts[source].kind === "required" || facts[source].kind === "preferred");
     const pool = (template === "fundamentals" || template === "application") && skills.length ? skills : choices;
@@ -111,9 +145,9 @@ export function fakePractice(facts: PracticeFact[]) {
   }) };
 }
 
-export function reviewPractice(output: unknown, facts: PracticeFact[]) {
+export function reviewPractice(output: unknown, facts: PracticeFact[], mode?: PracticeMode) {
   const { questions } = outputSchema.parse(output);
-  const expected = practiceTemplates(facts);
+  const expected = practiceTemplates(facts, mode);
   const seen = new Set<Template>();
   return questions.map(({ template, source }) => {
     const fact = facts[source];
@@ -122,6 +156,8 @@ export function reviewPractice(output: unknown, facts: PracticeFact[]) {
     }
     seen.add(template);
     const { question, points } = prompts[template];
-    return { question, points, source: { kind: fact.kind, label: fact.label } };
+    return { question, points, kind: questionKind(template), source: { kind: fact.kind, label: fact.label } };
   });
 }
+
+export type PracticeQuestion = ReturnType<typeof reviewPractice>[number];

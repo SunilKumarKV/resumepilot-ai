@@ -16,7 +16,7 @@ import { AnalysisRateException } from "../accounts/attempt-limit.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { comparisonJob, effectiveProfile, evaluateComparison, ownedResume } from "../matching/comparison.js";
 import { practiceInput, practiceText, reviewPractice } from "./interview-practice.js";
-import type { PracticeFact } from "./interview-practice.js";
+import type { PracticeFact, PracticeMode } from "./interview-practice.js";
 import { AI_PROVIDER } from "./providers.js";
 import type { ResumeAiProvider } from "./providers.js";
 import { needsContributionDetail, projectInput, reviewBullets } from "./project-coach.js";
@@ -24,6 +24,8 @@ import { ExtractionSchemaError, generationSchema, prepareResume, review, updateS
 
 import { draftInput, reviewTailoring, saveTailoringInput, tailoringFacts, tailoringRevision } from "./tailoring.js";
 import type { TailoringRequest } from "./tailoring.js";
+
+import { reviewAssessment, type AssessmentInput } from "./mock-feedback.js";
 
 const savedFields = { extraction: true, edits: true, extractedAt: true, editedAt: true, editVersion: true } as const;
 const missingResume = () => new NotFoundException("Resume not found.");
@@ -336,7 +338,7 @@ export class AnalysisService {
     }, { isolationLevel: "RepeatableRead" });
   }
 
-  async practice(userId: string, body: unknown) {
+  async practice(userId: string, body: unknown, mode?: PracticeMode) {
     const parsed = practiceInput.safeParse(body);
     if (!parsed.success) throw new BadRequestException("Select a resume, a job, and up to two distinct projects.");
     const selection = parsed.data;
@@ -377,11 +379,25 @@ export class AnalysisService {
     this.limit(userId);
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_interview`);
     const questions = await this.withProvider(
-      async (signal) => reviewPractice(await ai.interviewPractice(facts, signal), facts),
+      async (signal) => reviewPractice(await ai.interviewPractice(facts, signal, mode), facts, mode),
       "Interview practice took too long. Retry Generate Questions with your current selections.",
       "Practice questions could not be verified. Retry Generate Questions with your current selections.",
     );
-    return { questions };
+    return { questions, role: facts[0].label };
+  }
+
+  async evaluateMock(userId: string, provider: string, input: AssessmentInput, total: number, skipped: number) {
+    if (!input.answers.length) return reviewAssessment({ answers: [] }, input, total, skipped);
+    const ai = this.provider;
+    if (!ai) throw new ServiceUnavailableException("Evaluation is unavailable. Your answers are saved.");
+    if (ai.name !== provider) throw new ConflictException("The provider changed. Reload and review the data transfer.");
+    this.limit(userId);
+    await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_mock_feedback`);
+    return this.withProvider(
+      async (signal) => reviewAssessment(await ai.evaluateMock(input, signal), input, total, skipped),
+      "Evaluation timed out. Your answers are saved. Try again.",
+      "Evaluation could not be verified. Your answers are saved. Try again.",
+    );
   }
 
   private extract(provider: ResumeAiProvider, text: string, originalText: string) {
