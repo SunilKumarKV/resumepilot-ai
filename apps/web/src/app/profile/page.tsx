@@ -1,4 +1,6 @@
 import { redirectExpiredSession } from "../../lib/expired-session";
+import Link from "next/link";
+import { buttonClass } from "../../components/form-feedback";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -36,6 +38,9 @@ export default async function ProfilePage() {
   return (
     <AccountLayout title="Career profile">
       {needsVerification && <VerifyEmailBanner />}
+      <div className="mb-4">
+        <Link href="/career" className={buttonClass}>Open Career Assistant</Link>
+      </div>
       <ProfileForm profile={profile} />
     </AccountLayout>
   );

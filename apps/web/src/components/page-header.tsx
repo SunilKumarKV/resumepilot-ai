@@ -19,6 +19,7 @@ const descriptions: Record<string, string> = {
   "/recommendations": "Find practice roles that match a reviewed resume.",
   "/recommendations/live": "Find open roles that match your resume and preferences.",
   "/profile": "Manage your career preferences and account.",
+  "/career": "Set a career goal, review learning suggestions, and track progress.",
   "/interview-practice": "Practice role-specific questions and reveal answer guidance.",
 };
 

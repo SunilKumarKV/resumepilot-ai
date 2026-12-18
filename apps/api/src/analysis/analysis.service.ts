@@ -27,6 +27,8 @@ import type { TailoringRequest } from "./tailoring.js";
 
 import { reviewAssessment, type AssessmentInput } from "./mock-feedback.js";
 
+import { reviewRoadmap, type CareerContext } from "../career/roadmap.js";
+
 const savedFields = { extraction: true, edits: true, extractedAt: true, editedAt: true, editVersion: true } as const;
 const missingResume = () => new NotFoundException("Resume not found.");
 
@@ -384,6 +386,19 @@ export class AnalysisService {
       "Practice questions could not be verified. Retry Generate Questions with your current selections.",
     );
     return { questions, role: facts[0].label };
+  }
+
+  async careerRoadmap(userId: string, provider: string, context: CareerContext) {
+    const ai = this.provider;
+    if (!ai) throw new ServiceUnavailableException("Career guidance is unavailable. Your saved goals and plans are still available.");
+    if (ai.name !== provider) throw new ConflictException("The provider changed. Preview the context again.");
+    this.limit(userId);
+    await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_career`);
+    return this.withProvider(
+      async (signal) => reviewRoadmap(await ai.careerRoadmap(context, signal), context),
+      "Career guidance timed out. Try again with your current selection.",
+      "Career guidance could not be verified. Try again with your current selection.",
+    );
   }
 
   async evaluateMock(userId: string, provider: string, input: AssessmentInput, total: number, skipped: number) {
