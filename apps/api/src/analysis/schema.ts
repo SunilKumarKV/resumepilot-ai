@@ -96,6 +96,10 @@ function entryId(section: Section, value: ExtractedEntry): string {
 }
 
 export function verifyExtraction(output: unknown, submittedText: string, originalText: string): Extraction {
+  return verifyExtractionEvidence(output, submittedText, originalText).extraction;
+}
+
+export function verifyExtractionEvidence(output: unknown, submittedText: string, originalText: string) {
   const parsed = providerExtractionSchema.safeParse(output);
   if (!parsed.success) {
     const fields = parsed.error.issues.map(({ path }) => {
@@ -109,20 +113,21 @@ export function verifyExtraction(output: unknown, submittedText: string, origina
   const submitted = normalizeEvidence(submittedText);
   const original = normalizeEvidence(originalText);
   const extraction = emptyExtraction();
+  let unsupported = 0;
   for (const section of sections) {
     const seen = new Set<string>();
     for (const entry of parsed.data[section]) {
       const excerpt = normalizeEvidence(entry.sourceExcerpt);
       const id = entryId(section, entry);
-      if (!excerpt || seen.has(id) || !submitted.includes(excerpt) || !original.includes(excerpt) || excerpt.includes("[redacted]") ||
+      if (seen.has(id)) continue;
+      if (!excerpt || !submitted.includes(excerpt) || !original.includes(excerpt) || excerpt.includes("[redacted]") ||
           !supportedPhrase(excerpt, entry.name) ||
-          (entry.details !== null && !supportedPhrase(excerpt, entry.details))) continue;
+          (entry.details !== null && !supportedPhrase(excerpt, entry.details))) { unsupported++; continue; }
       seen.add(id);
-      extraction[section].push(entry);
-      if (extraction[section].length === 24) break;
+      if (extraction[section].length < 24) extraction[section].push(entry);
     }
   }
-  return extraction;
+  return { extraction, unsupported };
 }
 
 export function review(extraction: unknown, edits: unknown) {

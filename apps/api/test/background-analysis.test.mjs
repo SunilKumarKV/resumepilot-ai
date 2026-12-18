@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import "reflect-metadata";
+import "./ai-usage.cases.mjs";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "../dist/app.module.js";
 import { configureApi } from "../dist/openapi/versioning.js";

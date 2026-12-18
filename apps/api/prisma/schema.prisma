@@ -140,6 +140,8 @@ model ResumeAnalysis {
   edits           Json?
   editVersion     Int       @default(0) @map("edit_version")
   generationVersion Int    @default(0) @map("generation_version")
+  cacheKey          String? @map("cache_key") @db.Char(64)
+  provenance        Json?
   generationToken String?  @map("generation_token") @db.Uuid
   generationUntil DateTime? @map("generation_until")
   resume          Resume    @relation(fields: [resumeId], references: [id], onDelete: Cascade)
@@ -548,6 +550,11 @@ model ResumeAnalysisJob {
   editVersion       Int       @map("edit_version")
   generationVersion Int      @map("generation_version")
   state             String    @default("queued") @db.VarChar(10)
+  configurationKey  String?   @map("configuration_key") @db.Char(64)
+  allowFallback     Boolean   @default(false) @map("allow_fallback")
+  reused            Boolean   @default(false)
+  provenance        Json?
+  providerAttempts  AiProviderAttempt[]
   attempts          Int       @default(0)
   availableAt       DateTime  @default(now()) @map("available_at")
   leaseUntil        DateTime? @map("lease_until")
@@ -563,4 +570,30 @@ model ResumeAnalysisJob {
   @@index([state, leaseUntil])
   @@index([finishedAt])
   @@map("resume_analysis_jobs")
+}
+
+model AiProviderAttempt {
+  id                String  @id @default(uuid()) @db.Uuid
+  jobId             String  @map("job_id") @db.Uuid
+  claim             Int
+  fallback          Boolean @default(false)
+  task              String  @db.VarChar(40)
+  provider          String  @db.VarChar(10)
+  model             String  @db.VarChar(100)
+  promptVersion     String  @map("prompt_version") @db.VarChar(50)
+  outcome           String  @default("started") @db.VarChar(16)
+  durationMs        Int?    @map("duration_ms")
+  inputTokens       Int?    @map("input_tokens")
+  outputTokens      Int?    @map("output_tokens")
+  thinkingTokens    Int?    @map("thinking_tokens")
+  cachedInputTokens Int?    @map("cached_input_tokens")
+  totalTokens       Int?    @map("total_tokens")
+  estimatedUsd      Decimal? @map("estimated_usd") @db.Decimal(20, 12)
+  unsupported       Int     @default(0)
+  createdAt         DateTime @default(now()) @map("created_at")
+  job               ResumeAnalysisJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, claim, fallback])
+  @@index([createdAt])
+  @@map("ai_provider_attempts")
 }

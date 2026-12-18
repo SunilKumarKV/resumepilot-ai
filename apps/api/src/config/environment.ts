@@ -2,6 +2,16 @@ import { Module } from "@nestjs/common";
 import { isIP } from "node:net";
 import { z } from "zod";
 
+import { modelName, taskModels, selectedModel } from "../analysis/prompt-registry.js";
+import { modelRates } from "../analysis/usage.js";
+
+function jsonSetting<T extends z.ZodType>(schema: T) {
+  return z.string().default("{}").transform((value, context) => {
+    try { return schema.parse(JSON.parse(value)); }
+    catch { context.addIssue({ code: "custom", message: "Invalid JSON setting" }); return z.NEVER; }
+  });
+}
+
 const environmentSchema = z
   .object({
     NODE_ENV: z
@@ -37,14 +47,16 @@ const environmentSchema = z
     AI_PROVIDER: z.enum(["disabled", "fake", "gemini"]).default("disabled"),
     AI_TIMEOUT_MS: z.coerce.number().int().min(50).max(120_000).default(90_000),
     GEMINI_API_KEY: z.string().trim().optional(),
-    GEMINI_MODEL: z
-      .string()
-      .trim()
-      .regex(/^gemini-[a-z0-9.-]+$/)
-      .default("gemini-3.5-flash-lite"),
+    GEMINI_MODEL: modelName.default("gemini-3.5-flash-lite"),
+    GEMINI_TASK_MODELS: jsonSetting(taskModels),
+    GEMINI_RESUME_FALLBACK_MODEL: modelName.optional(),
+    AI_MODEL_RATES_USD: jsonSetting(modelRates),
     API_PORT: z.coerce.number().int().min(1).max(65535),
     DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/, hostname: /.+/ }),
   })
+  .refine(({ GEMINI_RESUME_FALLBACK_MODEL, GEMINI_MODEL, GEMINI_TASK_MODELS }) =>
+    !GEMINI_RESUME_FALLBACK_MODEL || GEMINI_RESUME_FALLBACK_MODEL !== selectedModel("resume analysis", GEMINI_MODEL, GEMINI_TASK_MODELS),
+    { path: ["GEMINI_RESUME_FALLBACK_MODEL"], message: "Choose a different fallback model" })
   .refine(
     ({ NODE_ENV, WEB_ORIGIN }) =>
       NODE_ENV !== "production" || WEB_ORIGIN.startsWith("https:"),

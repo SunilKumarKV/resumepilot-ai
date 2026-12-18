@@ -29,6 +29,7 @@ type ProfileEntry = CandidateEntry & (
 type Analysis = {
   provider: "fake" | "gemini" | "disabled";
   extractedAt: string | null;
+  fallbackAvailable?: boolean;
   editVersion: number;
   profile: Record<Section, ProfileEntry[]>;
   quality: Quality;
@@ -46,6 +47,7 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
   const [pending, setPending] = useState<"edit" | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [allowFallback, setAllowFallback] = useState(false);
   const queue = useAnalysisJob(resumeId, () => setReload((value) => value + 1));
   const profileReady = analysis !== null;
 
@@ -192,10 +194,16 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
               ? "Analyze Resume sends up to 20,000 characters of your resume text to Google Gemini. Common contact fields, emails, phone numbers, and links are filtered, but other personal details may remain."
               : "Analyze Resume uses a local demo provider. No resume text is sent to an external provider."}{" "}<a className={linkClass} href="/data-privacy">AI data use</a>
           </p>
+          {analysis.provider === "gemini" && analysis.fallbackAvailable && <label className="mt-3 flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" checked={allowFallback} disabled={queue.submitting || queue.active}
+              onChange={(event) => setAllowFallback(event.target.checked)} />
+            Allow one retry with another Google Gemini model if the first model is temporarily unavailable.
+            It receives the same filtered resume text.
+          </label>}
           <button type="button" aria-describedby="analysis-transfer" className={`${buttonClass} mt-3`}
             disabled={!queue.known || queue.active || queue.submitting || pending !== null || Boolean(editor) || Boolean(coach)}
             onClick={() => {
-              if (analysis.provider !== "disabled") void queue.enqueue(analysis.provider);
+              if (analysis.provider !== "disabled") void queue.enqueue(analysis.provider, Boolean(analysis.fallbackAvailable && allowFallback));
             }}>
             {queue.submitting ? "Submitting analysis…" : queue.job?.state === "failed" ? "Retry analysis" : "Analyze Resume"}
           </button>
@@ -207,6 +215,11 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
         {queue.job?.state === "succeeded" && analysis.extractedAt && "Analysis ready for review."}
         {queue.job?.state === "failed" && `Analysis failed. ${queue.job.message ?? "Try again."}`}
       </div>
+      {queue.job?.usage && <p className="text-sm text-ink-muted">
+        {queue.job.reused ? "Reused a validated result. No provider call." :
+          `Provider calls ${queue.job.usage.providerCalls} · fallback calls ${queue.job.usage.fallbackCalls} · tokens ${queue.job.usage.totalTokens ?? "unknown"} · estimated cost ${queue.job.usage.estimatedUsd === null ? "unknown" : `USD ${queue.job.usage.estimatedUsd}`}`}
+        {queue.job.provenance && ` · ${queue.job.provenance.model} · ${queue.job.provenance.promptVersion}`}
+      </p>}
       {queue.error && <p role="alert" className="text-sm text-danger">{queue.error}</p>}
       {notice && <p role="status" className="mt-3 text-sm font-medium text-link">{notice}</p>}
       {error && (

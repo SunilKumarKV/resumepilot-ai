@@ -479,3 +479,13 @@ The original baseline totals are unchanged. [Resume sharing and data lifecycle](
 | 123 | [PostgreSQL limits](../apps/api/src/accounts/attempt-limit.ts) enforce shared write budgets. Tests cover two API instances and fail-closed behavior. Trusted ingress CIDRs and hop count require deployment verification. |
 | 124–125, 129–130 | The [durable analysis queue](../apps/api/src/analysis/analysis-jobs.ts) uses an indexed claim, bounded retries, recovered leases, idempotent submission, and a version fence. The new migration covers queue and rate indexes. Hosted worker deployment and queue behavior under production load remain unverified. Other AI requests keep their synchronous handlers. |
 | 126–127 | The existing bounded PDF/DOCX upload and scanner path stays in place. The queue stores operational metadata and loads text from its owned resume. Hosted scanning, encryption, and storage verification remain deployment dependencies. |
+
+
+## Changes in PR 33
+
+| IDs | Implementation evidence |
+| --- | --- |
+| 131–134, 142–143 | The [prompt registry](../apps/api/src/analysis/prompt-registry.ts) defines task versions and per-task Gemini model settings. Resume results retain configured model and prompt provenance. Background extraction reuses the structured evidence validator. Other task adapters still define their existing prompt text locally. |
+| 135–138 | Embeddings, vector search and retrieval remain scheduled for PR 34. |
+| 139–141 | [Tracked extraction](../apps/api/src/analysis/tracked-extraction.ts) records calls separately from jobs, permits one consented same-provider fallback for transient failures, and reuses validated results only for matching owner-scoped input and configuration. Old results remain readable and deletion cascades through usage rows. |
+| 144–147 | The [synthetic evaluation](../apps/api/src/analysis/evaluation/run.ts) runs with the fake provider in CI. Worker metrics cover latency and count rejected unsupported evidence without sending text. The usage report separates reuse, retries, and known cost subtotals. Billing reconciliation, deployment rate configuration, live quality results, and accounting for other synchronous AI tasks remain open. |

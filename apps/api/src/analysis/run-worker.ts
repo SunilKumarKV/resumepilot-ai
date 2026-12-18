@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { setTimeout as delay } from "node:timers/promises";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "../app.module.js";
+import { TrackedExtraction } from "./tracked-extraction.js";
 import { AnalysisJobs } from "./analysis-jobs.js";
 
 const app = await NestFactory.createApplicationContext(AppModule, { logger: ["error", "warn"] });
@@ -26,5 +27,6 @@ try {
     await delay(1000, undefined, { signal: stopping.signal }).catch(() => undefined);
   }
 } finally {
+  await app.get(TrackedExtraction).flush();
   await app.close();
 }

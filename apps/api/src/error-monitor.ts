@@ -10,23 +10,22 @@ export class ErrorMonitor extends BaseExceptionFilter {
     const destination = process.env.ERROR_MONITOR_URL;
     if (destination && status >= 500 && Date.now() >= this.nextReport) {
       this.nextReport = Date.now() + 1000;
-      void this.report(destination, status);
+      void sendMonitoring({ service: "resumepilot-api", event: "server_error", status, at: new Date().toISOString() }, destination);
     }
     super.catch(exception instanceof HttpException ? exception : new InternalServerErrorException(), host);
   }
+}
 
-  private async report(destination: string, status: number) {
-    try {
-      const endpoint = new URL(destination);
-      if (endpoint.protocol !== "https:") return;
-      // No exception, headers, request URL, or user data enter the report.
-      await fetch(endpoint, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ service: "resumepilot-api", event: "server_error", status, at: new Date().toISOString() }),
-        redirect: "error", signal: AbortSignal.timeout(2000),
-      });
-    } catch {
-      // Don't let the telemetry service affect the API.
-    }
+export async function sendMonitoring(event: object, destination = process.env.ERROR_MONITOR_URL) {
+  if (!destination) return;
+  try {
+    const endpoint = new URL(destination);
+    if (endpoint.protocol !== "https:") return;
+    await fetch(endpoint, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(event), redirect: "error", signal: AbortSignal.timeout(2000),
+    });
+  } catch {
+    // Don't let the telemetry service affect the API.
   }
 }
