@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { isIP } from "node:net";
 import { z } from "zod";
 
 const environmentSchema = z
@@ -13,6 +14,14 @@ const environmentSchema = z
         "Expected an HTTP origin",
       )
       .default("http://localhost:3000"),
+    RATE_LIMIT_BACKEND: z.enum(["memory", "postgres"]).optional(),
+    TRUSTED_PROXY_CIDRS: z.string().default("").transform((value) => value.split(",").map((entry) => entry.trim()).filter(Boolean))
+      .refine((entries) => entries.every((entry) => {
+        const [address, bits, extra] = entry.split("/");
+        const protocol = isIP(address);
+        return protocol !== 0 && !extra && (bits === undefined || (/^[0-9]+$/.test(bits) && Number(bits) > 0 &&
+          Number(bits) <= (protocol === 4 ? 32 : 128)));
+      }), "Expected comma-separated ingress CIDRs or addresses"),
     TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(8).default(0),
     MAIL_DRIVER: z.enum(["disabled", "console", "smtp"]).optional(),
     MAIL_OUTBOX_DIR: z.string().trim().min(1).optional(),
@@ -41,6 +50,10 @@ const environmentSchema = z
       NODE_ENV !== "production" || WEB_ORIGIN.startsWith("https:"),
     { path: ["WEB_ORIGIN"], message: "Production requires HTTPS" },
   )
+  .refine(({ NODE_ENV, RATE_LIMIT_BACKEND }) => NODE_ENV !== "production" || RATE_LIMIT_BACKEND !== "memory",
+    { path: ["RATE_LIMIT_BACKEND"], message: "Production requires PostgreSQL rate limits" })
+  .refine(({ TRUSTED_PROXY_HOPS, TRUSTED_PROXY_CIDRS }) => !TRUSTED_PROXY_HOPS || TRUSTED_PROXY_CIDRS.length > 0,
+    { path: ["TRUSTED_PROXY_CIDRS"], message: "Forwarded IPs require trusted ingress addresses" })
   .refine(({ NODE_ENV, MAIL_DRIVER }) => NODE_ENV !== "production" || MAIL_DRIVER !== "console", {
     path: ["MAIL_DRIVER"], message: "Development outbox unavailable in production",
   })

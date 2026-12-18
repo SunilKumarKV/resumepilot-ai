@@ -117,6 +117,13 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
     });
   }
 
+  function rememberPreview(id: string | null) {
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("resumeId", id);
+    else url.searchParams.delete("resumeId");
+    window.history.replaceState(null, "", url);
+  }
+
   async function open(id: string) {
     await run("preview", async () => {
       const response = await fetch(`/api/resumes/${id}`, { cache: "no-store" });
@@ -124,6 +131,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
         const detail: ResumeDetail = await response.json();
         rememberResume(id, { score: detail.readiness.score });
         setPreview(detail);
+        rememberPreview(id);
       }
     });
   }
@@ -141,6 +149,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
         }
         setResumes((current) => current.filter((resume) => resume.id !== id));
         setPreview((current) => current?.id === id ? null : current);
+        if (new URL(window.location.href).searchParams.get("resumeId") === id) rememberPreview(null);
         toast.success("Resume deleted.");
       } catch {
         toast.error("The resume could not be deleted. Try again.");
@@ -158,6 +167,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
       setResumes((current) => current.map((item) =>
         item.id === resume.id ? { ...item, archivedAt: restoring ? null : new Date().toISOString() } : item));
       setPreview((current) => current?.id === resume.id ? null : current);
+      if (new URL(window.location.href).searchParams.get("resumeId") === resume.id) rememberPreview(null);
       toast.success(restoring ? "Resume restored." : "Resume archived.");
     });
   }

@@ -86,8 +86,15 @@ test("resume review, recommendations, comparison, and private saved report", asy
 
     await page.getByRole("button", { name: `Preview ${filename}`, exact: true }).click();
     await expect(page.getByText(/No resume text is sent to an external provider/)).toBeVisible();
+    const accepted = page.waitForResponse((response) => /\/analysis\/jobs$/.test(response.url()) && response.request().method() === "POST");
     await page.getByRole("button", { name: "Analyze Resume", exact: true }).click();
+    const enqueue = await accepted;
+    expect(enqueue.status()).toBe(202);
+    const { id: jobId } = await enqueue.json();
+    await page.reload();
     await expect(page.getByText("Analysis ready for review.", { exact: true })).toBeVisible();
+    const status = await page.request.get(`/api/v1/analysis-jobs/${jobId}`);
+    expect(await status.json()).toMatchObject({ state: "succeeded" });
     const projects = page.getByRole("region", { name: "Projects", exact: true });
     await expect(projects.getByText("Campus timetable app", { exact: true })).toBeVisible();
     await expect(projects.getByText("Project: Campus timetable app", { exact: true })).toBeVisible();

@@ -18,6 +18,7 @@ const nextConfig: NextConfig = {
   async rewrites() {
     const origin = apiOrigin();
     return [
+      "/openapi.json",
       "/health",
       "/ready",
       "/auth/register",
@@ -57,6 +58,9 @@ const nextConfig: NextConfig = {
       "/resumes/:id",
       "/resumes/:id/archive",
       "/resumes/:id/analysis",
+      "/resumes/:id/analysis/jobs",
+      "/resumes/:id/analysis/jobs/latest",
+      "/analysis-jobs/:id",
       "/resumes/:id/analysis/project-coach",
       "/resumes/:id/analysis/editorial",
       "/jobs",
@@ -111,10 +115,10 @@ const nextConfig: NextConfig = {
       "/placement/cells/:cellId/reports/:id",
       "/placement/reports/:id/sharing",
       "/placement/reports/:id/sharing/:cellId",
-    ].map((path) => ({
-      source: `/api${path}`,
-      destination: `${origin}${path}`,
-    }));
+    ].flatMap((path) => [
+      { source: `/api${path}`, destination: `${origin}${path}` },
+      { source: `/api/v1${path}`, destination: `${origin}/v1${path}` },
+    ]);
   },
 };
 

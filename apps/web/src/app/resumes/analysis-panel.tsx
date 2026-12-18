@@ -6,7 +6,7 @@ import { expireSession } from "../../lib/session-feedback";
 
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { ProgressStages } from "../../components/ui/progress-stages";
+import { useAnalysisJob } from "./analysis-job";
 import { buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
 
 import { ResumeQualityPanel, type EditorialSuggestion, type Quality } from "./resume-quality-panel";
@@ -37,18 +37,16 @@ type Analysis = {
 };
 type Editor = { section: Section; original?: ProfileEntry; name: string; details: string; bullets?: string[] };
 
-const analysisStages = ["Preparing resume text", "Finding skills"] as const;
-
 export function AnalysisPanel({ resumeId }: { resumeId: string }) {
   const path = `/api/resumes/${resumeId}/analysis`;
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [reload, setReload] = useState(0);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [coach, setCoach] = useState<{ project: ProfileEntry | null } | null>(null);
-  const [pending, setPending] = useState<"analysis" | "edit" | null>(null);
+  const [pending, setPending] = useState<"edit" | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [retryAnalysis, setRetryAnalysis] = useState(false);
+  const queue = useAnalysisJob(resumeId, () => setReload((value) => value + 1));
   const profileReady = analysis !== null;
 
   useEffect(() => {
@@ -73,41 +71,28 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
     return () => controller.abort();
   }, [path, reload]);
 
-  async function save(method: "POST" | "PATCH", data: unknown): Promise<boolean> {
-    setPending(method === "POST" ? "analysis" : "edit");
-    if (method === "POST") setRetryAnalysis(false);
+  async function save(data: unknown): Promise<boolean> {
+    setPending("edit");
     setError("");
     setNotice("");
     try {
       const response = await fetch(path, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
       });
-      if (response.status === 401) {
-        expireSession();
-        return false;
-      }
+      if (response.status === 401) { expireSession(); return false; }
       if (!response.ok) {
-        if (method === "POST") setRetryAnalysis(true);
-        const { message } = response.status === 503 || response.status === 504
-          ? await response.json().catch(() => ({ message: "Analysis is unavailable. Try again." }))
-          : await readError(response);
-        setError(typeof message === "string" ? message : "Analysis could not be completed.");
+        setError((await readError(response)).message);
         toast.error("Resume analysis could not be updated.");
         return false;
       }
       setAnalysis(await response.json());
-      setNotice(method === "POST" ? "Analysis ready for review." : "Correction saved.");
-      toast.success(method === "POST" ? "Resume analyzed." : "Resume profile updated.");
+      setNotice("Correction saved.");
+      toast.success("Resume profile updated.");
       return true;
     } catch {
-      if (method === "POST") setRetryAnalysis(true);
       setError("The request could not be completed. Try again.");
       return false;
-    } finally {
-      setPending(null);
-    }
+    } finally { setPending(null); }
   }
 
   async function change(section: Section, original?: ProfileEntry, replacement?: CandidateEntry) {
@@ -118,7 +103,7 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
       hidden: original?.origin === "ai" ? [...hidden, original.id] : hidden,
     };
     if (replacement) changes.entries.push(replacement);
-    return save("PATCH", {
+    return save({
       editVersion: analysis.editVersion,
       edits: { ...analysis.edits, [section]: changes },
     });
@@ -208,14 +193,21 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
               : "Analyze Resume uses a local demo provider. No resume text is sent to an external provider."}{" "}<a className={linkClass} href="/data-privacy">AI data use</a>
           </p>
           <button type="button" aria-describedby="analysis-transfer" className={`${buttonClass} mt-3`}
-            disabled={pending !== null || Boolean(editor) || Boolean(coach)} onClick={() => void save("POST", {
-              consent: true, provider: analysis.provider,
-            })}>
-            {pending === "analysis" ? "Analyzing…" : retryAnalysis ? "Retry analysis" : "Analyze Resume"}
+            disabled={!queue.known || queue.active || queue.submitting || pending !== null || Boolean(editor) || Boolean(coach)}
+            onClick={() => {
+              if (analysis.provider !== "disabled") void queue.enqueue(analysis.provider);
+            }}>
+            {queue.submitting ? "Submitting analysis…" : queue.job?.state === "failed" ? "Retry analysis" : "Analyze Resume"}
           </button>
         </>
       )}
-      {pending === "analysis" && <ProgressStages stages={analysisStages} />}
+      <div role="status" className="mt-3 text-sm font-medium" aria-live="polite">
+        {queue.job?.state === "queued" && "Analysis queued."}
+        {queue.job?.state === "running" && "Analysis running."}
+        {queue.job?.state === "succeeded" && analysis.extractedAt && "Analysis ready for review."}
+        {queue.job?.state === "failed" && `Analysis failed. ${queue.job.message ?? "Try again."}`}
+      </div>
+      {queue.error && <p role="alert" className="text-sm text-danger">{queue.error}</p>}
       {notice && <p role="status" className="mt-3 text-sm font-medium text-link">{notice}</p>}
       {error && (
         <div className="mt-3">

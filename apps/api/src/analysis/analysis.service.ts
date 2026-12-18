@@ -12,7 +12,7 @@ import { sections } from "./schema.js";
 import { API_ENVIRONMENT } from "../config/environment.js";
 import type { Environment } from "../config/environment.js";
 import { DatabaseService } from "../database/database.module.js";
-import { AnalysisRateException } from "../accounts/attempt-limit.js";
+import { AttemptLimit } from "../accounts/attempt-limit.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { comparisonJob, effectiveProfile, evaluateComparison, ownedResume } from "../matching/comparison.js";
 import { practiceInput, practiceText, reviewPractice } from "./interview-practice.js";
@@ -35,30 +35,12 @@ const missingResume = () => new NotFoundException("Resume not found.");
 @Injectable()
 export class AnalysisService {
   private readonly logger = new Logger(AnalysisService.name);
-  private windowEnds = 0;
-  private attempts = new Map<string, number>();
-  private totalAttempts = 0;
-
   constructor(
     @Inject(DatabaseService) private readonly db: DatabaseService,
     @Inject(API_ENVIRONMENT) private readonly config: Environment,
     @Inject(AI_PROVIDER) private readonly provider: ResumeAiProvider | null,
+    @Inject(AttemptLimit) private readonly attempts: AttemptLimit,
   ) {}
-
-  private limit(candidate: string) {
-    const now = Date.now();
-    if (now >= this.windowEnds) {
-      this.windowEnds = now + 60_000;
-      this.attempts.clear();
-      this.totalAttempts = 0;
-    }
-    const attempts = this.attempts.get(candidate) ?? 0;
-    if (attempts >= 3 || this.totalAttempts >= 30) {
-      throw new AnalysisRateException(Math.ceil((this.windowEnds - now) / 1000));
-    }
-    this.attempts.set(candidate, attempts + 1);
-    this.totalAttempts++;
-  }
 
   private async requireResume(id: string, userId: string) {
     const resume = await this.db.resume.findUnique({ where: { id, userId }, select: editorMetadata });
@@ -134,7 +116,7 @@ export class AnalysisService {
 
     const now = new Date();
     const generationToken = randomUUID();
-    const claim = await this.db.resumeAnalysis.updateMany({
+    const [claim] = await this.db.resumeAnalysis.updateManyAndReturn({
       where: {
         resumeId: id,
         resume: { userId },
@@ -142,13 +124,13 @@ export class AnalysisService {
       },
       data: { generationToken, generationUntil: new Date(now.getTime() + this.config.AI_TIMEOUT_MS + 15_000) },
     });
-    if (!claim.count) {
+    if (!claim) {
       await this.requireResume(id, userId);
       throw new ConflictException("Analysis is already running for this resume. Try again shortly.");
     }
 
     try {
-      this.limit(userId);
+      await this.attempts.generation(userId);
       const resume = await this.db.resume.findUnique({
         where: { id, userId },
         select: { extractedText: true },
@@ -162,8 +144,8 @@ export class AnalysisService {
       let count: number;
       try {
         ({ count } = await this.db.resumeAnalysis.updateMany({
-          where: { resumeId: id, generationToken, resume: { userId } },
-          data: { extraction, extractedAt: new Date() },
+          where: { resumeId: id, generationToken, generationVersion: claim.generationVersion, resume: { userId } },
+          data: { extraction, extractedAt: new Date(), generationVersion: { increment: 1 } },
         }));
       } catch {
         throw new InternalServerErrorException("The analysis could not be saved. Try again.");
@@ -204,7 +186,7 @@ export class AnalysisService {
     if (provider !== this.provider.name) {
       throw new ConflictException("The provider changed. Reload your profile and review the transfer before trying again.");
     }
-    this.limit(userId);
+    await this.attempts.generation(userId);
     const ai = this.provider;
     const facts = { title, problem, tools, contribution, result, measurement };
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_coach`);
@@ -244,7 +226,7 @@ export class AnalysisService {
     const ai = this.provider;
     if (!ai) throw new ServiceUnavailableException("Tailoring is unavailable. Try again when an AI provider is configured.");
     if (ai.name !== parsed.data.provider) throw new ConflictException("The provider changed. Reload and review the transfer.");
-    this.limit(userId);
+    await this.attempts.generation(userId);
     const { requirements, facts } = context.input;
     const submitted = {
       facts,
@@ -295,7 +277,7 @@ export class AnalysisService {
     const ai = this.provider;
     if (!ai) throw new ServiceUnavailableException("Cover letters are unavailable until an AI provider is configured.");
     if (ai.name !== selection.provider) throw new ConflictException("The provider changed. Reload and review the transfer.");
-    this.limit(userId);
+    await this.attempts.generation(userId);
     const role = prepareResume(title);
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_cover_letter`);
     const suggestions = await this.withProvider((signal) => ai.tailor({
@@ -378,7 +360,7 @@ export class AnalysisService {
       });
     }
 
-    this.limit(userId);
+    await this.attempts.generation(userId);
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_interview`);
     const questions = await this.withProvider(
       async (signal) => reviewPractice(await ai.interviewPractice(facts, signal, mode), facts, mode),
@@ -392,7 +374,7 @@ export class AnalysisService {
     const ai = this.provider;
     if (!ai) throw new ServiceUnavailableException("Career guidance is unavailable. Your saved goals and plans are still available.");
     if (ai.name !== provider) throw new ConflictException("The provider changed. Preview the context again.");
-    this.limit(userId);
+    await this.attempts.generation(userId);
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_career`);
     return this.withProvider(
       async (signal) => reviewRoadmap(await ai.careerRoadmap(context, signal), context),
@@ -406,13 +388,23 @@ export class AnalysisService {
     const ai = this.provider;
     if (!ai) throw new ServiceUnavailableException("Evaluation is unavailable. Your answers are saved.");
     if (ai.name !== provider) throw new ConflictException("The provider changed. Reload and review the data transfer.");
-    this.limit(userId);
+    await this.attempts.generation(userId);
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_mock_feedback`);
     return this.withProvider(
       async (signal) => reviewAssessment(await ai.evaluateMock(input, signal), input, total, skipped),
       "Evaluation timed out. Your answers are saved. Try again.",
       "Evaluation could not be verified. Your answers are saved. Try again.",
     );
+  }
+
+  async extractQueued(providerName: string, original: string) {
+    const provider = this.provider;
+    if (!provider || provider.name !== providerName) {
+      throw new ConflictException("The worker provider does not match the approved request.");
+    }
+    const text = prepareResume(original);
+    if (!text) throw new UnprocessableEntityException("No usable resume text after filtering.");
+    return this.extract(provider, text, original);
   }
 
   private extract(provider: ResumeAiProvider, text: string, originalText: string) {
@@ -446,7 +438,7 @@ export class AnalysisService {
     const { profile } = review(resume.analysis?.extraction, resume.analysis?.edits);
     const options = editorialOptions(resume.extractedText, profile);
     if (!options.length) return { suggestions: [], editVersion: resume.analysis?.editVersion ?? 0 };
-    this.limit(userId);
+    await this.attempts.generation(userId);
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_editorial`);
     const suggestions = await this.withProvider(
       async (signal) => selectEditorial(await ai.editorial(options.map(({ id, kind, original }) => ({ id, kind, excerpt: original })), signal), options),
@@ -467,7 +459,7 @@ export class AnalysisService {
     if (!ai) throw new ServiceUnavailableException("Job analysis is disabled. Enter the requirements manually.");
     const { description, provider } = parsed.data;
     if (provider !== ai.name) throw new ConflictException("The provider changed. Reload and review the transfer.");
-    this.limit(userId);
+    await this.attempts.generation(userId);
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_job`);
     return this.withProvider(
       async (signal) => verifyJobDraft(await ai.analyzeJob(description, signal), description),

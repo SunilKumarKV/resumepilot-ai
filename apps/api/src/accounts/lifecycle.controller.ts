@@ -23,9 +23,9 @@ export class RecoveryController {
   @UseGuards(OriginGuard)
   @HttpCode(204)
   @noStore
-  requestReset(@Body() body: unknown, @Res({ passthrough: true }) response: ServerResponse) {
+  async requestReset(@Body() body: unknown, @Res({ passthrough: true }) response: ServerResponse) {
     const data = validate(z.strictObject({ email }), body);
-    this.attempts.consume("requestReset", "account", data.email, response);
+    await this.attempts.consume("requestReset", "account", data.email, response);
     this.lifecycle.requestReset(data.email);
   }
 

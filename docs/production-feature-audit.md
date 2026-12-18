@@ -467,3 +467,15 @@ The original baseline totals are unchanged. [Resume sharing and data lifecycle](
 | 94–96, 100 | The [roadmap engine and catalog](../apps/api/src/career/roadmap.ts) validate evidence and resource IDs, suggest role-transition and growth tasks, and link selected learning resources and certifications. Catalog coverage is limited to curated topics. |
 | 97 | Salary insight coverage remains unavailable. Activation depends on a verified, permitted dataset with role, location, experience band, currency, publication date, and attribution. |
 | 98–99 | The [goal API](../apps/api/src/career/career.controller.ts) saves private goals and candidate-reviewed plans with version checks, weekly study budgets, progress, and preservation of completed milestones during regeneration. [API tests](../apps/api/test/career.test.mjs) cover access, preview selection, provider failure, invalid catalog references, and regeneration. The [browser smoke test](../e2e/career-assistant.spec.mjs) uses the fake provider. |
+
+
+## Changes in PR 32
+
+| IDs | Implementation evidence |
+| --- | --- |
+| 114–116, 119–121 | URI versioning preserves the same NestJS handler, DTO validation, session and Origin checks, placement roles, and exception filter on both paths. |
+| 117–118 | JWTs and refresh-token rotation remain open. Existing browser callers use revocable database-backed opaque sessions and have no concrete bearer-token requirement. |
+| 122, 128 | [Generated OpenAPI](../apps/api/src/openapi/openapi.ts) inventories public and protected v1 operations, with request contracts for sessions, uploads, and queued analysis. |
+| 123 | [PostgreSQL limits](../apps/api/src/accounts/attempt-limit.ts) enforce shared write budgets. Tests cover two API instances and fail-closed behavior. Trusted ingress CIDRs and hop count require deployment verification. |
+| 124–125, 129–130 | The [durable analysis queue](../apps/api/src/analysis/analysis-jobs.ts) uses an indexed claim, bounded retries, recovered leases, idempotent submission, and a version fence. The new migration covers queue and rate indexes. Hosted worker deployment and queue behavior under production load remain unverified. Other AI requests keep their synchronous handlers. |
+| 126–127 | The existing bounded PDF/DOCX upload and scanner path stays in place. The queue stores operational metadata and loads text from its owned resume. Hosted scanning, encryption, and storage verification remain deployment dependencies. |

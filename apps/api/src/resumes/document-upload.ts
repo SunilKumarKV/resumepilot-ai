@@ -5,7 +5,7 @@ import { extractDocx } from "./extract-docx.js";
 import { extractPdf } from "./extract-pdf.js";
 import { UploadLimitInterceptor } from "./upload-limit.interceptor.js";
 
-const maxFileSize = 5 * 1024 * 1024;
+export const maxFileSize = 5 * 1024 * 1024;
 export type UploadedDocument = { buffer: Buffer; originalname: string; size: number };
 
 export function DocumentUpload() {

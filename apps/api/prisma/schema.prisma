@@ -123,6 +123,7 @@ model Resume {
   savedAnalyses SavedAnalysis[]
   applications  Application[]
   mockInterviews MockInterview[]
+  analysisJobs ResumeAnalysisJob[]
   createdAt     DateTime @default(now()) @map("created_at")
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -138,6 +139,7 @@ model ResumeAnalysis {
   editedAt        DateTime? @map("edited_at")
   edits           Json?
   editVersion     Int       @default(0) @map("edit_version")
+  generationVersion Int    @default(0) @map("generation_version")
   generationToken String?  @map("generation_token") @db.Uuid
   generationUntil DateTime? @map("generation_until")
   resume          Resume    @relation(fields: [resumeId], references: [id], onDelete: Cascade)
@@ -527,4 +529,38 @@ model CareerGoal {
 
   @@index([userId, archivedAt, updatedAt, id])
   @@map("career_goals")
+}
+
+model RateBucket {
+  key       String   @id @db.Char(64)
+  count     Int
+  expiresAt DateTime @map("expires_at")
+
+  @@index([expiresAt])
+  @@map("rate_buckets")
+}
+
+model ResumeAnalysisJob {
+  id                String    @id @default(uuid()) @db.Uuid
+  resumeId          String    @map("resume_id") @db.Uuid
+  requestId         String    @map("request_id") @db.Uuid
+  provider          String    @db.VarChar(10)
+  editVersion       Int       @map("edit_version")
+  generationVersion Int      @map("generation_version")
+  state             String    @default("queued") @db.VarChar(10)
+  attempts          Int       @default(0)
+  availableAt       DateTime  @default(now()) @map("available_at")
+  leaseUntil        DateTime? @map("lease_until")
+  leaseToken        String?   @map("lease_token") @db.Uuid
+  failure           String?   @db.VarChar(32)
+  createdAt         DateTime  @default(now()) @map("created_at")
+  finishedAt        DateTime? @map("finished_at")
+  resume            Resume    @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  @@unique([resumeId, requestId])
+  @@index([resumeId, createdAt, id])
+  @@index([state, availableAt])
+  @@index([state, leaseUntil])
+  @@index([finishedAt])
+  @@map("resume_analysis_jobs")
 }
