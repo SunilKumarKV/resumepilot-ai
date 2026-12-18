@@ -476,7 +476,7 @@ Forgot-password, verification, and account settings use the existing session and
 
 For local delivery, leave `MAIL_DRIVER` unset in development or set it to `console`. Register or request a password reset from the sign-in page. Open the message in the file printed by the API and follow its link. The files are private delivery artifacts containing working links. Delete them after use and keep the directory out of source control. Reset links expire after 30 minutes and verification links after 24 hours. Issuing a new link replaces the previous link of the same kind. The database stores only token digests.
 
-The account rate limiter uses fixed, in-process windows. Without a trusted proxy configuration, the forwarded traffic shares the socket-level budget. Enforcement across replicas needs shared or ingress-level rate limiting. An email change takes effect only after the new address is verified. Password resets and password changes revoke all sessions. Use Account settings to export a private JSON file or permanently delete the account. PDFs are processed in memory, so there is no persisted uploaded file to remove. Deletion cascades through the saved resume records, extracted text, and the rest of the candidate's private records.
+Production replicas enforce fixed-window limits in PostgreSQL. Without trusted ingress configuration, IP limits use the socket peer. An email change takes effect only after the new address is verified. Password resets and password changes revoke all sessions. Use Account settings to export a private JSON file or permanently delete the account. PDFs are processed in memory, so there is no persisted uploaded file to remove. Deletion cascades through the saved resume records, extracted text, and the rest of the candidate's private records.
 
 ### Cover letters, resume drafts, and notifications
 
@@ -485,6 +485,61 @@ The account rate limiter uses fixed, in-process windows. Without a trusted proxy
 - **Notifications** in the account menu includes new job matches, deadlines, and account activity. Mark items read individually or together. Job alert email is off by default and can be enabled under Settings after email verification. The existing `alerts:run` scheduler sends email using the configured SMTP or development mail transport. The email directs recipients to their private inbox.
 - **Error monitoring** is optional. Set `ERROR_MONITOR_URL` on the API and web services to an HTTPS receiver accepting JSON. Set `NEXT_PUBLIC_ERROR_MONITORING=true` when building the web app to enable its error reporter. Events contain a service name, event name, timestamp, and API status where available. They exclude request and exception contents, session cookies, email addresses, and resume data.
 - **Web unit tests** run with `pnpm test` or `pnpm --filter @resumepilot/web test`. Vitest prints coverage and writes an HTML report under `apps/web/coverage/`.
+
+### Versioned API and background resume analysis
+
+The API serves `/v1` routes alongside the original paths using the same NestJS
+handlers. Fetch the generated contract at `/v1/openapi.json` on the API, or
+`/api/v1/openapi.json` through Next.js. The contract documents cookies, Origin,
+errors, and the 5 MiB PDF/DOCX upload limit. The current browser uses
+database-backed opaque sessions. No current caller requires bearer JWTs or
+refresh-token rotation.
+
+Apply migrations, build the API, and start a worker in a separate terminal:
+
+```sh
+pnpm --filter @resumepilot/api db:deploy
+pnpm --filter @resumepilot/api build
+pnpm --filter @resumepilot/api analysis:worker
+```
+
+Run the web and API normally. The worker needs the same `DATABASE_URL`,
+`AI_PROVIDER`, and provider configuration as the API. Use `AI_PROVIDER=fake`
+on both for local demos. To use a deployment worker, run the API image with
+`node dist/analysis/run-worker.js` as its command after applying migrations.
+Start at least one worker before enabling the new UI in that deployment.
+Playwright starts its own worker for local checks.
+
+- `POST /v1/resumes/{id}/analysis/jobs` accepts `consent: true`, an approved
+  `provider`, and a client-generated UUID `requestId`. It returns 202 and a job
+  ID. Retry the same submission with the same request ID. A separate active
+  request returns 409. The synchronous endpoint remains available to existing callers.
+- `GET /v1/analysis-jobs/{id}` returns owner-only queued, running, succeeded, or
+  failed status. `GET /v1/resumes/{id}/analysis/jobs/latest` lets the web resume
+  polling after refresh. Fetch the saved analysis to read a successful result.
+- The queue stores identifiers, the approved provider, and edit/extraction
+  revisions. It does not store a copy of the resume or provider output.
+  Workers claim rows atomically. Expired leases can be reclaimed after three
+  minutes. Transient provider or worker failures retry at most twice with
+  delays of five and ten seconds. A newer edit or extraction fences the write.
+- For a stalled job, verify the worker is running against the API database
+  and version. Inspect job state, attempt count, lease expiry and failure
+  code. For provider errors, verify matching provider names, credentials and
+  timeout settings. Avoid logging upload contents or provider responses.
+  Completed and failed queue records are pruned after seven days, which also
+  ends the replay window for their request IDs. Resume or account deletion removes the related jobs immediately. Saved analysis has
+  its existing retention.
+
+Production uses atomic PostgreSQL limits, including the existing AI budget
+of three generation requests per candidate and 30 shared requests per minute.
+Expired counters are pruned by the worker. Local and test use in-process
+counters unless `RATE_LIMIT_BACKEND=postgres`. When the shared limiter cannot
+be reached, rate-limited writes fail closed with 503 and can be retried. A
+spent budget returns 429 with `Retry-After`. Set `TRUSTED_PROXY_HOPS` only
+when the trusted ingress chain appends verified addresses and use
+`TRUSTED_PROXY_CIDRS` to identify its direct peers. Restrict direct ingress
+and verify the hop count in each hosting environment before enabling
+forwarded client IPs.
 
 ### Career Assistant and learning roadmaps
 

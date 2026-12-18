@@ -17,10 +17,11 @@ import { JobsModule } from "./jobs/jobs.module.js";
 import { PlacementModule } from "./placement/placement.module.js";
 import { MatchingModule } from "./matching/matching.module.js";
 
+import { OpenApiModule } from "./openapi/openapi.js";
 import { ResumesModule } from "./resumes/resumes.module.js";
 
 @Module({
   providers: [{ provide: APP_FILTER, useClass: ErrorMonitor }],
-  imports: [SharesModule, DocumentsModule, InboxModule, EnvironmentModule, HealthModule, AccountsModule, ProfilesModule, ResumesModule, AnalysisModule, JobsModule, MatchingModule, HistoryModule, ApplicationsModule, PlacementModule, DashboardModule, JobAlertsModule],
+  imports: [OpenApiModule, SharesModule, DocumentsModule, InboxModule, EnvironmentModule, HealthModule, AccountsModule, ProfilesModule, ResumesModule, AnalysisModule, JobsModule, MatchingModule, HistoryModule, ApplicationsModule, PlacementModule, DashboardModule, JobAlertsModule],
 })
 export class AppModule {}

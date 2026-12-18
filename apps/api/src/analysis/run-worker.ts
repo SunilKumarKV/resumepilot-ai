@@ -1,0 +1,30 @@
+import "reflect-metadata";
+import { setTimeout as delay } from "node:timers/promises";
+import { NestFactory } from "@nestjs/core";
+import { AppModule } from "../app.module.js";
+import { AnalysisJobs } from "./analysis-jobs.js";
+
+const app = await NestFactory.createApplicationContext(AppModule, { logger: ["error", "warn"] });
+const worker = app.get(AnalysisJobs);
+const stopping = new AbortController();
+process.once("SIGTERM", () => stopping.abort());
+process.once("SIGINT", () => stopping.abort());
+
+console.log("Resume analysis worker started.");
+let nextCleanup = 0;
+try {
+  while (!stopping.signal.aborted) {
+    try {
+      if (Date.now() >= nextCleanup) {
+        await worker.cleanup();
+        nextCleanup = Date.now() + 60_000;
+      }
+      if (await worker.processOne()) continue;
+    } catch {
+      console.warn("Analysis worker iteration failed. Check database connectivity and migrations.");
+    }
+    await delay(1000, undefined, { signal: stopping.signal }).catch(() => undefined);
+  }
+} finally {
+  await app.close();
+}

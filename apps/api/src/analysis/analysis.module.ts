@@ -19,6 +19,8 @@ import { MockInterviewsController } from "./mock-interviews.controller.js";
 
 import { CareerController } from "../career/career.controller.js";
 
+import { AnalysisJobs, AnalysisJobsController } from "./analysis-jobs.js";
+
 const resumeId = z.uuid();
 
 function checkedId(value: string): string {
@@ -107,10 +109,10 @@ class InterviewPracticeController {
 
 @Module({
   imports: [AccountsModule, DatabaseModule],
-  exports: [AnalysisService],
-  controllers: [AnalysisController, InterviewPracticeController, MockInterviewsController, CareerController],
+  exports: [AnalysisService, AnalysisJobs],
+  controllers: [AnalysisController, InterviewPracticeController, MockInterviewsController, CareerController, AnalysisJobsController],
   providers: [
-    AnalysisService,
+    AnalysisService, AnalysisJobs,
     {
       provide: AI_PROVIDER,
       inject: [API_ENVIRONMENT],

@@ -31,7 +31,7 @@ class AccountsController {
   @Header("Cache-Control", "no-store")
   async register(@Body() body: unknown, @Res({ passthrough: true }) response: ServerResponse) {
     const { email, password, displayName } = validate(registerSchema, body);
-    this.attempts.consume("register", "account", email, response);
+    await this.attempts.consume("register", "account", email, response);
     const passwordHash = await hashPassword(password);
     try {
       const user = await this.database.user.create({
@@ -58,7 +58,7 @@ class AccountsController {
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
     const { email, password } = validate(loginSchema, body);
-    this.attempts.consume("login", "account", email, response);
+    await this.attempts.consume("login", "account", email, response);
     const user = await this.database.user.findUnique({
       where: { email },
       select: { id: true, email: true, passwordHash: true },
