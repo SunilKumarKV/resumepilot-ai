@@ -19,6 +19,7 @@ import { MockInterviewsController } from "./mock-interviews.controller.js";
 
 import { CareerController } from "../career/career.controller.js";
 import { CareerThreadsController } from "../career/career-threads.controller.js";
+import { CareerProgressionController } from "../career/progression.controller.js";
 
 import { AnalysisJobs, AnalysisJobsController } from "./analysis-jobs.js";
 
@@ -114,7 +115,7 @@ class InterviewPracticeController {
 @Module({
   imports: [AccountsModule, DatabaseModule, SemanticModule],
   exports: [AnalysisService, AnalysisJobs],
-  controllers: [AnalysisController, InterviewPracticeController, MockInterviewsController, CareerController, CareerThreadsController, AnalysisJobsController],
+  controllers: [AnalysisController, InterviewPracticeController, MockInterviewsController, CareerController, CareerThreadsController, CareerProgressionController, AnalysisJobsController],
   providers: [
     AnalysisService, AnalysisJobs, TrackedExtraction,
     {

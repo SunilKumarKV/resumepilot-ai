@@ -8,9 +8,9 @@ Current evidence: `d9d4e8fe3a00e03860b289d6204001542eb6aded` (PR 38 merged), wit
 
 | Current status | Items | Meaning |
 | --- | ---: | --- |
-| Verified | 174 | Implementation and observed evidence for the named scope. |
+| Verified | 175 | Implementation and observed evidence for the named scope. |
 | Implemented but unverified | 5 | Implementation exists; a named real adapter or deployment check is still pending. |
-| Partial | 40 | A narrower capability exists. The row names the uncovered behavior. |
+| Partial | 39 | A narrower capability exists. The row names the uncovered behavior. |
 | Missing | 4 | The named capability is absent. |
 | Blocked | 12 | Verification or activation depends on unavailable external access or data. |
 | Total | 235 | IDs 1–235 each occur once in this master checklist. |
@@ -148,7 +148,7 @@ Baseline totals: 85 implemented in code, 56 partial, 88 missing, 6 requiring env
 | ID | Feature | Baseline | Current status | Fulfillment and evidence |
 | --- | --- | --- | --- | --- |
 | 91 | AI career chatbot | Missing | Verified | Private threads persist questions and grounded guidance, reuse the AI budget, and cascade messages on deletion. Local fake-provider/API and Chromium tests on feat/gaps verify owner isolation, account export, and reopening. [Thread API](../apps/api/src/career/career-threads.controller.ts), [Lifecycle tests](../apps/api/test/career-threads.test.mjs), [Browser smoke](../e2e/career-threads.spec.mjs) |
-| 92 | Career path recommendations | Missing | Partial | Role exploration and recommendations use selected evidence. A broader career-path progression model is absent. [Career Assistant](../apps/api/src/career/career.controller.ts), [Career tests](../apps/api/test/career.test.mjs) |
+| 92 | Career path recommendations | Missing | Verified | A private, deterministic preview compares reviewed resume skills to the candidate-selected target job, prioritizes practice topics and dates milestones. Missing or nonmatching evidence returns insufficient evidence. Skill coverage does not infer seniority. [Progression service](../apps/api/src/career/progression.ts), [API and rubric tests](../apps/api/test/career-progression.test.mjs), [Mobile smoke](../e2e/career-progression.spec.mjs) |
 | 93 | Skill gap identification | Partial | Verified | Selected match gaps inform a private learning plan and practice tasks. [Career Assistant](../apps/api/src/career/career.controller.ts), [Career tests](../apps/api/test/career.test.mjs) |
 | 94 | Learning resource recommendations | Missing | Verified | Suggested resource IDs are validated against the curated catalog and linked to the supporting topic. [Roadmap and catalog](../apps/api/src/career/roadmap.ts), [Career tests](../apps/api/test/career.test.mjs) |
 | 95 | Role transition recommendations | Missing | Verified | Role transition prompts map transferable skills to prioritized practice tasks. [Roadmap and catalog](../apps/api/src/career/roadmap.ts), [Career tests](../apps/api/test/career.test.mjs) |

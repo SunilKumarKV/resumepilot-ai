@@ -101,6 +101,7 @@ const nextConfig: NextConfig = {
       "/resumes/:id/analysis/tailoring/save",
       "/career",
       "/career/threads",
+      "/career/progression",
       "/career/threads/:id",
       "/career/threads/:id/messages",
       "/career/:id",
