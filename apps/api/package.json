@@ -10,6 +10,8 @@
     "test": "pnpm build && node --env-file-if-exists=../../.env --test test/*.test.mjs",
     "build": "pnpm db:generate && tsc",
     "db:generate": "prisma generate",
+    "jobs:index": "node --env-file-if-exists=../../.env dist/semantic/backfill.js",
+    "db:vector": "prisma db execute --file prisma/vector-index.sql",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "jobs:sync-fixture": "node --env-file-if-exists=../../.env dist/jobs/sync-fixture.js",

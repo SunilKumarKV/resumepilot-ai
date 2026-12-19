@@ -7,6 +7,8 @@ import type { CampusJobOption, JobOption } from "../compare/comparison-form";
 import { careerRequest, type Data, type Goal } from "./model";
 import { RoadmapPanel } from "./roadmap-panel";
 
+import { RoleExploration } from "./role-exploration";
+
 type JobLists = { jobs: JobOption[]; samples: JobOption[]; live: CampusJobOption[] };
 function GoalForm({ goal, roles, jobs, samples, live, onSave }: JobLists & {
   goal?: Goal; roles: string[]; onSave: (goal: Goal) => void;
@@ -133,6 +135,7 @@ export function CareerWorkspace(lists: JobLists) {
         <GoalForm key={`${goal.id}:${goal.version}`} goal={goal} {...lists} roles={data.roleDefaults} onSave={store} />
       </details>}
     </section>}
+    {goal && !goal.archivedAt && <RoleExploration key={goal.id} goalId={goal.id} provider={data.provider} />}
     {goal && <RoadmapPanel key={goal.id} goal={goal} data={data} onSave={store} />}
   </div>;
 }

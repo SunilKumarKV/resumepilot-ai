@@ -21,6 +21,7 @@ import { CareerController } from "../career/career.controller.js";
 
 import { AnalysisJobs, AnalysisJobsController } from "./analysis-jobs.js";
 
+import { SemanticModule } from "../semantic/semantic.module.js";
 import { TrackedExtraction } from "./tracked-extraction.js";
 
 const resumeId = z.uuid();
@@ -110,7 +111,7 @@ class InterviewPracticeController {
 }
 
 @Module({
-  imports: [AccountsModule, DatabaseModule],
+  imports: [AccountsModule, DatabaseModule, SemanticModule],
   exports: [AnalysisService, AnalysisJobs],
   controllers: [AnalysisController, InterviewPracticeController, MockInterviewsController, CareerController, AnalysisJobsController],
   providers: [

@@ -15,6 +15,10 @@ import { Prisma, type CareerGoal } from "../generated/prisma/client.js";
 import { comparisonJob, effectiveProfile, ownedResume } from "../matching/comparison.js";
 import { catalog, contextInput, goalInput, milestoneStatus, planInput, supportedResources, type CareerContext, type Evidence, type Milestone } from "./roadmap.js";
 
+import { SemanticSearch } from "../semantic/search.js";
+import { campusJobWhere } from "../placement/access.js";
+
+const explorationInput = z.strictObject({ question: contextInput.shape.question, consent: z.literal(true), provider: z.enum(["fake", "gemini"]) });
 const privateResponse = Header("Cache-Control", "private, no-store");
 const missing = () => new NotFoundException("Career goal or selected context not found.");
 const version = z.number().int().nonnegative();
@@ -43,6 +47,7 @@ export class CareerController {
   constructor(
     @Inject(DatabaseService) private readonly db: DatabaseService,
     @Inject(AnalysisService) private readonly analysis: AnalysisService,
+    @Inject(SemanticSearch) private readonly semantic: SemanticSearch,
   ) {}
 
   @Get()
@@ -219,4 +224,39 @@ export class CareerController {
     if (preview !== this.token(goal, context)) throw new ConflictException("The selected context changed. Review a fresh preview.");
     return { version: goal.version, milestones: await this.analysis.careerRoadmap(candidate.id, provider, context) };
   }
+  @Post(":id/explore")
+  @privateResponse
+  @UseGuards(OriginGuard)
+  @RateLimit("ai")
+  async explore(@Req() { candidate }: SessionRequest, @Param("id") id: string, @Body() body: unknown) {
+    const goal = await this.find(id, candidate.id);
+    if (goal.archivedAt) throw new ConflictException("Restore this goal before requesting guidance.");
+    const input = validate(explorationInput, body);
+    if (input.provider !== this.analysis.jobAnalysisProvider()) throw new ConflictException("The provider changed. Reopen Career Assistant.");
+    const question = clean(input.question, 600);
+    if (!question) throw new BadRequestException("Enter a role question without contact details.");
+    const sources = await this.semantic.withQuery(question, (tx, vector) =>
+      this.semantic.rank(tx, candidate.id, { q: question }, 4, 0, vector));
+    const evidence = (sources ?? []).map(({ id, title, description }) => ({
+      kind: "role" as const, source: id, topic: clean(title), excerpt: clean(description, 360),
+    })).filter(({ topic, excerpt }) => topic && excerpt && excerpt !== "[redacted]");
+    if (evidence.length < 2) return { state: "sparse" as const, suggestions: [] };
+    const plan = await this.analysis.careerRoadmap(candidate.id, input.provider, {
+      role: clean(goal.role, 120) || "Target role", weeklyMinutes: goal.weeklyMinutes,
+      targetDate: date(goal.targetDate), question, evidence,
+    });
+    const ids = evidence.map(({ source }) => source);
+    const currentlyVisible = await this.db.campusJob.findMany({
+      where: { id: { in: ids }, ...campusJobWhere(candidate.id) }, select: { id: true, title: true, description: true },
+    });
+    const byId = new Map(currentlyVisible.map((listing) => [listing.id, listing]));
+    const suggestions = plan.flatMap(({ task, evidence: reference }) => {
+      const source = evidence.find(({ source }) => source === reference.source);
+      const current = byId.get(reference.source);
+      if (!source || !current || clean(current.title) !== source.topic || clean(current.description.slice(0, 2000), 360) !== source.excerpt) return [];
+      return [{ task, source: { id: source.source, title: source.topic, excerpt: source.excerpt } }];
+    });
+    return { state: suggestions.length ? "ready" as const : "sparse" as const, suggestions };
+  }
+
 }

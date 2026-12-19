@@ -51,6 +51,9 @@ const environmentSchema = z
     GEMINI_TASK_MODELS: jsonSetting(taskModels),
     GEMINI_RESUME_FALLBACK_MODEL: modelName.optional(),
     AI_MODEL_RATES_USD: jsonSetting(modelRates),
+    JOB_EMBEDDINGS: z.enum(["disabled", "fake", "gemini"]).default("disabled"),
+    JOB_EMBEDDING_MODEL: z.string().trim().max(100).regex(/^gemini-embedding-[a-z0-9.-]+$/).default("gemini-embedding-2"),
+    JOB_EMBEDDING_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(10_000),
     API_PORT: z.coerce.number().int().min(1).max(65535),
     DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/, hostname: /.+/ }),
   })
