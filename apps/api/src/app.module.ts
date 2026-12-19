@@ -1,3 +1,4 @@
+import { WorkflowsModule } from "./workflows/workflows.module.js";
 import { BillingModule } from "./billing/billing.module.js";
 import { AdminModule } from "./admin/admin.module.js";
 import { SharesModule } from "./privacy/shares.module.js";
@@ -24,6 +25,6 @@ import { ResumesModule } from "./resumes/resumes.module.js";
 
 @Module({
   providers: [{ provide: APP_FILTER, useClass: ErrorMonitor }],
-  imports: [BillingModule, AdminModule, OpenApiModule, SharesModule, DocumentsModule, InboxModule, EnvironmentModule, HealthModule, AccountsModule, ProfilesModule, ResumesModule, AnalysisModule, JobsModule, MatchingModule, HistoryModule, ApplicationsModule, PlacementModule, DashboardModule, JobAlertsModule],
+  imports: [WorkflowsModule, BillingModule, AdminModule, OpenApiModule, SharesModule, DocumentsModule, InboxModule, EnvironmentModule, HealthModule, AccountsModule, ProfilesModule, ResumesModule, AnalysisModule, JobsModule, MatchingModule, HistoryModule, ApplicationsModule, PlacementModule, DashboardModule, JobAlertsModule],
 })
 export class AppModule {}

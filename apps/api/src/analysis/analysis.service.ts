@@ -1,3 +1,4 @@
+import { requireWorkflowRevision } from "../workflows/source.js";
 import { recordPrivacyEvent } from "../privacy/privacy-event.js";
 import { editorialOptions, resumeQuality, selectEditorial } from "./resume-quality.js";
 import { jobAnalysisRequest, verifyJobDraft } from "../jobs/job-analysis.js";
@@ -204,9 +205,10 @@ export class AnalysisService {
   }
 
   private async tailoringContext(db: Prisma.TransactionClient, id: string, userId: string,
-    selection: { jobId: string; jobSource: "campus" | "sample" | "private" }) {
+    selection: { jobId: string; jobSource: "campus" | "sample" | "private" }, workflowRevision?: string) {
     const [resume, job] = await Promise.all([ownedResume(db, id, userId), comparisonJob(db, userId, selection)]);
     if (!resume || !job) throw new NotFoundException("The selected resume or job is unavailable.");
+    if (workflowRevision) requireWorkflowRevision(workflowRevision, id, selection.jobId, resume, job);
     const { profile, revision } = effectiveProfile(resume.analysis);
     const { title, requiredSkills, preferredSkills, minimumExperienceYears, updatedAt } = job;
     const requirements = { title, requiredSkills, preferredSkills, minimumExperienceYears };
@@ -222,16 +224,16 @@ export class AnalysisService {
     };
   }
 
-  async tailor(id: string, userId: string, body: unknown) {
+  async tailor(id: string, userId: string, body: unknown, workflowRevision?: string) {
     const parsed = draftInput.safeParse(body);
     if (!parsed.success) throw new BadRequestException("Select a job and confirm the provider before generating.");
     const context = await this.db.$transaction(
-      (db) => this.tailoringContext(db, id, userId, parsed.data), { isolationLevel: "RepeatableRead" },
+      (db) => this.tailoringContext(db, id, userId, parsed.data, workflowRevision), { isolationLevel: "RepeatableRead" },
     );
     const ai = this.provider;
     if (!ai) throw new ServiceUnavailableException("Tailoring is unavailable. Try again when an AI provider is configured.");
     if (ai.name !== parsed.data.provider) throw new ConflictException("The provider changed. Reload and review the transfer.");
-    await this.attempts.generation(userId);
+    await this.attempts.generation(userId, undefined, Boolean(workflowRevision));
     const { requirements, facts } = context.input;
     const submitted = {
       facts,
@@ -327,7 +329,7 @@ export class AnalysisService {
     }, { isolationLevel: "RepeatableRead" });
   }
 
-  async practice(userId: string, body: unknown, mode?: PracticeMode) {
+  async practice(userId: string, body: unknown, mode?: PracticeMode, workflowRevision?: string) {
     const parsed = practiceInput.safeParse(body);
     if (!parsed.success) throw new BadRequestException("Select a resume, a job, and up to two distinct projects.");
     const selection = parsed.data;
@@ -336,6 +338,7 @@ export class AnalysisService {
       comparisonJob(this.db, userId, selection),
     ]);
     if (!resume || !job) throw new NotFoundException("The selected resume or job was not found.");
+    if (workflowRevision) requireWorkflowRevision(workflowRevision, selection.resumeId, selection.jobId, resume, job);
     const { profile } = effectiveProfile(resume.analysis);
     const projects = selection.projectIds.map((id) => {
       const project = profile.projects.find((entry) => entry.id === id);
@@ -365,7 +368,7 @@ export class AnalysisService {
       });
     }
 
-    await this.attempts.generation(userId);
+    await this.attempts.generation(userId, undefined, Boolean(workflowRevision));
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_interview`);
     const questions = await this.withProvider(
       async (signal) => reviewPractice(await ai.interviewPractice(facts, signal, mode), facts, mode),

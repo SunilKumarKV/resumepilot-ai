@@ -162,6 +162,9 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
             mode: "versions", resumeId: result.resume.id, jobId: result.job.id, jobSource: result.job.source,
           })}`}>Rank versions or tailor this resume</Link>
           <MatchResultView result={result} />
+          <Link className={`${linkClass} my-3 inline-block`} href={`/preparation?${new URLSearchParams({
+            resumeId: result.resume.id, jobId: result.job.id, jobSource: result.job.source,
+          })}`}>Prepare for this match</Link>
           {result.job.source === "campus" && <SemanticRelevance key={`${result.resume.id}:${result.job.id}`}
             resumeId={result.resume.id} jobId={result.job.id} />}
           <SaveAnalysis key={result.comparisonToken} result={result} onChanged={(updated, message) => {
