@@ -44,6 +44,21 @@ const environmentSchema = z
     CLAMD_HOST: z.string().trim().min(1).optional(),
     CLAMD_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
     UPLOAD_SCAN_TIMEOUT_MS: z.coerce.number().int().min(100).max(15_000).default(5000),
+    AI_FREE_MONTHLY: z.coerce.number().int().min(0).max(100_000).default(30),
+    AI_PREMIUM_MONTHLY: z.coerce.number().int().min(1).max(100_000).default(300),
+    BILLING_MODE: z.enum(["disabled", "sandbox", "fake"]).default("disabled"),
+    BILLING_OFFERS: jsonSetting(z.partialRecord(z.enum(["stripe", "razorpay"]), z.partialRecord(
+      z.enum(["month", "year"]), z.strictObject({
+        id: z.string().regex(/^(price|plan)_[A-Za-z0-9_]+$/).max(120),
+        currency: z.string().regex(/^[A-Z]{3}$/), amount: z.number().int().positive().max(100_000_000),
+        totalCount: z.number().int().min(1).max(120).optional(),
+      }),
+    ))),
+    STRIPE_TEST_SECRET_KEY: z.string().regex(/^(sk|rk)_test_/).optional(),
+    STRIPE_WEBHOOK_SECRET: z.string().startsWith("whsec_").optional(),
+    RAZORPAY_TEST_KEY_ID: z.string().startsWith("rzp_test_").optional(),
+    RAZORPAY_TEST_KEY_SECRET: z.string().min(1).optional(),
+    RAZORPAY_WEBHOOK_SECRET: z.string().min(1).optional(),
     AI_PROVIDER: z.enum(["disabled", "fake", "gemini"]).default("disabled"),
     AI_TIMEOUT_MS: z.coerce.number().int().min(50).max(120_000).default(90_000),
     GEMINI_API_KEY: z.string().trim().optional(),
@@ -57,6 +72,14 @@ const environmentSchema = z
     API_PORT: z.coerce.number().int().min(1).max(65535),
     DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/, hostname: /.+/ }),
   })
+  .refine(({ NODE_ENV, BILLING_MODE }) => NODE_ENV === "test" || BILLING_MODE !== "fake", {
+    path: ["BILLING_MODE"], message: "Fake billing requires NODE_ENV=test",
+  })
+  .refine(({ BILLING_MODE, BILLING_OFFERS, STRIPE_TEST_SECRET_KEY, STRIPE_WEBHOOK_SECRET,
+    RAZORPAY_TEST_KEY_ID, RAZORPAY_TEST_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET }) => BILLING_MODE !== "sandbox" ||
+      ((!Object.keys(BILLING_OFFERS.stripe ?? {}).length || Boolean(STRIPE_TEST_SECRET_KEY && STRIPE_WEBHOOK_SECRET)) &&
+      (!Object.keys(BILLING_OFFERS.razorpay ?? {}).length || Boolean(RAZORPAY_TEST_KEY_ID && RAZORPAY_TEST_KEY_SECRET && RAZORPAY_WEBHOOK_SECRET))),
+    { path: ["BILLING_OFFERS"], message: "Configured offers require matching sandbox credentials and webhook secret" })
   .refine(({ GEMINI_RESUME_FALLBACK_MODEL, GEMINI_MODEL, GEMINI_TASK_MODELS }) =>
     !GEMINI_RESUME_FALLBACK_MODEL || GEMINI_RESUME_FALLBACK_MODEL !== selectedModel("resume analysis", GEMINI_MODEL, GEMINI_TASK_MODELS),
     { path: ["GEMINI_RESUME_FALLBACK_MODEL"], message: "Choose a different fallback model" })

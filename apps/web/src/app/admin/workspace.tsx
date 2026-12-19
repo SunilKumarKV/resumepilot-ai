@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
+import { SubscriptionDirectory } from "./subscriptions";
 import { candidateApi } from "../../lib/candidate-api";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -307,6 +308,7 @@ export function AdminWorkspace() {
   return <div className="grid gap-8">
     <MetricsPanel />
     <AccountsPanel />
+    <SubscriptionDirectory />
     <FeedbackPanel />
     <ConfigurationPanel />
   </div>;

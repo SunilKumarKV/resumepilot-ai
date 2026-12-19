@@ -1,3 +1,4 @@
+import { Allowance } from "../billing/allowance.js";
 import { ArgumentsHost, Catch, type ExceptionFilter, CanActivate, ExecutionContext, HttpException, Inject, Injectable,
   ServiceUnavailableException, SetMetadata, UseGuards, applyDecorators } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
@@ -38,6 +39,7 @@ export class AttemptLimit {
   constructor(
     @Inject(API_ENVIRONMENT) private readonly env: Environment,
     @Inject(DatabaseService) private readonly db: DatabaseService,
+    @Inject(Allowance) private readonly allowance: Allowance,
   ) {
     this.shared = env.NODE_ENV === "production" || env.RATE_LIMIT_BACKEND === "postgres";
     for (const cidr of env.TRUSTED_PROXY_CIDRS) {
@@ -110,9 +112,9 @@ export class AttemptLimit {
     return this.protect(() => this.charge(`${action}:${scope}:${id}`, scope === "ip" ? registrationTestIpLimit : accountLimit, seconds, this.db), response);
   }
 
-  async generation(userId: string, tx?: Prisma.TransactionClient) {
+  async generation(userId: string, tx?: Prisma.TransactionClient, allowanceReserved = false) {
     // A denied account or global budget rolls back both PostgreSQL charges.
-    return this.protect(async () => {
+    await this.protect(async () => {
       const charge = async (client: Prisma.TransactionClient) => {
         await this.charge(`generation:account:${userId}`, 3, 60, client);
         await this.charge("generation:global", 30, 60, client);
@@ -121,6 +123,7 @@ export class AttemptLimit {
       else if (this.shared) await this.db.$transaction(charge);
       else await charge(this.db);
     });
+    if (!allowanceReserved) await this.allowance.reserve(userId, tx);
   }
 }
 

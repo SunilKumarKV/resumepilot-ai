@@ -760,3 +760,97 @@ pnpm --filter @resumepilot/api build
 pnpm --filter @resumepilot/api ai:evaluate --record
 pnpm test:e2e e2e/admin-operations.spec.mjs
 ```
+
+## Plans, usage, and sandbox billing
+
+Apply migrations and run the API and the existing analysis worker. Existing
+accounts start on Free without a subscription record. A verified paid period
+grants Premium through its end time.
+
+```bash
+pnpm --filter @resumepilot/api db:deploy
+pnpm --filter @resumepilot/api analysis:worker
+```
+
+- `AI_FREE_MONTHLY` and `AI_PREMIUM_MONTHLY` set per-account allowances. Usage
+  resets at 00:00 UTC on the first of the month. Upgrades increase the current
+  month's limit and retain already-used requests.
+- One unit is reserved for an accepted queued job or a synchronous AI action.
+  Worker retries, fallback attempts, and replays using the same enqueue
+  request ID reuse the original reservation. A new request that reuses cached
+  output still counts once. Accepted requests keep their reservation after
+  failure or cancellation. Deleting a source or report does not credit usage.
+- Candidate-triggered semantic lookups reserve a unit before embedding.
+  Grounded career exploration uses that reservation for its answer as well.
+  When embedding is unavailable, keyword discovery stays available. Catalog
+  indexing and operator evaluations do not use a candidate's allowance.
+  Saved records remain readable when the allowance is exhausted.
+- `BILLING_MODE=disabled` is the default. Set `BILLING_MODE=sandbox` to offer
+  configured test prices. Fake checkout requires `NODE_ENV=test`.
+  Live-provider keys and live Stripe events are rejected.
+- `BILLING_OFFERS` is JSON keyed by `stripe` or `razorpay`, then `month` or
+  `year`. Each offer takes the provider price or plan `id`, `amount` in
+  minor units, and uppercase `currency`. Razorpay optionally takes
+  `totalCount` for the finite cycle count. The API verifies the configured
+  price and interval against the provider before creating checkout.
+- Stripe needs `STRIPE_TEST_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. Razorpay
+  needs `RAZORPAY_TEST_KEY_ID`, `RAZORPAY_TEST_KEY_SECRET`, and
+  `RAZORPAY_WEBHOOK_SECRET`. Store keys in the API and worker secret settings.
+  Include only offers for providers your sandbox account can use.
+
+Example shape with placeholder provider IDs:
+
+```json
+{
+  "stripe": {
+    "month": { "id": "price_replace_month", "amount": 900, "currency": "USD" },
+    "year": { "id": "price_replace_year", "amount": 9000, "currency": "USD" }
+  },
+  "razorpay": {
+    "month": { "id": "plan_replace_month", "amount": 49900, "currency": "INR", "totalCount": 12 },
+    "year": { "id": "plan_replace_year", "amount": 499000, "currency": "INR", "totalCount": 3 }
+  }
+}
+```
+
+### Webhooks and reconciliation
+
+Register test HTTPS webhook endpoints directly on the API at
+`/v1/billing/webhooks/stripe` and `/v1/billing/webhooks/razorpay`.
+Use Stripe Checkout completion, asynchronous payment success and expiry,
+subscription create/update/delete, and invoice paid/payment-failed/voided
+events. For Razorpay use subscription authenticated, activated, charged,
+pending, halted, cancelled, completed, updated, paused, and resumed.
+The receiver validates the signature against the original body and stores
+event references for the worker. The worker fetches provider state and recent
+invoices instead of using a webhook or browser redirect as proof of payment.
+Provider documents describe the
+[Stripe webhook flow](https://docs.stripe.com/webhooks) and
+[Razorpay webhook delivery](https://razorpay.com/docs/webhooks).
+
+Checkout return remains pending until reconciliation records paid access.
+Renewals extend access through paid invoice coverage. Failed renewals leave
+access available through the last paid period. Candidate cancellation stops
+recurring billing at the provider when confirmed and keeps local access
+through that paid period. Settings shows provider-issued invoice links where
+available. ResumePilot does not issue invoices. Provider references and
+invoice summaries stay server-side apart from the candidate's own payment view.
+Account deletion requires resolving any open checkout or recurring
+subscription first, and removes local subscription and payment records.
+The app does not alter financial retention at the providers.
+
+Only one checkout slot exists per account across providers. A provider
+timeout leaves an uncertain checkout blocked so a retry cannot create a second
+subscription. Inspect the test-provider dashboard using the local subscription
+ID stored as checkout metadata. Cancel or expire any open provider checkout
+and replay its verified event. If the provider confirms no checkout exists
+and cannot send an event, an authorized database operator must verify provider
+state before clearing the stuck reservation. Admin subscriptions displays safe
+reconciliation categories and can retry terminal event failures, recording the
+action in the operations audit. Signed event references and retry metadata are
+retained for deduplication. Raw webhook bodies and credentials are not stored.
+
+The local Playwright billing smoke uses fake checkout and a signed fixture.
+It does not contact Stripe or Razorpay. Verify checkout, webhooks, invoices,
+failed renewal, and cancellation independently with test accounts for each
+provider before enabling hosted sandbox offers.

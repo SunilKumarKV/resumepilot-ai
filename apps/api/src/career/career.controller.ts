@@ -235,7 +235,7 @@ export class CareerController {
     if (input.provider !== this.analysis.jobAnalysisProvider()) throw new ConflictException("The provider changed. Reopen Career Assistant.");
     const question = clean(input.question, 600);
     if (!question) throw new BadRequestException("Enter a role question without contact details.");
-    const sources = await this.semantic.withQuery(question, (tx, vector) =>
+    const sources = await this.semantic.withQuery(candidate.id, question, (tx, vector) =>
       this.semantic.rank(tx, candidate.id, { q: question }, 4, 0, vector));
     const evidence = (sources ?? []).map(({ id, title, description }) => ({
       kind: "role" as const, source: id, topic: clean(title), excerpt: clean(description, 360),
@@ -244,7 +244,7 @@ export class CareerController {
     const plan = await this.analysis.careerRoadmap(candidate.id, input.provider, {
       role: clean(goal.role, 120) || "Target role", weeklyMinutes: goal.weeklyMinutes,
       targetDate: date(goal.targetDate), question, evidence,
-    });
+    }, true);
     const ids = evidence.map(({ source }) => source);
     const currentlyVisible = await this.db.campusJob.findMany({
       where: { id: { in: ids }, ...campusJobWhere(candidate.id) }, select: { id: true, title: true, description: true },

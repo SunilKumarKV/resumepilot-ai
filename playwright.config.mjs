@@ -13,12 +13,12 @@ const localServers = [
   {
     command: "pnpm --filter @resumepilot/api start",
     url: `${apiOrigin}/ready`,
-    env: { API_PORT: "44009", WEB_ORIGIN: localOrigin, NODE_ENV: "test", AI_PROVIDER: "fake", MAIL_DRIVER: "console", MAIL_OUTBOX_DIR: process.env.E2E_MAIL_OUTBOX },
+    env: { API_PORT: "44009", WEB_ORIGIN: localOrigin, NODE_ENV: "test", AI_PROVIDER: "fake", BILLING_MODE: "fake", MAIL_DRIVER: "console", MAIL_OUTBOX_DIR: process.env.E2E_MAIL_OUTBOX },
   },
   {
     command: "pnpm --filter @resumepilot/api analysis:worker",
     wait: { stdout: /Resume analysis worker started/ },
-    env: { NODE_ENV: "test", AI_PROVIDER: "fake", MAIL_DRIVER: "disabled" },
+    env: { NODE_ENV: "test", AI_PROVIDER: "fake", BILLING_MODE: "fake", MAIL_DRIVER: "disabled" },
   },
   {
     command: "pnpm --filter @resumepilot/web exec next start --port 33009",
