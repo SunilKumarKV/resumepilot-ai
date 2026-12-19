@@ -854,3 +854,5 @@ The local Playwright billing smoke uses fake checkout and a signed fixture.
 It does not contact Stripe or Razorpay. Verify checkout, webhooks, invoices,
 failed renewal, and cancellation independently with test accounts for each
 provider before enabling hosted sandbox offers.
+
+For release smoke, load, backup, restore, and rollback commands, see the [release operations runbook](docs/release-operations.md).

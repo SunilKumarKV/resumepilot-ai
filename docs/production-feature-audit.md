@@ -541,3 +541,50 @@ Original baseline counts remain intact.
 | 188 | Implemented atomic monthly AI usage with queued-job replay and worker retry accounting. |
 | 189 | Implemented cancellation, retaining access through the paid-through date. Verified in fixtures. |
 | 190 | Implemented failed-renewal state and paid-through expiry. Verified with synthetic events. |
+
+## Changes in PR 37
+
+Release candidate `eeac32f` (PR 36 merged) plus this PR's release fixes.
+Previous build `87b6db2`. Results below distinguish local macOS/Chromium and
+disposable PostgreSQL 16 evidence from hosted verification. The original
+baseline counts remain intact.
+
+| ID | Result | Evidence |
+| --- | --- | --- |
+| 191 | Pass | Local unit suite via `pnpm test`. |
+| 192 | Pass | Local PostgreSQL integration suite, including fresh and prior-schema upgrades. |
+| 193 | Pass | Local API suite, including account isolation, billing reconciliation, and rate limiting. |
+| 194 | Pass | Eight local web component tests via `pnpm test`. |
+| 195 | Pass | 27 browser specs with synthetic accounts and fake providers. |
+| 196 | Pass | Session, Origin, recovery, and account isolation regressions. |
+| 197 | Pass | PDF and DOCX fixture ingestion, size limits, scanner failure, and private preview. |
+| 198 | Pass | Synthetic fake-provider evaluation and controlled Gemini response tests. Live evaluation pending. |
+| 199 | Pass | Fixture accuracy checks for PDF/DOCX, including document ordering. No representative production corpus verified. |
+| 200 | Pass | Deterministic match and ATS Readiness fixtures. |
+| 201 | Pass | Steady [load drill](release-candidate-pr37.md#local-load-and-recovery). |
+| 202 | Pass | Bounded stress, rate-limit burst, and recovery in the [load drill](release-candidate-pr37.md#local-load-and-recovery). |
+| 203 | Pass | Targeted private cache, cross-account, Origin, and redaction regressions. Hosted security assessment remains unverified. |
+| 204 | Pass | Repeatable API and browser regressions, plus disabled-provider claim coverage. |
+| 205 | Pass | Local API image build from the repository Dockerfile. |
+| 206 | Pass | Compose configuration validated and PostgreSQL/pgvector exercised locally. |
+| 207 | Blocked | CI passed. Deployment delivery, rollback, and availability still require staging. |
+| 208 | Pass | [PR 36 GitHub Actions verification](https://github.com/SunilKumarKV/resumepilot-ai/actions/runs/50440882524). PR 37 runs the same workflow. |
+| 209 | Blocked | Local production builds passed. Staging and production access and deployed SHAs unavailable. |
+| 210 | Blocked | No authorized hosted deployment access. |
+| 211 | Blocked | No managed database access. Local PostgreSQL was verified. |
+| 212 | Blocked | No Redis deployment configured. The shared PostgreSQL limiter passed locally. |
+| 213 | Blocked | No object storage integration is configured. Synthetic uploads exercised the existing local parser lifecycle. |
+| 214 | Blocked | Local Next proxy passed. Hosted ingress topology requires access. |
+| 215 | Blocked | No authorized staging host or certificate path available. |
+| 216 | Blocked | Local process logs excluded synthetic secrets and content. Hosted collection and routing unverified. |
+| 217 | Blocked | Error-monitor payload tests passed with mocked transport. Hosted alert delivery unverified. |
+| 218 | Blocked | Local response counters and p95 measured. Staging observability and alert thresholds unverified. |
+| 219 | Blocked | [Local dump restored](release-candidate-pr37.md#local-backup-restore-and-rollback). No automated managed snapshot or retention evidence. |
+| 220 | Pass | [Local restore and previous-build rehearsal](release-candidate-pr37.md#local-backup-restore-and-rollback). Hosted recovery remains pending. |
+| 221 | Blocked | Local shared-limiter test across two API instances passed. Hosted replica count and routing unverified. |
+| 222 | Pass | Local liveness and readiness, including a DB outage test and restored-data smoke. |
+| 223 | Fail | Single-instance local rollback exposed downtime. Hosted zero-downtime claims remain unverified. |
+
+See [release evidence](release-candidate-pr37.md) for measurements, blockers,
+and environment details. The [runbook](release-operations.md) contains
+the load, backup, restore, smoke, and rollback commands.

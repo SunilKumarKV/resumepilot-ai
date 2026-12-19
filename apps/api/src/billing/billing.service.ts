@@ -116,16 +116,18 @@ export class Billing {
   }
 
   async processOne() {
-    if (!providerKey.options.some((provider) => this.gateways.accepts(provider))) return false;
+    const enabled = providerKey.options.filter((provider) => this.gateways.accepts(provider));
+    if (!enabled.length) return false;
     const now = new Date();
     await this.db.billingEvent.updateMany({
-      where: { attempts: { gte: maxAttempts }, availableAt: { lte: now }, finishedAt: null },
+      where: { provider: { in: enabled }, attempts: { gte: maxAttempts }, availableAt: { lte: now }, finishedAt: null },
       data: { finishedAt: now, category: "reconciliation_unavailable" },
     });
     const [event] = await this.db.$queryRaw<Array<Pick<BillingEvent, "provider" | "reference" | "attempts">>>`
       WITH next AS (
         SELECT provider, reference FROM billing_events
         WHERE finished_at IS NULL AND available_at <= now() AND attempts < ${maxAttempts}::int
+          AND provider::text IN (${Prisma.join(enabled)})
         ORDER BY available_at, created_at, reference FOR UPDATE SKIP LOCKED LIMIT 1
       )
       UPDATE billing_events e SET attempts = e.attempts + 1, available_at = now() + interval '1 minute'
