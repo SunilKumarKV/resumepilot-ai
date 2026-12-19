@@ -8,10 +8,10 @@ Current evidence: `d9d4e8fe3a00e03860b289d6204001542eb6aded` (PR 38 merged), wit
 
 | Current status | Items | Meaning |
 | --- | ---: | --- |
-| Verified | 172 | Implementation and observed evidence for the named scope. |
+| Verified | 173 | Implementation and observed evidence for the named scope. |
 | Implemented but unverified | 5 | Implementation exists; a named real adapter or deployment check is still pending. |
 | Partial | 41 | A narrower capability exists. The row names the uncovered behavior. |
-| Missing | 5 | The named capability is absent. |
+| Missing | 4 | The named capability is absent. |
 | Blocked | 12 | Verification or activation depends on unavailable external access or data. |
 | Total | 235 | IDs 1–235 each occur once in this master checklist. |
 
@@ -115,7 +115,7 @@ Baseline totals: 85 implemented in code, 56 partial, 88 missing, 6 requiring env
 | --- | --- | --- | --- | --- |
 | 67 | Multiple professional resume templates | Partial | Verified | The builder supports classic and modern templates with preview and export. [Versioned builder API](../apps/api/src/documents/resume-editor.controller.ts), [Builder, sharing and privacy tests](../apps/api/test/features.test.mjs) |
 | 68 | ATS-friendly resume templates | Partial | Verified | The single-column template uses standard headings and exports selectable text. [Versioned builder API](../apps/api/src/documents/resume-editor.controller.ts), [Builder, sharing and privacy tests](../apps/api/test/features.test.mjs) |
-| 69 | Drag-and-drop resume editor | Missing | Missing | Keyboard reorder controls exist. Pointer drag-and-drop of resume sections or entries is absent. [Versioned builder API](../apps/api/src/documents/resume-editor.controller.ts) |
+| 69 | Drag-and-drop resume editor | Missing | Verified | Pointer and keyboard drag reorder the draft through the existing versioned autosave path. The add-on was tested on Chromium with synthetic data on the feat/gaps branch based on `59f5e26`. [Drag controls](../apps/web/src/app/resume-editor/reorder.tsx), [Reorder persistence smoke](../e2e/resume-reorder.spec.mjs) |
 | 70 | Real-time resume preview | Missing | Verified | The preview updates with current content, template and layout settings. [Builder UI](../apps/web/src/app/resume-editor/editor.tsx), [Builder and sharing browser tests](../e2e/features.spec.mjs) |
 | 71 | Section reordering | Missing | Verified | Section and entry ordering is editable, keyboard accessible and saved with each version. [Versioned builder API](../apps/api/src/documents/resume-editor.controller.ts), [Builder, sharing and privacy tests](../apps/api/test/features.test.mjs) |
 | 72 | Custom font and color settings | Partial | Verified | Supported typography presets and accent colors are preserved in the version. [Versioned builder API](../apps/api/src/documents/resume-editor.controller.ts), [Builder, sharing and privacy tests](../apps/api/test/features.test.mjs) |
