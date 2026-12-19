@@ -9,7 +9,7 @@ import type { Environment } from "./config/environment.js";
 import { configureApi } from "./openapi/versioning.js";
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   configureApi(app);
   const metrics = app.get(RequestMetrics);
   app.use((_request: IncomingMessage, response: ServerResponse, next: () => void) => {

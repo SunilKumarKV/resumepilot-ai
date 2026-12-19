@@ -94,7 +94,7 @@ test("PostgreSQL shares auth and AI budgets across instances and fails closed on
   assert.ok(Number(denied.headers.get("retry-after")) >= 1);
   assert.equal(first.limiter.ip({ socket: { remoteAddress: "127.0.0.1" }, headers: { "x-forwarded-for": caller.forwarded } }), "203.0.113.12");
   assert.equal(first.limiter.ip({ socket: { remoteAddress: "192.0.2.9" }, headers: { "x-forwarded-for": caller.forwarded } }), "192.0.2.9");
-  const id = randomUUID();
+  const { id } = await first.candidate();
   await first.limiter.generation(id);
   await second.limiter.generation(id);
   await first.limiter.generation(id);

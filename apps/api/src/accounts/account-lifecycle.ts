@@ -114,6 +114,10 @@ export class AccountLifecycle {
     await privateAccountWrite(() => this.db.$transaction(async (tx) => {
       await lockPlatformAdmins(tx);
       await preventLastAdminRemoval(tx, id);
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${id}::uuid FOR NO KEY UPDATE`;
+      if (await tx.billingSubscription.findFirst({
+        where: { userId: id, slot: true, state: { notIn: ["cancelled", "expired"] } }, select: { id: true },
+      })) throw new ConflictException("Cancel the subscription or resolve the pending checkout before deleting your account.");
       const result = await tx.user.deleteMany({ where: { id, passwordHash: current.passwordHash, email: current.email } });
       if (!result.count) throw new ConflictException("Account changed. Try again.");
       await tx.placementInvitation.deleteMany({ where: { email: current.email } });

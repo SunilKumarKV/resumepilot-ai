@@ -1,4 +1,5 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { Allowance } from "../billing/allowance.js";
 import { prepareResume } from "../analysis/schema.js";
 import { DatabaseService } from "../database/database.module.js";
 import { Prisma } from "../generated/prisma/client.js";
@@ -19,6 +20,7 @@ export class SemanticSearch {
     @Inject(DatabaseService) private readonly db: DatabaseService,
     @Inject(Embeddings) private readonly embeddings: Embeddings,
     @Inject(JobIndex) private readonly index: JobIndex,
+    @Inject(Allowance) private readonly allowance: Allowance,
   ) {}
 
   async rank(tx: Prisma.TransactionClient, userId: string, filters: LiveFilters, take: number, offset: number, vector: number[]) {
@@ -55,12 +57,13 @@ export class SemanticSearch {
       LIMIT ${take} OFFSET ${offset}`;
   }
 
-  async withQuery<T>(q: string | undefined, run: (tx: Prisma.TransactionClient, vector: number[]) => Promise<T>) {
+  async withQuery<T>(userId: string, q: string | undefined, run: (tx: Prisma.TransactionClient, vector: number[]) => Promise<T>) {
     if (!q || !this.embeddings.version) return null;
     try {
       if (!await this.index.available()) return null;
       const text = prepareResume(q);
       if (!text || /^\[redacted\]$/i.test(text)) return null;
+      await this.allowance.reserve(userId);
       const vector = await this.embeddings.embed(text);
       return await this.db.$transaction((tx) => run(tx, vector), { isolationLevel: "RepeatableRead" });
     } catch {
@@ -89,7 +92,7 @@ export class SemanticSearch {
     if (!indexed) return unavailable;
     const provider = this.embeddings.version?.startsWith("gemini:") ? "gemini" : "fake";
     await recordPrivacyEvent(this.db, userId, provider === "gemini" ? "consent_gemini_semantic_relevance" : "consent_fake_semantic_relevance");
-    const result = await this.withQuery(skills.join(", "), async (tx, vector) => {
+    const result = await this.withQuery(userId, skills.join(", "), async (tx, vector) => {
       const visible = await tx.campusJob.findUnique({ where: { id: jobId, ...campusJobWhere(userId) }, select: { id: true } });
       if (!visible) return null;
       const [row] = await tx.$queryRaw<Array<{ similarity: number }>>`

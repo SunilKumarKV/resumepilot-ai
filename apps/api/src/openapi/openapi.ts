@@ -57,7 +57,9 @@ class ApiDocument {
               .replace(/\/{2,}/g, "/").replace(/\/$/, "").replace(/:([\w]+)/g, "{$1}") || "/";
             paths[path] ??= {};
             const parameters = [...path.matchAll(/\{([^}]+)\}/g)].map(([, param]) => ({
-              name: param, in: "path", required: true, schema: uuid,
+              name: param, in: "path", required: true, schema: param === "provider" && path.includes("billing") || param === "provider" && path.includes("subscriptions")
+                ? { type: "string", enum: ["stripe", "razorpay", "fake"] }
+                : param === "reference" ? { type: "string", maxLength: 160 } : uuid,
             }));
             if (guards.includes(OriginGuard)) parameters.push({
               name: "Origin", in: "header", required: true, schema: { type: "string", format: "uri", example: "https://app.example.test" },
@@ -107,7 +109,7 @@ class ApiDocument {
     }
     return {
       openapi: "3.1.0", info: { title: "ResumePilot AI API", version: apiVersion,
-        description: "Versioned routes use the same handlers as the unversioned compatibility routes. Candidate operations use opaque cookies. Writes requiring Origin accept only the configured web origin." },
+        description: "Versioned routes use the same handlers as the unversioned compatibility routes. Candidate operations use opaque cookies. Writes requiring Origin accept only the configured web origin. Billing webhooks require a valid provider signature over the raw request." },
       servers: [{ url: `/v${apiVersion}` }],
       paths: Object.fromEntries(Object.entries(paths).sort(([a], [b]) => a.localeCompare(b))),
       components: {

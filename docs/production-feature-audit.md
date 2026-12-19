@@ -521,3 +521,23 @@ The original baseline counts remain as recorded above.
 
 Reproduce with the API admin regression, the Admin Playwright smoke test, and
 the evaluation recording command documented in the README.
+
+## Changes in PR 36
+
+Original baseline counts remain intact.
+
+| ID | Current evidence |
+| --- | --- |
+| 168 | Implemented restricted Admin subscription visibility, reconciliation errors, and audited retry. |
+| 179 | Implemented Free-by-default entitlements and Settings allowance. |
+| 180 | Implemented Premium entitlements gated on verified paid coverage. |
+| 181 | Implemented server-controlled monthly/yearly offer configuration and provider price validation. |
+| 182 | Implemented hosted checkout, signed webhook receipt, worker reconciliation, and duplicate checkout protection. Hosted sandbox dependencies remain. |
+| 183 | Razorpay adapter covered by synthetic payloads. Test keys, plans, and provider webhook delivery remain unverified. |
+| 184 | Stripe adapter covered by synthetic payloads. Test keys, prices, and provider webhook delivery remain unverified. |
+| 185 | Implemented renewal projection from verified paid coverage. Verified in fixtures. |
+| 186 | Implemented owner-only payment history from reconciled provider invoices. |
+| 187 | Partial. Provider-issued invoice links appear when available. ResumePilot does not generate invoices. |
+| 188 | Implemented atomic monthly AI usage with queued-job replay and worker retry accounting. |
+| 189 | Implemented cancellation, retaining access through the paid-through date. Verified in fixtures. |
+| 190 | Implemented failed-renewal state and paid-through expiry. Verified with synthetic events. |

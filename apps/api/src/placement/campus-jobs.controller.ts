@@ -63,7 +63,7 @@ export class CampusJobsController {
     }), query);
     const userId = request.candidate.id;
     const size = 12;
-    const result = await this.semantic.withQuery(filters.q, async (tx, vector) => {
+    const result = await this.semantic.withQuery(request.candidate.id, filters.q, async (tx, vector) => {
       const rows = await this.semantic.rank(tx, userId, filters, size + 1, ((page ?? 1) - 1) * size, vector);
       if (!rows) return null;
       const ids = rows.slice(0, size).map(({ id }) => id);

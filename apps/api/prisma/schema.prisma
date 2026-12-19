@@ -23,6 +23,8 @@ model User {
   platformAdmin Boolean @default(false) @map("platform_admin")
   suspendedAt DateTime? @map("suspended_at")
   feedback CandidateFeedback[]
+  billingSubscriptions BillingSubscription[]
+  aiAllowance AiAllowance[]
   emailVerifiedAt DateTime? @map("email_verified_at")
   accountTokens AccountToken[]
   coverLetters CoverLetter[]
@@ -661,4 +663,85 @@ model AiEvaluationRun {
 
   @@index([task, createdAt, id])
   @@map("ai_evaluation_runs")
+}
+
+model AiAllowance {
+  userId String @map("user_id") @db.Uuid
+  month DateTime @db.Date
+  used Int @default(0)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, month])
+  @@map("ai_allowances")
+}
+
+enum BillingProvider {
+  stripe
+  razorpay
+  fake
+}
+
+enum BillingInterval {
+  month
+  year
+}
+
+model BillingSubscription {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  provider BillingProvider
+  interval BillingInterval
+  priceId String @map("price_id") @db.VarChar(120)
+  state String @default("pending") @db.VarChar(30)
+  slot Boolean?
+  externalId String? @map("external_id") @db.VarChar(120)
+  checkoutId String? @map("checkout_id") @db.VarChar(120)
+  checkoutUrl String? @map("checkout_url") @db.VarChar(1000)
+  observedAt DateTime? @map("observed_at")
+  currency String @db.Char(3)
+  amount Int
+  paidThrough DateTime? @map("paid_through")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  payments BillingPayment[]
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, slot])
+  @@unique([provider, externalId])
+  @@unique([provider, checkoutId])
+  @@index([createdAt, id])
+  @@map("billing_subscriptions")
+}
+
+model BillingPayment {
+  id String @id @default(uuid()) @db.Uuid
+  subscriptionId String @map("subscription_id") @db.Uuid
+  reference String @db.VarChar(120)
+  state String @db.VarChar(20)
+  amount Int
+  currency String @db.Char(3)
+  invoiceUrl String? @map("invoice_url") @db.VarChar(1000)
+  occurredAt DateTime @map("occurred_at")
+  subscription BillingSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriptionId, reference])
+  @@index([subscriptionId, occurredAt])
+  @@map("billing_payments")
+}
+
+model BillingEvent {
+  fixture Json?
+  provider BillingProvider
+  reference String @db.VarChar(160)
+  externalId String? @map("external_id") @db.VarChar(120)
+  checkoutId String? @map("checkout_id") @db.VarChar(120)
+  attempts Int @default(0)
+  availableAt DateTime @default(now()) @map("available_at")
+  finishedAt DateTime? @map("finished_at")
+  category String? @db.VarChar(40)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([provider, reference])
+  @@index([finishedAt, availableAt])
+  @@map("billing_events")
 }

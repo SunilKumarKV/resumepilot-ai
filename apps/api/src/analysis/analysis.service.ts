@@ -375,11 +375,11 @@ export class AnalysisService {
     return { questions, role: facts[0].label };
   }
 
-  async careerRoadmap(userId: string, provider: string, context: CareerContext) {
+  async careerRoadmap(userId: string, provider: string, context: CareerContext, allowanceReserved = false) {
     const ai = this.provider;
     if (!ai) throw new ServiceUnavailableException("Career guidance is unavailable. Your saved goals and plans are still available.");
     if (ai.name !== provider) throw new ConflictException("The provider changed. Preview the context again.");
-    await this.attempts.generation(userId);
+    await this.attempts.generation(userId, undefined, allowanceReserved);
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_career`);
     return this.withProvider(
       async (signal) => reviewRoadmap(await ai.careerRoadmap(context, signal), context),

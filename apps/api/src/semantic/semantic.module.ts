@@ -1,3 +1,4 @@
+import { AllowanceModule } from "../billing/allowance.module.js";
 import { Body, Controller, Header, Inject, Module, Post, Req, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 import { AccountsModule } from "../accounts/accounts.module.js";
@@ -27,7 +28,7 @@ class SimilarityController {
 }
 
 @Module({
-  imports: [DatabaseModule, AccountsModule],
+  imports: [AllowanceModule, DatabaseModule, AccountsModule],
   controllers: [SimilarityController],
   providers: [Embeddings, JobIndex, SemanticSearch],
   exports: [JobIndex, SemanticSearch],

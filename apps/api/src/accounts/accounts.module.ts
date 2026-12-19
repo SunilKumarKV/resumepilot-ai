@@ -1,3 +1,4 @@
+import { AllowanceModule } from "../billing/allowance.module.js";
 import {
   Body, Controller, Get, Header, HttpCode, Inject, InternalServerErrorException, Module,
   Post, Req, Res, UnauthorizedException, UseGuards,
@@ -89,7 +90,7 @@ class AccountsController {
 }
 
 @Module({
-  imports: [DatabaseModule, EnvironmentModule],
+  imports: [DatabaseModule, EnvironmentModule, AllowanceModule],
   controllers: [AccountsController, RecoveryController, SettingsController],
   providers: [SessionService, SessionGuard, OriginGuard, AttemptLimit, RateGuard, AccountLifecycle,
     { provide: ACCOUNT_MAIL, inject: [API_ENVIRONMENT], useFactory: createAccountMail }],
