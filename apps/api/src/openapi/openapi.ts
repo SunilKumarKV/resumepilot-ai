@@ -85,7 +85,8 @@ class ApiDocument {
               },
               "400": problem("Invalid request or document."),
               ...(guards.includes(SessionGuard) || path === "/auth/login" ? { "401": problem("No valid session or credentials.") } : {}),
-              ...(guards.includes(OriginGuard) ? { "403": problem("Origin does not match the configured web origin.") } : {}),
+              ...(Reflect.getMetadata("platformAdminOnly", metatype) ? { "403": problem("Platform administrator access is required. Writes also require the configured web origin.") } :
+                guards.includes(OriginGuard) ? { "403": problem("Origin does not match the configured web origin.") } : {}),
               "404": problem("Record absent or inaccessible to this candidate."),
               ...(writing(method) ? { "409": problem("Conflict, active request, or stale version."), "422": problem("Input could not be processed.") } : {}),
               ...(isUpload ? { "413": problem("Document exceeds the upload limit.") } : {}),

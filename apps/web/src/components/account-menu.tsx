@@ -19,6 +19,7 @@ export function AccountMenu() {
   const [openPath, setOpenPath] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [unread, setUnread] = useState(0);
+  const [adminPath, setAdminPath] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const open = openPath === pathname;
 
@@ -50,6 +51,14 @@ export function AccountMenu() {
       window.removeEventListener("notifications-updated", refresh);
     };
   }, [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    void fetch("/api/admin/access", { signal: controller.signal, cache: "no-store" })
+      .then((response) => setAdminPath(response.ok ? pathname : null)).catch(() => {});
+    return () => controller.abort();
+  }, [open, pathname]);
 
   useEffect(() => {
     if (!open) return;
@@ -107,6 +116,9 @@ export function AccountMenu() {
       <Link className={buttonStyles({ variant: "ghost", size: "sm", className: "justify-start" })} href="/notifications" onClick={() => setOpenPath(null)}>
         Notifications{unread ? ` (${unread} unread)` : ""}
       </Link>
+      {adminPath === pathname && <Link className={buttonStyles({ variant: "ghost", size: "sm", className: "justify-start" })} href="/admin" onClick={() => setOpenPath(null)}>
+        Platform operations
+      </Link>}
       <div className="flex items-center justify-between gap-2 px-1 text-sm"><span aria-hidden="true">Theme</span><ThemeToggle /></div>
       <Button variant="ghost" size="sm" className="justify-start" loading={pending} onClick={() => void signOut()}>
         <LogOut aria-hidden="true" className="size-4" /> Sign out

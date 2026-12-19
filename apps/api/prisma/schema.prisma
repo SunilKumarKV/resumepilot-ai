@@ -20,6 +20,9 @@ model User {
   passwordHash String         @map("password_hash")
   createdAt    DateTime       @default(now()) @map("created_at")
   updatedAt    DateTime       @updatedAt @map("updated_at")
+  platformAdmin Boolean @default(false) @map("platform_admin")
+  suspendedAt DateTime? @map("suspended_at")
+  feedback CandidateFeedback[]
   emailVerifiedAt DateTime? @map("email_verified_at")
   accountTokens AccountToken[]
   coverLetters CoverLetter[]
@@ -596,4 +599,66 @@ model AiProviderAttempt {
   @@unique([jobId, claim, fallback])
   @@index([createdAt])
   @@map("ai_provider_attempts")
+}
+
+enum FeedbackState {
+  open
+  inReview
+  resolved
+}
+
+model CandidateFeedback {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  content String @db.VarChar(2000)
+  state FeedbackState @default(open)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([state, createdAt, id])
+  @@map("candidate_feedback")
+}
+
+model OperationsAudit {
+  id String @id @default(uuid()) @db.Uuid
+  actorId String? @map("actor_id") @db.Uuid
+  action String @db.VarChar(40)
+  target String @db.VarChar(80)
+  detail Json
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt, id])
+  @@map("operations_audit")
+}
+
+model OperationsFlag {
+  key String @id @db.VarChar(40)
+  enabled Boolean
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("operations_flags")
+}
+
+model ApiRequestHour {
+  hour DateTime @id
+  requests BigInt @default(0)
+  clientErrors BigInt @default(0) @map("client_errors")
+  serverErrors BigInt @default(0) @map("server_errors")
+
+  @@map("api_request_hours")
+}
+
+model AiEvaluationRun {
+  id String @id @default(uuid()) @db.Uuid
+  task String @db.VarChar(40)
+  model String @db.VarChar(100)
+  promptVersion String @map("prompt_version") @db.VarChar(50)
+  passed Boolean
+  successfulFixtures Int @map("successful_fixtures")
+  totalFixtures Int @map("total_fixtures")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([task, createdAt, id])
+  @@map("ai_evaluation_runs")
 }

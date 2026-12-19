@@ -17,6 +17,7 @@ const policies = {
   verify: [30, 10, 900],
   resend: [20, 3, 900],
   account: [40, 12, 60],
+  feedback: [30, 5, 900],
   upload: [60, 30, 60],
   ai: [120, 40, 60],
 } as const;

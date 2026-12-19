@@ -1,3 +1,4 @@
+import { AdminModule } from "./admin/admin.module.js";
 import { SharesModule } from "./privacy/shares.module.js";
 import { APP_FILTER } from "@nestjs/core";
 import { ErrorMonitor } from "./error-monitor.js";
@@ -22,6 +23,6 @@ import { ResumesModule } from "./resumes/resumes.module.js";
 
 @Module({
   providers: [{ provide: APP_FILTER, useClass: ErrorMonitor }],
-  imports: [OpenApiModule, SharesModule, DocumentsModule, InboxModule, EnvironmentModule, HealthModule, AccountsModule, ProfilesModule, ResumesModule, AnalysisModule, JobsModule, MatchingModule, HistoryModule, ApplicationsModule, PlacementModule, DashboardModule, JobAlertsModule],
+  imports: [AdminModule, OpenApiModule, SharesModule, DocumentsModule, InboxModule, EnvironmentModule, HealthModule, AccountsModule, ProfilesModule, ResumesModule, AnalysisModule, JobsModule, MatchingModule, HistoryModule, ApplicationsModule, PlacementModule, DashboardModule, JobAlertsModule],
 })
 export class AppModule {}
