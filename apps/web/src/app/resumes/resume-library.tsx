@@ -324,7 +324,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
             </dl>
           </section>}
           <ReadabilityPanel readiness={preview.readiness} format={preview.format} />
-          <div id="resume-analysis"><AnalysisPanel key={preview.id} resumeId={preview.id} /></div>
+          <div id="resume-analysis"><AnalysisPanel key={preview.id} resumeId={preview.id} extractedText={preview.extractedText} /></div>
         </section>
       )}
     </>

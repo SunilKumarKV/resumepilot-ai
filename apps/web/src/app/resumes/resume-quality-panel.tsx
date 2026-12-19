@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Button } from "../../components/ui/button";
+import { Tabs } from "../../components/ui/tabs";
+import { WritingQualityPanel } from "./writing-quality/panel";
 import { candidateApi } from "../../lib/candidate-api";
 
 export type Quality = {
@@ -15,8 +17,9 @@ export type EditorialSuggestion = {
 };
 type EditorialReview = { suggestions: EditorialSuggestion[]; editVersion: number };
 
-export function ResumeQualityPanel({ quality, resumeId, provider, editVersion, editing, readOnly, onReview }: {
+export function ResumeQualityPanel({ quality, resumeId, provider, editVersion, editing, readOnly, onReview, extractedText }: {
   quality: Quality; resumeId: string; provider: "fake" | "gemini" | "disabled"; editVersion: number; editing: boolean; readOnly?: boolean;
+  extractedText: string;
   onReview: (suggestion: EditorialSuggestion) => void;
 }) {
   const [pending, setPending] = useState(false);
@@ -39,9 +42,8 @@ export function ResumeQualityPanel({ quality, resumeId, provider, editVersion, e
     }
   }
 
-  return <section aria-labelledby="resume-quality-title" className="mt-6 space-y-4 rounded-xl border border-border p-4">
+  const scored = <div className="space-y-4">
     <div>
-      <h3 id="resume-quality-title" className="text-xl font-semibold">Resume Quality</h3>
       <p className="text-sm text-ink-muted">Content rubric {quality.version} · Separate from ATS Readiness and Job Match</p>
       <p className="mt-2 text-lg font-semibold">{quality.score === null ? "Insufficient data" : `${quality.score}/100`}</p>
       <p className="text-sm">Assessment coverage {quality.coverage}/100 · {quality.points.toFixed(1)} points earned</p>
@@ -87,5 +89,12 @@ export function ResumeQualityPanel({ quality, resumeId, provider, editVersion, e
         </li>)}
       </ul>}
     </div>
+  </div>;
+  return <section aria-labelledby="resume-quality-title" className="mt-6 space-y-4 rounded-xl border border-border p-4">
+    <h3 id="resume-quality-title" className="text-xl font-semibold">Resume Quality</h3>
+    <Tabs label="Resume quality views" items={[
+      { value: "rubric", label: "Content score", content: scored },
+      { value: "writing", label: "Writing advisory", content: <WritingQualityPanel text={extractedText} /> },
+    ]} />
   </section>;
 }
