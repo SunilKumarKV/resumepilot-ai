@@ -22,7 +22,7 @@ test("platform operations enforce access, transactional account changes, audited
   let cell;
   t.after(async () => {
     try {
-      await db.billingEvent.deleteMany({ where: { provider: "fake", reference: billingReference } });
+      await db.billingEvent.deleteMany({ where: { provider: "stripe", reference: billingReference } });
       await db.operationsAudit.deleteMany({ where: { actorId: { in: ids } } });
       await db.aiEvaluationRun.deleteMany({ where: { id: { in: evaluationIds } } });
       if (cell) await db.placementCell.delete({ where: { id: cell.id } });
@@ -101,9 +101,9 @@ test("platform operations enforce access, transactional account changes, audited
   assert.equal((await send(`/admin/feedback/${entry.id}`, { ...admin, method: "PATCH", data: { state: "resolved" } })).status, 204);
   assert.equal((await db.candidateFeedback.findUnique({ where: { id: entry.id } })).state, "resolved");
   await db.billingEvent.create({ data: {
-    provider: "fake", reference: billingReference, category: "reconciliation_unavailable", finishedAt: new Date(),
+    provider: "stripe", reference: billingReference, category: "reconciliation_unavailable", finishedAt: new Date(),
   } });
-  const retry = `/admin/subscriptions/events/fake/${billingReference}/retry`;
+  const retry = `/admin/subscriptions/events/stripe/${billingReference}/retry`;
   assert.equal((await send(retry, { ...candidateA, method: "POST" })).status, 403);
   assert.equal((await send(retry, { ...admin, method: "POST" })).status, 204);
   assert.equal(await db.operationsAudit.count({ where: { actorId: admin.id, action: "billing_reconciliation_retry" } }), 1);

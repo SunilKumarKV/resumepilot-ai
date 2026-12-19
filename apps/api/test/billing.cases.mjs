@@ -31,7 +31,7 @@ test("Free defaults, atomic usage, verified reconciliation, cancellation, and ac
   const events = [];
   t.after(async () => {
     try {
-      await db.billingEvent.deleteMany({ where: { provider: "fake", reference: { in: events } } });
+      await db.billingEvent.deleteMany({ where: { reference: { in: events } } });
       await db.user.deleteMany({ where: { id: { in: users } } });
     } finally { await app.close(); }
   });
@@ -83,12 +83,20 @@ test("Free defaults, atomic usage, verified reconciliation, cancellation, and ac
     const input = JSON.stringify({ id, subscription: row.id, at, state, until });
     return { method: "POST", input, headers: { "x-fake-signature": hmac("resumepilot-local-billing-fixture", input) } };
   }
+  const disabledReference = randomUUID();
+  events.push(disabledReference);
+  await db.billingEvent.create({ data: { provider: "stripe", reference: disabledReference, availableAt: new Date(0) } });
   const signed = event("active", now, periodEnd);
   assert.equal((await request("/billing/webhooks/fake", { ...signed, headers: {} })).status, 400);
   assert.equal((await request("/billing/webhooks/fake", signed)).status, 204);
   assert.equal((await request("/billing/webhooks/fake", signed)).status, 204);
   assert.equal(await billing.processOne(), true);
   assert.equal(await billing.processOne(), false);
+  const disabled = await db.billingEvent.findUniqueOrThrow({
+    where: { provider_reference: { provider: "stripe", reference: disabledReference } },
+  });
+  assert.equal(disabled.attempts, 0);
+  assert.equal(disabled.finishedAt, null);
   assert.equal((await quota.status(payer.id)).plan, "Premium");
   assert.equal((await quota.status(payer.id)).remaining, 8);
 
