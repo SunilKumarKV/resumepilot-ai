@@ -23,6 +23,7 @@ model User {
   platformAdmin Boolean @default(false) @map("platform_admin")
   suspendedAt DateTime? @map("suspended_at")
   feedback CandidateFeedback[]
+  workflows ApplicationWorkflow[]
   billingSubscriptions BillingSubscription[]
   aiAllowance AiAllowance[]
   emailVerifiedAt DateTime? @map("email_verified_at")
@@ -128,6 +129,8 @@ model Resume {
   savedAnalyses SavedAnalysis[]
   applications  Application[]
   mockInterviews MockInterview[]
+  sourceWorkflows ApplicationWorkflow[] @relation("WorkflowSource")
+  activeWorkflows ApplicationWorkflow[] @relation("WorkflowActive")
   analysisJobs ResumeAnalysisJob[]
   createdAt     DateTime @default(now()) @map("created_at")
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -744,4 +747,64 @@ model BillingEvent {
   @@id([provider, reference])
   @@index([finishedAt, availableAt])
   @@map("billing_events")
+}
+
+enum WorkflowStepKind {
+  tailoring
+  interview
+  career
+}
+
+enum WorkflowStepState {
+  queued
+  running
+  failed
+  completed
+  skipped
+}
+
+model ApplicationWorkflow {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  requestId String @map("request_id") @db.Uuid
+  sourceResumeId String @map("source_resume_id") @db.Uuid
+  resumeId String @map("resume_id") @db.Uuid
+  jobId String @map("job_id") @db.Uuid
+  jobSource SavedJobSource @map("job_source")
+  revision String @db.Char(64)
+  cancelledAt DateTime? @map("cancelled_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceResume Resume @relation("WorkflowSource", fields: [sourceResumeId], references: [id], onDelete: Cascade)
+  resume Resume @relation("WorkflowActive", fields: [resumeId], references: [id], onDelete: Cascade)
+  steps ApplicationWorkflowStep[]
+
+  @@unique([userId, requestId])
+  @@index([userId, createdAt, id])
+  @@index([sourceResumeId])
+  @@index([resumeId])
+  @@map("application_workflows")
+}
+
+model ApplicationWorkflowStep {
+  id String @id @default(uuid()) @db.Uuid
+  workflowId String @map("workflow_id") @db.Uuid
+  kind WorkflowStepKind
+  state WorkflowStepState @default(queued)
+  revision String @db.Char(64)
+  provider String? @db.VarChar(10)
+  attempts Int @default(0)
+  availableAt DateTime @default(now()) @map("available_at")
+  leaseToken String? @map("lease_token") @db.Uuid
+  leaseUntil DateTime? @map("lease_until")
+  error String? @db.VarChar(40)
+  result Json?
+  savedResumeId String? @map("saved_resume_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  workflow ApplicationWorkflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@unique([workflowId, kind, revision])
+  @@index([state, availableAt])
+  @@index([state, leaseUntil])
+  @@map("application_workflow_steps")
 }

@@ -16,6 +16,7 @@
     "db:deploy": "prisma migrate deploy",
     "jobs:sync-fixture": "node --env-file-if-exists=../../.env dist/jobs/sync-fixture.js",
     "ai:evaluate": "node --env-file-if-exists=../../.env dist/analysis/evaluation/run.js",
+    "ai:evaluate:workflow": "node --env-file-if-exists=../../.env --test --test-name-pattern='synthetic workflow' test/background-analysis.test.mjs",
     "ai:usage": "node --env-file-if-exists=../../.env dist/analysis/report-usage.js",
     "analysis:worker": "node --env-file-if-exists=../../.env dist/analysis/run-worker.js",
     "alerts:run": "node --env-file-if-exists=../../.env dist/job-alerts/run.js",

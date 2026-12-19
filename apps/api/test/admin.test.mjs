@@ -16,7 +16,11 @@ test("platform operations enforce access, transactional account changes, audited
   const origin = app.get((await import("../dist/config/environment.js")).API_ENVIRONMENT).WEB_ORIGIN;
   const ids = [];
   const oldFlag = await db.operationsFlag.findUnique({ where: { key: "candidateFeedback" } });
-  const fixtureDate = new Date("2020-04-08T12:00:00.000Z");
+  // Keep the historical fixture inside the worker's seven-day retention window.
+  const now = Date.now();
+  const fixtureDate = new Date(now - 2 * 86_400_000);
+  const fixtureDay = fixtureDate.toISOString().slice(0, 10);
+  const emptyDay = new Date(now - 3 * 86_400_000).toISOString().slice(0, 10);
   const evaluationIds = [];
   const billingReference = randomUUID();
   let cell;
@@ -131,7 +135,7 @@ test("platform operations enforce access, transactional account changes, audited
     successfulFixtures: 2, totalFixtures: 2, createdAt: fixtureDate,
   } });
   evaluationIds.push(evaluation.id);
-  const response = await send("/admin/metrics?from=2020-04-08&to=2020-04-08&task=resume%20analysis", admin);
+  const response = await send(`/admin/metrics?from=${fixtureDay}&to=${fixtureDay}&task=resume%20analysis`, admin);
   assert.equal(response.status, 200);
   const report = await response.json();
   assert.deepEqual(report.ai, { calls: 2, measuredLatencyCalls: 2, meanMs: 150, knownTokens: 20,
@@ -142,7 +146,7 @@ test("platform operations enforce access, transactional account changes, audited
   assert.equal(report.failures[0].category, "unknown");
   assert.equal(report.evaluations[0].id, evaluation.id);
   assert.doesNotMatch(JSON.stringify(report), /private@example|private-file|Private resume text|resumeId/);
-  const empty = await send("/admin/metrics?from=2020-04-07&to=2020-04-07", admin).then((res) => res.json());
+  const empty = await send(`/admin/metrics?from=${emptyDay}&to=${emptyDay}`, admin).then((res) => res.json());
   assert.equal(empty.ai.calls, 0);
   assert.equal(empty.ai.knownUsd, null);
   assert.equal(empty.api, null);

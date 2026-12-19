@@ -22,7 +22,7 @@ export const jobFields = {
 export function ownedResume(db: Prisma.TransactionClient, id: string, userId: string) {
   return db.resume.findUnique({
     where: { id, userId },
-    select: { fileName: true, createdAt: true, analysis: {
+    select: { fileName: true, createdAt: true, archivedAt: true, builderDraft: true, editorRevision: true, analysis: {
       select: { extraction: true, edits: true, editVersion: true, extractedAt: true },
     } },
   });

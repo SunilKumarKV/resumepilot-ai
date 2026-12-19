@@ -856,3 +856,48 @@ failed renewal, and cancellation independently with test accounts for each
 provider before enabling hosted sandbox offers.
 
 For release smoke, load, backup, restore, and rollback commands, see the [release operations runbook](docs/release-operations.md).
+
+## Application preparation
+
+Open **Prepare an application** from Compare. Choose a saved resume or
+published builder version and a private, practice, or eligible live job.
+If the resume profile is missing, the plan links to resume analysis and
+candidate review. Private jobs can be reviewed or analyzed in Jobs. Match
+evidence uses the existing deterministic scorer and consumes no AI allowance.
+
+The plan lists selected evidence and a separate approval for tailoring,
+interview practice, and a career learning plan. Each approved step reserves
+one AI request. Retries and recovery carry the original reservation. The
+existing analysis worker runs these steps. It rechecks current ownership,
+job visibility, provider choice, and the approved revision. Cancellation
+skips queued work and discards results from in-flight work. A failed step
+can be retried up to the three-claim limit without rerunning completed steps.
+
+Tailoring produces grounded suggestions for candidate review. Select the
+suggestions to keep and explicitly publish a new, immutable version through
+the resume builder. The workflow switches to that version, and subsequent
+approvals use its profile. The original remains available. Deleting a plan
+removes its suggestions and practice results. Versions the candidate published
+into the resume library have their normal resume lifecycle. Deleting the
+source or active resume, or deleting the account, removes the workflow.
+
+Use fake AI for the synthetic demo and evaluation. Apply the database
+migration before starting the API and worker. For a manual demo, run
+`pnpm --filter @resumepilot/api analysis:worker` alongside the apps.
+Run the automated evaluation and browser smoke on an isolated test database.
+The evaluation advances the queue itself, and Playwright starts its own worker.
+
+```bash
+pnpm --filter @resumepilot/api db:deploy
+pnpm --filter @resumepilot/api db:seed
+API_INTERNAL_ORIGIN=http://127.0.0.1:44009 pnpm build
+pnpm --filter @resumepilot/api ai:evaluate:workflow
+pnpm test:e2e e2e/preparation.spec.mjs
+```
+
+For the demo, choose a resume with reviewed skills and a project, open the
+plan against a job, inspect the match evidence, approve Tailoring, accept
+one suggestion, publish a version, and approve Interview practice. Refresh
+to reopen the steps and answers. The fake-provider evaluation tests
+grounded valid recipes and rejected unsupported recipes, plus the approval
+boundary and review-to-save flow. It also runs within the API suite in CI.

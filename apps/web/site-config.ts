@@ -4,6 +4,7 @@ export const siteDescription = "Analyze your resume, compare it with a job descr
 export const publicPages = ["/", "/sample-comparison"] as const;
 
 export const privateRoutes = [
+  "/preparation",
   "/admin",
   "/shared-resume", "/data-privacy",
   "/cover-letters", "/resume-editor", "/notifications",

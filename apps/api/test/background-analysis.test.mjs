@@ -5,6 +5,7 @@ import "reflect-metadata";
 // These cases drive the same local queue explicitly. Keep their workers sequential.
 import "./ai-usage.cases.mjs";
 import "./billing.cases.mjs";
+import "./workflows.cases.mjs";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "../dist/app.module.js";
 import { configureApi } from "../dist/openapi/versioning.js";

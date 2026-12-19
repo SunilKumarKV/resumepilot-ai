@@ -588,3 +588,22 @@ baseline counts remain intact.
 See [release evidence](release-candidate-pr37.md) for measurements, blockers,
 and environment details. The [runbook](release-operations.md) contains
 the load, backup, restore, smoke, and rollback commands.
+
+## Changes in PR 38
+
+Original baseline counts remain intact.
+
+| ID | Current evidence |
+| --- | --- |
+| 224 | Partial. A durable typed workflow orchestrates existing task-specific services after candidate approval. Independent autonomous agents or agent-to-agent delegation are absent. |
+| 225 | Implemented in the existing resume analyzer and queue. Preparation links missing profiles to analysis and review, then picks up the reviewed revision. |
+| 226 | Implemented in the existing Jobs analyzer and review form. Preparation reuses saved job requirements; job analysis remains a linked review workflow. |
+| 227 | Implemented. Tailoring verifies references, and approved suggestions publish an immutable builder snapshot. |
+| 228 | Implemented. The Career Assistant produces a time-bounded plan from reviewed job requirements and the match gaps. |
+| 229 | Implemented. Interview questions ground prompts in the selected job and up to two reviewed projects from the selected version. |
+| 230 | Implemented. Persisted plan, step states, lease recovery, cancellation fencing, and per-step retries. |
+| 231 | Implemented. Candidate approval controls AI dispatch and version publishing. Source changes require fresh review. |
+| 232 | Implemented. Match evidence and targeted career tasks reuse verified job and resume context. |
+| 233 | Implemented in this workflow for reviewed resume evidence, tailored versions, and subsequent interview practice. |
+| 234 | Partial. Learning plans use selected-job gaps. Hosted salary and labor-market sources are outside this workflow. |
+| 235 | Implemented for deterministic workflow fixtures in the API suite and the dedicated evaluation command. Live model quality remains unverified. |
