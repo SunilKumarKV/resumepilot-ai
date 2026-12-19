@@ -18,6 +18,7 @@ import type { ResumeAiProvider } from "./providers.js";
 import { MockInterviewsController } from "./mock-interviews.controller.js";
 
 import { CareerController } from "../career/career.controller.js";
+import { CareerThreadsController } from "../career/career-threads.controller.js";
 
 import { AnalysisJobs, AnalysisJobsController } from "./analysis-jobs.js";
 
@@ -113,7 +114,7 @@ class InterviewPracticeController {
 @Module({
   imports: [AccountsModule, DatabaseModule, SemanticModule],
   exports: [AnalysisService, AnalysisJobs],
-  controllers: [AnalysisController, InterviewPracticeController, MockInterviewsController, CareerController, AnalysisJobsController],
+  controllers: [AnalysisController, InterviewPracticeController, MockInterviewsController, CareerController, CareerThreadsController, AnalysisJobsController],
   providers: [
     AnalysisService, AnalysisJobs, TrackedExtraction,
     {
