@@ -5,6 +5,8 @@ import { dashboardRequest } from "../dashboard/history-api";
 import { AlertPreference } from "./alert-preference";
 import { SettingsForm, type AccountDetails } from "./settings-form";
 
+import { FeedbackForm } from "./feedback-form";
+
 export const metadata: Metadata = { title: "Account settings" };
 
 export default async function SettingsPage() {
@@ -15,5 +17,6 @@ export default async function SettingsPage() {
       : <RetryPanel message="Account settings could not be loaded." />}
     {preference ? <AlertPreference verified={preference.verified} initial={preference.emailEnabled} />
       : <RetryPanel message="Notification preferences could not be loaded." />}
+    <FeedbackForm />
   </AccountLayout>;
 }

@@ -700,3 +700,63 @@ live Gemini verification remain deployment checks.
 The labeled synthetic fixture returned **1 of 3** relevant listings in the
 keyword top five and **3 of 3** in the hybrid top five. Closed, expired, and
 restricted listings were excluded. The result measures this fixture only.
+
+## Platform administration
+
+Apply the committed migration, register an operator account, and run the
+provisioning command with the target database configured. Run this command from
+a trusted operator shell with database access. Verify control of the account
+before granting it access.
+
+```bash
+pnpm --filter @resumepilot/api db:deploy
+pnpm --filter @resumepilot/api admin:provision operator@example.test
+```
+
+Sign in normally and open **Platform operations** from the account menu, or
+visit `/admin`. Platform admin and campus roles are separate. Account status
+changes require a reason category. Suspension revokes sessions and blocks new
+sign-ins. The last active platform admin cannot be suspended or delete their
+account. Provisioning, status changes, feedback state changes, and flag changes
+record actor, target, timestamp, and structured change details. CLI events have
+an operator-source marker and no web session actor.
+
+Candidates submit feedback in Account settings. Only platform admins can read
+the review queue. Account deletion removes the candidate's feedback content.
+The `candidateFeedback` flag pauses new submissions while preserving the
+review queue. The Admin page lists the registered and active prompt versions.
+Change templates in the checked-in prompt registry and deploy them with a
+version bump. Model overrides still use the existing environment configuration.
+
+### Operations metrics
+
+| Measure | Definition |
+| --- | --- |
+| Analysis volume | Retained logical jobs created in the inclusive UTC date range, grouped by current outcome. Reused results are counted separately from provider attempts. |
+| Queue depth | Jobs currently queued or running, regardless of the selected dates. |
+| Failed jobs | Up to 20 most recent failures finished in the date range, showing job ID, safe category, task and attempt count. |
+| API volume and errors | Completed HTTP responses grouped into UTC hours, including health and admin traffic. The 5xx rate divides 5xx responses by all recorded responses. 4xx responses are shown separately. |
+| AI telemetry | Resume-analysis provider attempts created in the window, including retries and fallback. Mean latency uses measured attempts only. Tokens and estimated USD show known subtotals and missing-attempt counts. |
+| Activity | Retained accounts, resumes, saved reports, and tracked applications created in the window. |
+| Service health | The responding API and its current database readiness. Queue state describes work in progress. Independent worker and external provider uptime are unavailable here. |
+| Model evaluations | Up to 20 recorded synthetic evaluations in the window, with model, prompt version, fixture coverage, and result. |
+
+The default range is seven UTC calendar days ending today, with a 90-day query
+limit. The resume-analysis filter keeps queue and AI views and omits global API
+and product activity totals. Measurements without recorded data show as unavailable. API counters are buffered for five seconds and shared in
+PostgreSQL across API instances. An interrupted process or database write failure
+can lose a batch. Counters hold only response classes and totals, with no paths,
+headers, identities, or bodies. Configure operational table retention for your
+environment. No automatic retention policy is enabled for counters or the admin
+audit, and deleted source records follow the existing job and telemetry lifecycle.
+
+Run a synthetic evaluation with `--record` to show its aggregate result on the
+Admin page. Recording retains model, prompt version, check outcome, and fixture
+counts. The command defaults to the fake provider. Add `--gemini` only for an
+authorized live evaluation.
+
+```bash
+pnpm --filter @resumepilot/api build
+pnpm --filter @resumepilot/api ai:evaluate --record
+pnpm test:e2e e2e/admin-operations.spec.mjs
+```

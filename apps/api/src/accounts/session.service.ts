@@ -46,7 +46,7 @@ export class SessionService {
     const previousDigest = this.digest(request);
     await privateAccountWrite(() => this.database.$transaction(async (tx) => {
       const users = await tx.$queryRaw<{ id: string }[]>`
-        SELECT id FROM users WHERE id = ${userId}::uuid AND password_hash = ${passwordHash} AND email = ${email} FOR UPDATE
+        SELECT id FROM users WHERE id = ${userId}::uuid AND password_hash = ${passwordHash} AND email = ${email} AND suspended_at IS NULL FOR UPDATE
       `;
       if (!users.length) throw new UnauthorizedException("Invalid email or password.");
       await tx.session.deleteMany({
@@ -94,7 +94,7 @@ export class SessionService {
     if (!tokenDigest) return undefined;
 
     const session = await this.database.session.findFirst({
-      where: { tokenDigest, expiresAt: { gt: new Date() } },
+      where: { tokenDigest, expiresAt: { gt: new Date() }, user: { suspendedAt: null } },
       select: { user: { select: { id: true, email: true } } },
     });
     return session?.user;

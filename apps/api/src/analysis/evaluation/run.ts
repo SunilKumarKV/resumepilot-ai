@@ -1,3 +1,5 @@
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../../generated/prisma/client.js";
 import { fixtures, unsupportedFixture } from "./fixtures.js";
 import { FakeResumeProvider, GeminiResumeProvider } from "../providers.js";
 import { fakeModel, prompts, resumeTask, selectedModel } from "../prompt-registry.js";
@@ -40,4 +42,15 @@ console.log(JSON.stringify({
   provider: provider.name, model, promptVersion: prompts[resumeTask].version, results,
   unsupportedRejection, invalidSchemaRejected, passed,
 }, null, 2));
+if (process.argv.slice(2).includes("--record")) {
+  if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required to record evaluation outcomes.");
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+  try {
+    await db.aiEvaluationRun.create({ data: {
+      task: resumeTask, model, promptVersion: prompts[resumeTask].version, passed,
+      successfulFixtures: results.filter((result) => result.valid && result.expectedFields && result.unsupported === 0).length,
+      totalFixtures: results.length,
+    } });
+  } finally { await db.$disconnect(); }
+}
 if (!passed) process.exitCode = 1;

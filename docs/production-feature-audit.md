@@ -498,3 +498,26 @@ The original baseline totals are unchanged. [Resume sharing and data lifecycle](
 | 135–136 | The [optional pgvector schema](../apps/api/prisma/vector-index.sql) supports source revisions, model versions, retries, and deletion. Local verification used pgvector 0.8.2. Hosted setup and live embeddings remain deployment checks. |
 | 137 | Hybrid search preserves existing filters and campus visibility, with keyword fallback. The [fixture evaluation](../apps/api/test/semantic-search.test.mjs) found 1 relevant top-five result with keywords and 3 with hybrid search. |
 | 138 | Career role exploration retrieves eligible listing excerpts, validates suggestion references, checks visibility again before returning citations, and handles sparse retrieval. |
+
+### PR 35 evidence for admin operations
+
+The original baseline counts remain as recorded above.
+
+| ID | Current evidence |
+| --- | --- |
+| 166 | Implemented. Private Admin page and NestJS platform-admin guard. Candidate and coordinator denial covered by API tests. |
+| 167 | Implemented. Paginated account directory, audited status changes, session revocation, suspended login denial, and last-admin guard. |
+| 168 | Pending PR 36. Subscription administration needs billing and entitlement models. |
+| 169 | Implemented for the retained resume analysis queue. Submission outcomes, reuse, and current queue depth. |
+| 170 | Implemented for instrumented background resume analysis. Attempts, latency, token counts, estimated cost, and unknown counts. Other AI tasks lack attempt telemetry. |
+| 171 | Implemented. Shared hourly API response counts, 4xx and 5xx counts, and 5xx rate. Production volume and retention require deployment verification. |
+| 172 | Implemented for resume analysis. Failure list shows job IDs, safe categories, timestamps, and attempts. |
+| 173 | Implemented as aggregate activity counts for retained accounts, resumes, reports, and applications. |
+| 174 | Partial. API and database health with check timestamps. Independent worker and provider probes are pending. |
+| 175 | Implemented for recorded synthetic evaluations by model and prompt version. Live provider and production evaluation scheduling remain unverified. |
+| 176 | Implemented. Candidate submission, private review queue and audited status changes, with account-deletion cleanup. |
+| 177 | Implemented as a read-only registry view and a reviewed code/deployment workflow for prompt changes. |
+| 178 | Implemented for the feedback-intake flag. Allowlisted writes record before/after state, actor, and timestamp. |
+
+Reproduce with the API admin regression, the Admin Playwright smoke test, and
+the evaluation recording command documented in the README.
