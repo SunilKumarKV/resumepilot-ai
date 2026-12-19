@@ -97,6 +97,8 @@ const nextConfig: NextConfig = {
       "/compare",
       "/keyword-insertion",
       "/keyword-insertion/publish",
+      "/skills-optimizer",
+      "/skills-optimizer/publish",
       "/compare-jobs",
       "/rank-resumes",
       "/resumes/:id/analysis/tailoring",

@@ -11,6 +11,7 @@ import { buildComparison, comparisonInput, effectiveProfile, jobFields, ownedRes
 import { compareVersions, versionInput } from "./versions.js";
 import { LiveRecommendationsController } from "./live-recommendations.controller.js";
 import { KeywordInsertionController } from "./keyword-insertion.controller.js";
+import { SkillsOptimizerController } from "./skills-optimizer.controller.js";
 import { rankCatalog } from "./recommendations.js";
 
 import { compareShortlist, rankResumes, resumeRankingInput, shortlistInput } from "./shortlist.js";
@@ -95,6 +96,6 @@ class MatchingController {
 
 @Module({
   imports: [AccountsModule, DatabaseModule],
-  controllers: [MatchingController, LiveRecommendationsController, KeywordInsertionController],
+  controllers: [MatchingController, LiveRecommendationsController, KeywordInsertionController, SkillsOptimizerController],
 })
 export class MatchingModule {}
