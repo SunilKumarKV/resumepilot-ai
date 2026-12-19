@@ -10,6 +10,7 @@ import { DatabaseModule, DatabaseService } from "../database/database.module.js"
 import { buildComparison, comparisonInput, effectiveProfile, jobFields, ownedResume } from "./comparison.js";
 import { compareVersions, versionInput } from "./versions.js";
 import { LiveRecommendationsController } from "./live-recommendations.controller.js";
+import { KeywordInsertionController } from "./keyword-insertion.controller.js";
 import { rankCatalog } from "./recommendations.js";
 
 import { compareShortlist, rankResumes, resumeRankingInput, shortlistInput } from "./shortlist.js";
@@ -94,6 +95,6 @@ class MatchingController {
 
 @Module({
   imports: [AccountsModule, DatabaseModule],
-  controllers: [MatchingController, LiveRecommendationsController],
+  controllers: [MatchingController, LiveRecommendationsController, KeywordInsertionController],
 })
 export class MatchingModule {}

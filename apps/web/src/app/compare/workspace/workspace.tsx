@@ -3,6 +3,7 @@
 import { toast } from "sonner";
 import { Check, Clock3, X } from "lucide-react";
 import { InlineDiff } from "../../../components/ui/inline-diff";
+import { KeywordReview } from "./keyword-review";
 import { Button } from "../../../components/ui/button";
 import { EmptyState } from "../../../components/ui/empty-state";
 
@@ -96,6 +97,7 @@ export function Tailoring({ selection }: { selection: Selection }) {
 
   return <section className="mt-5 rounded-xl border border-border p-4" aria-labelledby="tailoring-title">
     <h2 id="tailoring-title" className="text-xl font-semibold">Tailor this resume for the job</h2>
+    <KeywordReview selection={selection} />
     <label className="my-3 block">
       <input type="checkbox" className="mr-2" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
       I agree to send relevant job requirements and reviewed skills, project and work facts to the configured AI provider.

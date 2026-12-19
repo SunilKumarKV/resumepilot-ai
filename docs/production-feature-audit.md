@@ -8,9 +8,9 @@ Current evidence: `d9d4e8fe3a00e03860b289d6204001542eb6aded` (PR 38 merged), wit
 
 | Current status | Items | Meaning |
 | --- | ---: | --- |
-| Verified | 175 | Implementation and observed evidence for the named scope. |
+| Verified | 177 | Implementation and observed evidence for the named scope. |
 | Implemented but unverified | 5 | Implementation exists; a named real adapter or deployment check is still pending. |
-| Partial | 39 | A narrower capability exists. The row names the uncovered behavior. |
+| Partial | 37 | A narrower capability exists. The row names the uncovered behavior. |
 | Missing | 4 | The named capability is absent. |
 | Blocked | 12 | Verification or activation depends on unavailable external access or data. |
 | Total | 235 | IDs 1–235 each occur once in this master checklist. |
@@ -44,7 +44,7 @@ Baseline totals: 85 implemented in code, 56 partial, 88 missing, 6 requiring env
 | 15 | AI-based resume analysis | Implemented in code | Verified | Synthetic AI extraction and review work through the fake provider and durable queue. [Analysis service](../apps/api/src/analysis/analysis.service.ts), [Analysis tests](../apps/api/test/analysis.test.mjs) |
 | 16 | Resume quality scoring (0–100) | Partial | Verified | The separate versioned quality rubric computes a score and handles insufficient evidence. [Quality rubric](../apps/api/src/analysis/resume-quality.ts), [Quality and evidence tests](../apps/api/test/resume-quality.test.mjs) |
 | 17 | ATS compatibility scoring | Implemented in code | Verified | ATS Readiness reports extracted-text signals, assessment coverage and weighted results. [Readiness rubric](../apps/api/src/resumes/readiness.ts), [Resume tests](../apps/api/test/resumes.test.mjs) |
-| 18 | Keyword optimization analysis | Partial | Partial | Reviewed keywords show matching evidence and gaps. There is no systematic keyword rewrite or insertion pass. [Reviewed evidence](../apps/api/src/matching/reviewed-evidence.ts), [Quality and evidence tests](../apps/api/test/resume-quality.test.mjs) |
+| 18 | Keyword optimization analysis | Partial | Verified | Tailoring compares the job’s required, preferred and reviewed keywords with existing resume wording. It offers evidence-backed Skills aliases and asks for evidence when unsupported. [Keyword rules](../apps/api/src/matching/keyword-insertion.ts), [API tests](../apps/api/test/keyword-insertion.test.mjs) |
 | 19 | Missing skills identification | Implemented in code | Verified | Scored requirements without supported resume evidence remain visible as skill gaps. [Gap policy](../apps/api/src/matching/gaps.ts), [Matching and recommendation tests](../apps/api/test/matching.test.mjs) |
 | 20 | Grammar and spelling detection | Missing | Partial | Editorial categories flag selected grammar patterns. Comprehensive spelling and grammar detection is absent. [Quality rubric](../apps/api/src/analysis/resume-quality.ts), [Quality and evidence tests](../apps/api/test/resume-quality.test.mjs) |
 | 21 | Weak sentence identification | Missing | Partial | Selected weak wording patterns are flagged. General sentence-level assessment is absent. [Quality rubric](../apps/api/src/analysis/resume-quality.ts), [Quality and evidence tests](../apps/api/test/resume-quality.test.mjs) |
@@ -98,7 +98,7 @@ Baseline totals: 85 implemented in code, 56 partial, 88 missing, 6 requiring env
 | 54 | AI-generated professional summary | Implemented in code | Verified | Grounded tailoring can draft a professional summary from a verified resume fact. [Tailoring validator](../apps/api/src/analysis/tailoring.ts), [Matching and recommendation tests](../apps/api/test/matching.test.mjs) |
 | 55 | Job-specific resume rewriting | Implemented in code | Verified | Job-specific wording is generated from selected evidence and saved separately. [Tailoring validator](../apps/api/src/analysis/tailoring.ts), [Matching and recommendation tests](../apps/api/test/matching.test.mjs) |
 | 56 | Experience bullet point optimization | Implemented in code | Verified | Project and role bullets reference supplied facts rather than invented accomplishments. [Tailoring validator](../apps/api/src/analysis/tailoring.ts), [Matching and recommendation tests](../apps/api/test/matching.test.mjs) |
-| 57 | ATS-friendly keyword insertion suggestions | Partial | Partial | The matcher identifies evidenced and unevidenced keywords. There is no reviewed ATS keyword insertion action. [Reviewed evidence](../apps/api/src/matching/reviewed-evidence.ts), [Quality and evidence tests](../apps/api/test/resume-quality.test.mjs) |
+| 57 | ATS-friendly keyword insertion suggestions | Partial | Verified | Candidates can accept or reject a supported alias replacement before publishing a new version. The save endpoint rejects unsupported keywords. [Keyword API](../apps/api/src/matching/keyword-insertion.controller.ts), [API tests](../apps/api/test/keyword-insertion.test.mjs), [Mobile tailoring smoke](../e2e/keyword-insertion.spec.mjs) |
 | 58 | Skills section optimization | Missing | Partial | Relevant skills can ground tailoring. A dedicated skills-section curation and reordering assistant is absent. [Tailoring validator](../apps/api/src/analysis/tailoring.ts), [Matching and recommendation tests](../apps/api/test/matching.test.mjs) |
 | 59 | Project description enhancement | Implemented in code | Verified | Project Coach turns candidate-confirmed contributions into draft bullets and validates references. [Project Coach](../apps/api/src/analysis/project-coach.ts), [Project Coach tests](../apps/api/test/project-coach.test.mjs) |
 | 60 | Achievement quantification suggestions | Partial | Partial | Verified metrics can be used and missing results prompt for clarification. There is no workflow to calculate or validate new metrics independently. [Project Coach](../apps/api/src/analysis/project-coach.ts), [Project Coach tests](../apps/api/test/project-coach.test.mjs) |
