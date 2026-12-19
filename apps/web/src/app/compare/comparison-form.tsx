@@ -17,6 +17,8 @@ import type { MatchResult } from "../../components/match-result";
 import { TrackApplication } from "../../components/track-application";
 import { SaveAnalysis } from "./save-analysis";
 
+import { SemanticRelevance } from "./semantic-relevance";
+
 export type ResumeOption = { id: string; fileName: string; createdAt: string; sourceResumeId?: string | null };
 export type JobOption = { id: string; title: string; company: string | null; practice?: boolean };
 
@@ -160,6 +162,8 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
             mode: "versions", resumeId: result.resume.id, jobId: result.job.id, jobSource: result.job.source,
           })}`}>Rank versions or tailor this resume</Link>
           <MatchResultView result={result} />
+          {result.job.source === "campus" && <SemanticRelevance key={`${result.resume.id}:${result.job.id}`}
+            resumeId={result.resume.id} jobId={result.job.id} />}
           <SaveAnalysis key={result.comparisonToken} result={result} onChanged={(updated, message) => {
             setResult((current) => current?.comparisonToken === result.comparisonToken ? updated : current);
             setError(message);

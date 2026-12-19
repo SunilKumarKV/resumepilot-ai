@@ -8,9 +8,12 @@ import type { SessionRequest } from "../accounts/session.service.js";
 import { validate } from "../accounts/validation.js";
 import { DatabaseService } from "../database/database.module.js";
 import { campusJobInput } from "../jobs/job-input.js";
-import { liveFilters, filteredCampusJobs } from "../jobs/live-filters.js";
+import { liveFilters, filteredCampusJobs, type LiveFilters } from "../jobs/live-filters.js";
 import { detailFields } from "../jobs/jobs.module.js";
 import { asCoordinator, campusJobWhere, placementId, utcDay } from "./access.js";
+
+import { RateLimit } from "../accounts/attempt-limit.js";
+import { SemanticSearch } from "../semantic/search.js";
 
 const campusFields = {
   ...detailFields, status: true, workMode: true, employmentType: true, applicationUrl: true,
@@ -22,7 +25,8 @@ const missingJob = () => new NotFoundException("Campus listing not found.");
 @Controller()
 @UseGuards(SessionGuard)
 export class CampusJobsController {
-  constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
+  constructor(@Inject(DatabaseService) private readonly db: DatabaseService,
+    @Inject(SemanticSearch) private readonly semantic: SemanticSearch) {}
 
   @Get("campus-jobs")
   @Header("Cache-Control", "private, no-store")
@@ -37,13 +41,40 @@ export class CampusJobsController {
   @Header("Cache-Control", "private, no-store")
   async discover(@Req() request: SessionRequest, @Query() query: unknown) {
     const { after, ...filters } = validate(pageInput, query);
-    const scope = await filteredCampusJobs(this.db, request.candidate.id, filters);
+    return this.keyword(request.candidate.id, filters, after);
+  }
+
+  private async keyword(userId: string, filters: LiveFilters, after?: string) {
+    const scope = await filteredCampusJobs(this.db, userId, filters);
     const size = 12;
     const rows = await this.db.campusJob.findMany({
       where: { ...scope, ...(after && { id: { gt: after } }) },
       orderBy: { id: "asc" }, take: size + 1, select: campusFields,
     });
     return { listings: rows.slice(0, size), next: rows.length > size ? rows[size - 1].id : null };
+  }
+
+  @Get("live-jobs/hybrid")
+  @RateLimit("ai")
+  @Header("Cache-Control", "private, no-store")
+  async hybrid(@Req() request: SessionRequest, @Query() query: unknown) {
+    const { page, after, ...filters } = validate(pageInput.extend({
+      page: z.string().regex(/^[1-9]\d{0,2}$/).transform(Number).optional(),
+    }), query);
+    const userId = request.candidate.id;
+    const size = 12;
+    const result = await this.semantic.withQuery(filters.q, async (tx, vector) => {
+      const rows = await this.semantic.rank(tx, userId, filters, size + 1, ((page ?? 1) - 1) * size, vector);
+      if (!rows) return null;
+      const ids = rows.slice(0, size).map(({ id }) => id);
+      const listings = await tx.campusJob.findMany({ where: { id: { in: ids } }, select: campusFields });
+      const byId = new Map(listings.map((job) => [job.id, job]));
+      return { mode: "hybrid", listings: ids.flatMap((id) => byId.get(id) ?? []), next: null,
+        nextPage: rows.length > size && (page ?? 1) < 999 ? (page ?? 1) + 1 : null };
+    });
+    if (result) return result;
+    const keyword = await this.keyword(userId, filters, after);
+    return { ...keyword, mode: "keyword", nextPage: null };
   }
 
   @Get("live-jobs/:id")

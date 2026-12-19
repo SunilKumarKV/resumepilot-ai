@@ -17,16 +17,19 @@ export default async function PlacementPage({ searchParams }: { searchParams: Pr
   const filters = readFilters(query);
   const params = new URLSearchParams(filters);
   const cursor = typeof query.after === "string" ? query.after : undefined;
-  const first = params.toString();
+  const hybrid = query.mode === "hybrid";
+  const page = hybrid && typeof query.page === "string" && /^[1-9]\d{0,2}$/.test(query.page) ? Number(query.page) : 1;
+  const first = new URLSearchParams({ ...filters, ...(hybrid && { mode: "hybrid" }) }).toString();
   if (cursor) params.set("after", cursor);
+  if (hybrid && page > 1) params.set("page", String(page));
   const [memberships, listings, searches] = await Promise.all([
-    placementRequest("/placement/memberships"), placementRequest(`/live-jobs?${params}`), placementRequest("/saved-job-searches"),
+    placementRequest("/placement/memberships"), placementRequest(`/live-jobs${hybrid ? "/hybrid" : ""}?${params}`), placementRequest("/saved-job-searches"),
   ]);
   if (!memberships?.ok || (!listings?.ok && listings?.status !== 400)) return (
     <AccountLayout title="Placement Cell"><RetryPanel message="Placement information could not be loaded." /></AccountLayout>
   );
   const cells: Membership[] = await memberships.json();
-  const { listings: jobs, next }: { listings: CampusJob[]; next: string | null } = listings.ok ? await listings.json() : { listings: [], next: null };
+  const { listings: jobs, next, nextPage, mode }: { listings: CampusJob[]; next: string | null; nextPage?: number | null; mode?: string } = listings.ok ? await listings.json() : { listings: [], next: null };
 
   return (
     <AccountLayout title="Placement Cell" wide>
@@ -40,8 +43,11 @@ export default async function PlacementPage({ searchParams }: { searchParams: Pr
         </ul>
       ) : <EmptyState message="Ask your placement coordinator for an invitation to join your campus." action={{ label: "Open Live Jobs", href: "#live-jobs" }} />}
       <h2 id="live-jobs" className="mt-6 text-xl font-semibold">Live Jobs</h2>
-      <form key={first} action="/placement#live-jobs"><LiveFilters filters={filters} /></form>
+      <form key={first} action="/placement#live-jobs"><LiveFilters filters={filters} hybrid={hybrid} /></form>
       <Link className={`${linkClass} mt-3 inline-block`} href="/recommendations/live">Live recommendations</Link>
+      {hybrid && listings.ok && <p role="status" className="mt-2 text-sm text-ink-muted">
+        {mode === "hybrid" ? "Showing keyword and semantic results." : "Showing keyword results while semantic search is unavailable."}
+      </p>}
       {!listings.ok && <p role="alert">Check the filter values and try again.</p>}
       {listings.ok && !jobs.length && <EmptyState message="No live jobs are available for these filters." action={{ label: "Paste a job description", href: "/jobs" }} />}
       {searches?.ok ? <SavedSearches initial={await searches.json()} filters={filters} />
@@ -52,8 +58,9 @@ export default async function PlacementPage({ searchParams }: { searchParams: Pr
         ))}
       </ul>
       <nav aria-label="Live jobs pages" className="mt-3 flex gap-4">
-        {cursor && <Link className={linkClass} href={`/placement?${first}#live-jobs`}>First page</Link>}
-        {next && <Link className={linkClass} href={`/placement?${new URLSearchParams({ ...filters, after: next })}#live-jobs`}>Next page</Link>}
+        {(cursor || page > 1) && <Link className={linkClass} href={`/placement?${first}#live-jobs`}>First page</Link>}
+        {next && <Link className={linkClass} href={`/placement?${new URLSearchParams({ ...filters, ...(hybrid && { mode: "hybrid" }), after: next })}#live-jobs`}>Next page</Link>}
+        {nextPage && <Link className={linkClass} href={`/placement?${new URLSearchParams({ ...filters, mode: "hybrid", page: String(nextPage) })}#live-jobs`}>Next page</Link>}
       </nav>
     </AccountLayout>
   );

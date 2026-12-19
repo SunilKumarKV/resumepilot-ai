@@ -21,6 +21,9 @@ export default function DataPrivacyPage() {
         <li>Tailoring, interview practice and cover letters send selected reviewed facts or excerpts and relevant job requirements.</li>
         <li>Job analysis sends the job description text you approve.</li>
       </ul>
+      <p>Hybrid job search uses the search terms you submit. Role exploration uses your question and excerpts from eligible listings.
+        If you request semantic relevance, the embedding provider receives only relevant reviewed skill names.
+        The job index stores listing embeddings. Resume vectors and private job descriptions stay outside it.</p>
       <p>Gemini receives these inputs when configured. The fake provider works locally. Each approved AI action records its purpose, provider, policy version and time, with no input text in that record. Queued resume analysis also stores model, prompt version, timings, outcomes and available token counts. These operational records do not contain prompts, resume text or provider responses.</p>
     </section>
     <section className="space-y-2">

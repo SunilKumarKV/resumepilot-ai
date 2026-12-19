@@ -489,3 +489,12 @@ The original baseline totals are unchanged. [Resume sharing and data lifecycle](
 | 135–138 | Embeddings, vector search and retrieval remain scheduled for PR 34. |
 | 139–141 | [Tracked extraction](../apps/api/src/analysis/tracked-extraction.ts) records calls separately from jobs, permits one consented same-provider fallback for transient failures, and reuses validated results only for matching owner-scoped input and configuration. Old results remain readable and deletion cascades through usage rows. |
 | 144–147 | The [synthetic evaluation](../apps/api/src/analysis/evaluation/run.ts) runs with the fake provider in CI. Worker metrics cover latency and count rejected unsupported evidence without sending text. The usage report separates reuse, retries, and known cost subtotals. Billing reconciliation, deployment rate configuration, live quality results, and accounting for other synchronous AI tasks remain open. |
+
+## Changes in PR 34
+
+| IDs | Implementation evidence |
+| --- | --- |
+| 48 | Compare offers a separate semantic relevance check using relevant reviewed skill names. The deterministic Job Match Score retains its existing policy. |
+| 135–136 | The [optional pgvector schema](../apps/api/prisma/vector-index.sql) supports source revisions, model versions, retries, and deletion. Local verification used pgvector 0.8.2. Hosted setup and live embeddings remain deployment checks. |
+| 137 | Hybrid search preserves existing filters and campus visibility, with keyword fallback. The [fixture evaluation](../apps/api/test/semantic-search.test.mjs) found 1 relevant top-five result with keywords and 3 with hybrid search. |
+| 138 | Career role exploration retrieves eligible listing excerpts, validates suggestion references, checks visibility again before returning citations, and handles sparse retrieval. |

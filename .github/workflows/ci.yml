@@ -13,12 +13,14 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       AI_PROVIDER: fake
+      JOB_EMBEDDINGS: fake
+      VERIFY_JOB_VECTOR: "true"
       API_INTERNAL_ORIGIN: http://127.0.0.1:44009
       E2E_API_BASE_URL: http://127.0.0.1:44009
       DATABASE_URL: postgresql://resumepilot:ci-only@127.0.0.1:5432/resumepilot
     services:
       postgres:
-        image: postgres:16-alpine
+        image: pgvector/pgvector:0.8.2-pg16-bookworm
         env:
           POSTGRES_USER: resumepilot
           POSTGRES_PASSWORD: ci-only
@@ -39,6 +41,7 @@ jobs:
         run: npm install --global "$(node -p 'require("./package.json").packageManager')"
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @resumepilot/api db:deploy
+      - run: pnpm --filter @resumepilot/api db:vector
       - run: pnpm --filter @resumepilot/api db:seed
       - run: pnpm lint
       - run: pnpm typecheck

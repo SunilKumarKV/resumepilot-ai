@@ -635,3 +635,68 @@ attribution. The assistant does not generate salary figures.
 
 Apply the schema with `pnpm --filter @resumepilot/api db:deploy`. No new
 environment variables are required.
+
+### Semantic Live Jobs and role exploration
+
+Keyword search remains the default. In **Placement Cell → Live Jobs**, select
+**Search by meaning as well as keywords** to enable hybrid ranking. PostgreSQL
+applies visibility, status, expiry, and selected filters before ranking.
+Keyword matches remain eligible, exact titles receive priority, and ties
+sort by listing ID. Pagination follows ranking. When the provider or a
+current index is unavailable, results fall back to keywords. Saved search
+alerts retain their existing keyword rules.
+
+**Compare** offers an explicit semantic relevance check for eligible live
+listings. It sends only relevant reviewed skill names to the configured
+embedding provider and stores no resume vectors. Cosine similarity appears
+on a scale of −1 to 1, independently of the deterministic Job Match Score
+and saved evidence.
+
+In **Career Assistant → Explore related roles**, submit a role question to
+retrieve eligible listing excerpts and get suggestions with source links.
+Each suggestion must reference a retrieved listing. The API checks listing
+access again before returning citations. Fewer than two usable excerpts
+prompts the candidate to refine the question.
+
+Use a fresh Compose project and volume for vector development. The regular
+Compose configuration continues to support existing Alpine volumes.
+Point `DATABASE_URL` at the new database before running the database commands.
+
+```sh
+POSTGRES_PORT=55435 docker compose -p resumepilot-vector -f compose.yaml -f compose.vector.yaml up -d postgres
+pnpm --filter @resumepilot/api db:deploy
+pnpm --filter @resumepilot/api db:vector
+pnpm --filter @resumepilot/api build
+JOB_EMBEDDINGS=fake pnpm --filter @resumepilot/api jobs:index --drain
+JOB_EMBEDDINGS=fake pnpm --filter @resumepilot/api analysis:worker
+```
+
+Set `JOB_EMBEDDINGS=fake` on the API for synthetic development. Production
+defaults to disabled. For an approved rollout, set `JOB_EMBEDDINGS=gemini`
+on the API and worker, configure the server-side key and embedding model,
+and confirm permission to send eligible listing text. The index contains
+768-dimensional embeddings of listing titles, description text, and reviewed
+skill and experience requirements. Private pasted jobs and resumes stay outside
+the index. Hybrid search sends sanitized terms when Gemini is configured.
+
+The existing worker schedules incremental backfill during idle analysis
+iterations. Model and content revisions fence stale writes, and deleting a
+listing cascades to its index entry. Failed embeddings retry up to three
+times per revision and model. To retry exhausted rows after an outage, set
+`attempts=0, next_attempt=now()` on the affected `job_search.embeddings`
+rows where `embedding IS NULL` and `attempts >= 3`.
+
+The optional `db:vector` SQL setup runs after the regular Prisma migrations.
+The target database needs pgvector in `public` and an operator authorized to
+install it. The API and worker need access to the `job_search` schema and table.
+Check the extension with
+`SELECT extversion FROM pg_extension WHERE extname = 'vector'`.
+Local PostgreSQL 16 verification used pgvector 0.8.2. CI provisions the same image
+and enables vector tests with `VERIFY_JOB_VECTOR=true`. Hosted database and
+live Gemini verification remain deployment checks.
+[pgvector setup](https://github.com/pgvector/pgvector) and
+[Gemini embeddings](https://ai.google.dev/gemini-api/docs/embeddings).
+
+The labeled synthetic fixture returned **1 of 3** relevant listings in the
+keyword top five and **3 of 3** in the hybrid top five. Closed, expired, and
+restricted listings were excluded. The result measures this fixture only.
