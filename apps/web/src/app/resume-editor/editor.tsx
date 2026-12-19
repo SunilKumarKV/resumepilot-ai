@@ -11,6 +11,7 @@ import { Select } from "../../components/ui/select";
 import { Textarea } from "../../components/ui/textarea";
 import { linkClass } from "../../components/form-feedback";
 import { ResumePreview } from "./resume-preview";
+import { ReorderGroup, ReorderItem, reorder } from "./reorder";
 import { ShareVersion } from "./share-version";
 import { candidateApi } from "../../lib/candidate-api";
 
@@ -131,13 +132,17 @@ export function Editor({ id, initial }: { id: string; initial: Draft }) {
             {Object.entries(accents).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </Select></Field>
         </div>
-        {content.order.map((section, position) => <section key={section} className="space-y-2 rounded-xl border border-border p-3">
+        <ReorderGroup labels={content.order.map((section) => labels[section])}
+          onMove={(from, to) => setContent((previous) => ({ ...previous, order: reorder(previous.order, from, to) }))}>
+        {content.order.map((section, position) => <ReorderItem key={section} index={position} label={`${labels[section]} section`}><section className="space-y-2 rounded-xl border border-border p-3">
           <details>
             <summary id={`builder-section-${section}`} className="cursor-pointer font-semibold">{labels[section]} ({content.sections[section].length})</summary>
             <div className="mt-3 space-y-4">
+              <ReorderGroup labels={content.sections[section].map((entry, at) => entry.name || `Entry ${at + 1}`)}
+                onMove={(from, to) => entries(section, (items) => reorder(items, from, to))}>
               {content.sections[section].map((entry, index) => {
                 const change = (patch: Partial<Entry>) => entries(section, (items) => items.map((item, at) => at === index ? { ...item, ...patch } : item));
-                return <fieldset key={index} className="space-y-3 rounded-lg border border-border p-3">
+                return <ReorderItem key={index} index={index} label={`${labels[section]} entry ${index + 1}`}><fieldset className="space-y-3 rounded-lg border border-border p-3">
                   <legend>Entry {index + 1}</legend>
                   <Field label="Name"><Input id={`builder-entry-${section}-${index}`} required value={entry.name} maxLength={120} onChange={(event) => change({ name: event.target.value })} /></Field>
                   <Field label="Details"><Textarea value={entry.details ?? ""} maxLength={180} onChange={(event) => change({ details: event.target.value || null })} /></Field>
@@ -157,8 +162,9 @@ export function Editor({ id, initial }: { id: string; initial: Draft }) {
                       focus(`builder-add-${section}`);
                     }}>Remove entry</Button>
                   </div>
-                </fieldset>;
+                </fieldset></ReorderItem>;
               })}
+              </ReorderGroup>
               <Button id={`builder-add-${section}`} variant="secondary" disabled={content.sections[section].length >= 24} onClick={() => {
                 entries(section, (items) => [...items, { name: "", details: null, bullets: [] }]);
                 focus(`builder-entry-${section}-${content.sections[section].length}`);
@@ -181,7 +187,8 @@ export function Editor({ id, initial }: { id: string; initial: Draft }) {
               setAnnouncement(`${labels[section]} removed from the draft.`);
             }}>Remove section</Button>
           </div>
-        </section>)}
+        </section></ReorderItem>)}
+        </ReorderGroup>
         {!!absent.length && <div className="flex flex-wrap items-end gap-2">
           <Field label="Section to add"><Select id="builder-add-section" value={addSection} onChange={(event) => setAddSection(event.target.value as Section | "")}>
             <option value="">Choose a section</option>{absent.map((section) => <option key={section} value={section}>{labels[section]}</option>)}

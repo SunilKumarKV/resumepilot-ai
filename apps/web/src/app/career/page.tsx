@@ -3,6 +3,8 @@ import { AccountLayout } from "../../components/account-layout";
 import { RetryPanel } from "../../components/retry-panel";
 import { comparisonOptions } from "../compare/comparison-options";
 import { CareerWorkspace } from "./workspace";
+import { ThreadsPanel } from "./threads-panel";
+import { ProgressionPanel } from "./progression-panel";
 
 export const metadata: Metadata = { title: "Career Assistant" };
 
@@ -11,5 +13,7 @@ export default async function CareerPage() {
   return <AccountLayout title="Career Assistant" wide>
     {options ? <CareerWorkspace jobs={options.jobs} samples={options.samples} live={options.campusJobs} />
       : <RetryPanel message="The career workspace could not be loaded." />}
+    <ThreadsPanel />
+    {options && <ProgressionPanel jobs={options.jobs} samples={options.samples} campusJobs={options.campusJobs} />}
   </AccountLayout>;
 }

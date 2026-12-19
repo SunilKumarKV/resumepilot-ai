@@ -34,6 +34,7 @@ model User {
   emailJobAlerts Boolean @default(false) @map("email_job_alerts")
   sessions     Session[]
   careerGoals CareerGoal[]
+  careerThreads CareerThread[]
   mockInterviews MockInterview[]
   resumes      Resume[]
   jobs         JobDescription[]
@@ -807,4 +808,29 @@ model ApplicationWorkflowStep {
   @@index([state, availableAt])
   @@index([state, leaseUntil])
   @@map("application_workflow_steps")
+}
+
+model CareerThread {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  title String @db.VarChar(120)
+  role String @db.VarChar(120)
+  turns Int @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages CareerThreadMessage[]
+
+  @@index([userId, createdAt, id])
+  @@map("career_threads")
+}
+
+model CareerThreadMessage {
+  threadId String @map("thread_id") @db.Uuid
+  position Int
+  speaker String @db.VarChar(12)
+  content String @db.Text
+  thread CareerThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@id([threadId, position])
+  @@map("career_thread_messages")
 }
