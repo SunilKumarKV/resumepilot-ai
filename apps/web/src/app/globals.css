@@ -431,3 +431,12 @@
 
 [data-initial-splash] { display: none; }
 :root[data-initial-load] [data-initial-splash] { display: flex; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .chart-draw {
+    transform-origin: left center;
+    animation: chart-draw var(--motion-slow) var(--motion-ease) both;
+  }
+
+  @keyframes chart-draw { from { transform: scaleX(0); } }
+}

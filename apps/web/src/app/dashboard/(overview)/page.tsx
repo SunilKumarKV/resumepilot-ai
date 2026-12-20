@@ -49,7 +49,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   return (
     <AccountLayout title="Dashboard" wide>
-      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:gap-5">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:gap-5">
         {overview ? <Overview summary={overview} /> : <RetryPanel message="Your dashboard summary could not be loaded." />}
         <Suspense fallback={<DashboardPlaceholder label="Loading onboarding" />}>
           <Onboarding overview={overview} identity={identity} profile={profile} />

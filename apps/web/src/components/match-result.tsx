@@ -1,4 +1,5 @@
 import { MatchEvidence } from "./match-evidence";
+import { RadarChart } from "./ui/charts/radar-chart";
 import { ScoreRing } from "./ui/score-ring";
 import { GapList } from "./gap-list";
 import type { GapGroup } from "./gap-list";
@@ -158,6 +159,15 @@ export function MatchResultView({ result, example = false }: { result: MatchResu
           <ScoreRing score={result.score} label="Match score" />
           <CoverageBars components={result.components} />
         </div>
+        {result.score !== null && (
+          <RadarChart label="Match coverage by requirement group" axes={
+            ([["Required skills", required], ["Preferred skills", preferred], ["Experience", experience]] as const)
+              .map(([label, { coverage }]) => {
+                const value = coverage === null ? null : Math.round(coverage * 100);
+                return { label, value, display: value === null ? "Excluded" : `${value}% covered` };
+              })
+          } />
+        )}
         {result.score !== null && (
           <p className="mt-2 text-sm" aria-label="Score calculation">
             ({points.join(" + ")}) / {result.applicableBaseWeight} × 100 = {result.unroundedScore}%
