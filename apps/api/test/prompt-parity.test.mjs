@@ -31,3 +31,17 @@ test("job description analysis keeps its exact pre-migration prompt bytes", asyn
   const digest = createHash("sha256").update(instructions.get("job description analysis")).digest("hex");
   assert.equal(digest, "bb3e0f970d921c6874a18bb9dbb6f443a6245ea5243bc5541d4621cb8e32f48a");
 });
+
+test("project coach keeps its exact pre-migration prompt bytes", async () => {
+  const provider = new GeminiResumeProvider("synthetic-key", "gemini-test");
+  const instructions = new Map();
+  provider.generate = async (task, _input, instruction) => {
+    instructions.set(task, instruction);
+    return null;
+  };
+  const signal = new AbortController().signal;
+  await Promise.resolve().then(() => provider.draftProject({}, signal)).catch(() => undefined);
+  assert.equal(instructions.get("project coach"), prompts["project coach"].instruction);
+  const digest = createHash("sha256").update(instructions.get("project coach")).digest("hex");
+  assert.equal(digest, "ba85822ff2819292e2db44ecd8e0c7fff54f2af35fc524039606bad9538ccfab");
+});
