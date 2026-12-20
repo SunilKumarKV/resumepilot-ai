@@ -1,0 +1,19 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { test } from "node:test";
+import { prompts } from "../dist/analysis/prompt-registry.js";
+import { GeminiResumeProvider } from "../dist/analysis/providers.js";
+
+test("resume editorial review keeps its exact pre-migration prompt bytes", async () => {
+  const provider = new GeminiResumeProvider("synthetic-key", "gemini-test");
+  const instructions = new Map();
+  provider.generate = async (task, _input, instruction) => {
+    instructions.set(task, instruction);
+    return null;
+  };
+  const signal = new AbortController().signal;
+  await Promise.resolve().then(() => provider.editorial([], signal)).catch(() => undefined);
+  assert.equal(instructions.get("resume editorial review"), prompts["resume editorial review"].instruction);
+  const digest = createHash("sha256").update(instructions.get("resume editorial review")).digest("hex");
+  assert.equal(digest, "1c6cb122a706357527bebd18fb4f9265ddd7f65ef74bca6e6a534830d37accd2");
+});
