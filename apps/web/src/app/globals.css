@@ -467,3 +467,9 @@
     from { transform: translateX(1rem); opacity: 0.85; }
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .value-meter-fill {
+    transition: transform var(--motion-slow) var(--motion-ease);
+  }
+}

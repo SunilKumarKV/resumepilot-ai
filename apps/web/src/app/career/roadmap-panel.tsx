@@ -1,5 +1,6 @@
 "use client";
 
+import { ValueMeter } from "../../components/ui/value-meter";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { buttonClass, inputClass, linkClass } from "../../components/form-feedback";
@@ -72,12 +73,14 @@ export function RoadmapPanel({ goal, data, onSave }: { goal: Goal; data: Data; o
     <section aria-labelledby="career-roadmap" className="space-y-3 rounded-xl border border-border-strong bg-surface p-4">
       <h2 id="career-roadmap" className="text-xl font-semibold">Learning roadmap</h2>
       <p>{complete} of {goal.milestones.length} milestones complete</p>
+      <ValueMeter label="Milestones complete" value={complete} maximum={goal.milestones.length} />
       {!goal.archivedAt && <button className={buttonClass} type="button" disabled={Boolean(busy)} onClick={manual}>
         {goal.milestones.length ? "Edit unfinished milestones" : "Start a manual plan"}
       </button>}
       {goal.milestones.length === 0 && <p>Your reviewed milestones will appear here after you save a plan.</p>}
-      <ol className="space-y-3">
-        {goal.milestones.map((item) => <li key={item.id} className="space-y-2 rounded-lg border border-border p-3 wrap-anywhere">
+      <ol className="ms-3 space-y-3 border-s border-border-strong ps-5">
+        {goal.milestones.map((item, index) => <li key={item.id} className="relative space-y-2 rounded-ui-panel border border-border bg-surface-muted p-3 wrap-anywhere">
+          <span aria-hidden="true" className="absolute -start-8 top-3 grid size-6 place-items-center rounded-full border border-border-strong bg-surface text-xs font-semibold text-link">{index + 1}</span>
           <h3 className="font-semibold">{item.title}</h3>
           <p>{item.task}</p>
           <p className="text-sm">{item.minutes} minutes</p>
