@@ -2,6 +2,7 @@ import { EmptyState } from "../../../components/ui/empty-state";
 import { TrackApplication } from "../../../components/track-application";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { WorkspaceLink } from "../../../components/workspace-link";
 import { AccountLayout } from "../../../components/account-layout";
 import { inputClass, linkClass } from "../../../components/form-feedback";
 import { RetryPanel } from "../../../components/retry-panel";
@@ -67,12 +68,12 @@ export default async function LiveRecommendationsPage({ searchParams }: {
             <p>{data.scorableCount} scorable of {data.eligibleCount} eligible listings</p>}
         {data.matches.length > 0 && <ul className="space-y-3">
           {data.matches.map((job) => <li key={job.id} className="mt-3 rounded-xl border border-border p-4">
-            <h2 className="font-semibold">{job.title} · {job.score}% match</h2>
+            <h2 data-shared-source={`job:campus:${job.id}`} className="font-semibold">{job.title} · {job.score}% match</h2>
             <p>{job.source}{job.company ? ` · ${job.company}` : ""}{job.postingDate ? ` · Posted ${job.postingDate.slice(0, 10)}` : ""}</p>
             <p>Matched requirements: {job.strongestMatches.join(", ") || "None evidenced"}</p>
             {job.priorityGap && <p>Top gap: {job.priorityGap.requirement} · {job.priorityGap.reason} {job.priorityGap.nextStep}</p>}
             <p>Matching saved preferences: {job.matchingPreferences.join(", ") || "None"}</p>
-            <Link className={linkClass} href={`/compare?${new URLSearchParams({ jobId: job.id, jobSource: "campus", resumeId })}`}>Compare {job.title}</Link>
+            <WorkspaceLink className={linkClass} sharedKey={`job:campus:${job.id}`} href={`/compare?${new URLSearchParams({ jobId: job.id, jobSource: "campus", resumeId })}`}>Compare {job.title}</WorkspaceLink>
             <Link className={`${linkClass} ml-3`} href={`/compare/workspace?${new URLSearchParams({ jobId: job.id, resumeId })}`}>Compare alongside other jobs</Link>
             {job.applicationUrl && <a className={`${linkClass} ml-3`} href={job.applicationUrl} target="_blank" rel="noopener noreferrer">Apply on source</a>}
             <TrackApplication jobId={job.id} jobSource="campus" />

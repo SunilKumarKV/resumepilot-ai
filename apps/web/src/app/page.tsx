@@ -1,3 +1,4 @@
+import { Reveal } from "../components/reveal";
 import { SkipLink } from "../components/skip-link";
 import { ArrowUpRight, BriefcaseBusiness, Check, Columns2, FileCheck, ListChecks, Upload } from "lucide-react";
 import type { Metadata } from "next";
@@ -19,11 +20,11 @@ export const metadata: Metadata = {
   alternates: indexable && origin ? { canonical: `${origin}/` } : undefined,
   openGraph: {
     type: "website", siteName, title: `${title} | ${siteName}`, description: siteDescription,
-    url: indexable && origin ? `${origin}/` : undefined,
+    url: indexable && origin ? `${origin}/` : undefined, images: ["/opengraph-image/dark"],
   },
   twitter: {
     card: "summary_large_image", title: `${title} | ${siteName}`, description: siteDescription,
-    images: origin ? [`${origin}/opengraph-image`] : ["/opengraph-image"],
+    images: ["/opengraph-image/light"],
   },
 };
 
@@ -60,7 +61,7 @@ export default function Home() {
         applicationCategory: "EducationalApplication",
         operatingSystem: "Any",
       }} />
-      <header className="sticky top-0 z-30 border-b border-border bg-surface">
+      <header className="sticky top-0 z-30 border-b glass-surface">
         <div className="mx-auto flex max-w-[82rem] flex-wrap items-center justify-between gap-2 px-3 py-3 sm:px-10">
           <Brand />
           <nav aria-label="Public navigation" className="flex flex-wrap items-center gap-2 text-sm font-semibold sm:gap-4">
@@ -72,26 +73,28 @@ export default function Home() {
         </div>
       </header>
       <main id="main-content" tabIndex={-1}>
-        <section className="mx-auto grid max-w-[82rem] items-center gap-10 px-5 py-12 sm:px-10 sm:py-20 lg:grid-cols-[0.94fr_1.06fr] lg:gap-12">
-          <div>
-            <p className="mb-4 text-sm font-bold text-ink-muted">For students and first-time applicants</p>
-            <h1 className="max-w-[12ch] text-[clamp(3rem,6vw,5.5rem)] leading-[0.99] font-semibold tracking-[-0.065em]">
-              Know what to improve before you apply.
-            </h1>
-            <p className="mt-5 max-w-lg text-lg leading-relaxed text-ink-muted">
-              See how your resume matches a job description and which skills or experience you could show more clearly.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <Link href="/start" prefetch={false} className={buttonStyles({ size: "lg", className: "rounded-full" })}>
-                Analyze your resume <ArrowUpRight aria-hidden="true" className="size-5" />
-              </Link>
-              <Link href="/sample-comparison" prefetch={false} className={buttonStyles({ variant: "secondary", size: "lg", className: "rounded-full" })}>Try a sample</Link>
+        <div className="landing-hero">
+          <section className="mx-auto grid max-w-[82rem] items-center gap-10 px-5 py-12 sm:px-10 sm:py-20 lg:grid-cols-[0.94fr_1.06fr] lg:gap-12">
+            <div>
+              <p className="mb-4 text-sm font-bold text-ink-muted">For students and first-time applicants</p>
+              <h1 className="max-w-[12ch] text-[clamp(3rem,6vw,5.5rem)] leading-[0.99] font-semibold tracking-[-0.065em]">
+                Know what to improve before you apply.
+              </h1>
+              <p className="mt-5 max-w-lg text-lg leading-relaxed text-ink-muted">
+                See how your resume matches a job description and which skills or experience you could show more clearly.
+              </p>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <Link href="/start" prefetch={false} className={buttonStyles({ size: "lg", className: "rounded-full" })}>
+                  Analyze your resume <ArrowUpRight aria-hidden="true" className="size-5" />
+                </Link>
+                <Link href="/sample-comparison" prefetch={false} className={buttonStyles({ variant: "secondary", size: "lg", className: "rounded-full" })}>Try a sample</Link>
+              </div>
             </div>
-          </div>
-          <LandingPreview />
-        </section>
+            <LandingPreview />
+          </section>
+        </div>
 
-        <section id="features" className="scroll-mt-28 border-t border-border bg-surface">
+        <Reveal id="features" className="scroll-mt-28 border-t border-border bg-surface">
           <div className="mx-auto max-w-[82rem] px-4 py-12 sm:px-10 sm:py-16">
             <h2 className="text-3xl font-semibold tracking-tight">Review each application before you send it</h2>
             <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -104,9 +107,9 @@ export default function Home() {
               ))}
             </ul>
           </div>
-        </section>
+        </Reveal>
 
-        <section id="how-it-works" className="mx-auto max-w-[82rem] scroll-mt-28 px-4 py-12 sm:px-10 sm:py-16">
+        <Reveal id="how-it-works" className="mx-auto max-w-[82rem] scroll-mt-28 px-4 py-12 sm:px-10 sm:py-16">
           <h2 className="text-3xl font-semibold tracking-tight">How it works</h2>
           <ol className="mt-6 grid gap-4 md:grid-cols-3">
             {steps.map(({ icon: Icon, title, detail }) => (
@@ -117,9 +120,9 @@ export default function Home() {
               </li>
             ))}
           </ol>
-        </section>
+        </Reveal>
 
-        <section id="faq" className="scroll-mt-28 border-y border-border bg-surface">
+        <Reveal id="faq" className="scroll-mt-28 border-y border-border bg-surface">
           <div className="mx-auto max-w-4xl px-4 py-12 sm:px-10 sm:py-16">
             <h2 className="text-3xl font-semibold tracking-tight">Frequently asked questions</h2>
             <div className="mt-6 divide-y divide-border rounded-xl border border-border">
@@ -129,14 +132,14 @@ export default function Home() {
               </details>)}
             </div>
           </div>
-        </section>
+        </Reveal>
 
-        <section className="bg-brand text-on-brand">
+        <Reveal className="bg-brand text-on-brand">
           <div className="mx-auto flex max-w-[82rem] flex-wrap items-center justify-between gap-5 px-4 py-12 sm:px-10">
             <h2 className="max-w-xl text-3xl font-semibold tracking-tight">Bring your resume and a job you’re considering.</h2>
             <Link href="/start" prefetch={false} className={buttonStyles({ variant: "accent", size: "lg", className: "rounded-full" })}>Get started</Link>
           </div>
-        </section>
+        </Reveal>
       </main>
       <footer className="mx-auto max-w-[82rem] px-4 py-6 sm:px-10"><Brand /></footer>
     </div>

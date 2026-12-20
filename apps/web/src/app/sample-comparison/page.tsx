@@ -1,3 +1,4 @@
+import { Reveal } from "../../components/reveal";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { JsonLd } from "../../components/json-ld";
@@ -17,8 +18,8 @@ export const metadata: Metadata = {
   title, description,
   robots: { index: indexable, follow: indexable },
   alternates: indexable && url ? { canonical: url } : undefined,
-  openGraph: { type: "website", title, description, siteName, url, images: ["/opengraph-image"] },
-  twitter: { card: "summary_large_image", title, description, images: ["/opengraph-image"] },
+  openGraph: { type: "website", title, description, siteName, url, images: ["/opengraph-image/dark"] },
+  twitter: { card: "summary_large_image", title, description, images: ["/opengraph-image/light"] },
 };
 
 export default function SampleComparisonPage() {
@@ -48,9 +49,9 @@ export default function SampleComparisonPage() {
         <a className={buttonStyles({ size: "sm" })} href="#sample-match">See the sample match</a>
       </li>
     </ol>
-    <div id="sample-match">
+    <Reveal as="div" id="sample-match">
       <MatchResultView result={example as MatchResult} example />
-    </div>
+    </Reveal>
     <Link href="/start" className={buttonStyles({ className: "mt-6" })}>Compare your own resume</Link>
   </AccountLayout>;
 }

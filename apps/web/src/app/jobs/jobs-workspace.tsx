@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { WorkspaceLink } from "../../components/workspace-link";
 import { expireSession } from "../../lib/session-feedback";
 
 import { useOptimistic, useState, useTransition } from "react";
@@ -123,7 +123,7 @@ export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample 
       {pending === "load" && <p role="status" className="mt-4 text-sm">Loading job description…</p>}
       {error && !editing && <p role="alert" className="mt-4 text-sm font-medium text-danger">{error.message}</p>}
       {view?.type === "edit" && <>
-        <Link className={linkClass} href={`/compare?jobId=${encodeURIComponent(view.job.id)}&jobSource=private`}>Compare this job</Link>
+        <WorkspaceLink prefetch className={linkClass} sharedKey={`job:private:${view.job.id}`} href={`/compare?jobId=${encodeURIComponent(view.job.id)}&jobSource=private`}>Compare this job</WorkspaceLink>
         <TrackApplication key={view.job.id} jobId={view.job.id} jobSource="private" />
       </>}
       {editing && (
@@ -138,7 +138,7 @@ export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample 
           {samples.length === 0 && <p className="mt-2 text-sm text-ink-muted">No sample roles are available yet.</p>}
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
             {samples.map((sample) => (
-              <li key={sample.id} className="rounded-lg border border-border p-3">
+              <li key={sample.id} data-list-card="" className="rounded-lg border border-border p-3">
                 <p className="text-xs font-semibold uppercase text-link">Practice example</p>
                 <button type="button" disabled={busy} className={`${linkClass} mt-1 text-left`}
                   onClick={() => void load(sample.id, true)}>{sample.title}</button>
@@ -175,9 +175,9 @@ export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample 
         {shownJobs.length === 0 && <EmptyState message="You have no saved job descriptions." action={{ label: "Paste a description", onClick: () => show({ type: "new" }) }} />}
         <ul className="mt-3 divide-y divide-border">
           {shownJobs.map((job) => (
-            <li key={job.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <li key={job.id} data-list-card="" className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0">
-                <button type="button" disabled={busy} className={`${linkClass} text-left wrap-anywhere`}
+                <button data-shared-source={`job:private:${job.id}`} type="button" disabled={busy} className={`${linkClass} text-left wrap-anywhere`}
                   onClick={() => void load(job.id)}>{job.title}</button>
                 <p className="text-sm text-ink-muted">{[job.practice ? "Private practice copy" : "Private description", job.company, experienceLabel(job.minimumExperienceYears)].filter(Boolean).join(" · ")}</p>
               </div>

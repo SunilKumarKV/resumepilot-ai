@@ -1,5 +1,7 @@
 "use client";
 
+import { transitionList, transitionSharedElement } from "../../lib/workspace-transition";
+
 import { expireSession } from "../../lib/session-feedback";
 
 import { useEffect, useOptimistic, useRef, useState, useSyncExternalStore, useTransition } from "react";
@@ -42,7 +44,9 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
   const [progress, setProgress] = useState<number | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [showArchived, setShowArchived] = useState(Boolean(initialPreview?.archivedAt));
+  const [archiveChecked, setArchiveChecked] = useState(showArchived);
   const [query, setQuery] = useState("");
+  const [searchText, setSearchText] = useState("");
   const [sort, setSort] = useState<"recent" | "score" | "name">("recent");
   const cards = parseResumeCardState(useSyncExternalStore(subscribeResumeCards, resumeCardSnapshot, () => "{}"));
   useEffect(() => {
@@ -132,8 +136,10 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
       if (await checkResponse(response)) {
         const detail: ResumeDetail = await response.json();
         rememberResume(id, { score: detail.readiness.score });
-        setPreview(detail);
-        rememberPreview(id);
+        transitionSharedElement(`resume:${id}`, () => {
+          setPreview(detail);
+          rememberPreview(id);
+        });
       }
     });
   }
@@ -175,6 +181,11 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
   }
 
   const busy = operation !== null || deleting;
+  function filterArchived(checked: boolean) {
+    setArchiveChecked(checked);
+    transitionList(() => setShowArchived(checked));
+  }
+
   const shown = optimisticResumes.filter(({ archivedAt, fileName }) =>
     Boolean(archivedAt) === showArchived && fileName.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => {
@@ -224,33 +235,37 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
       <section aria-labelledby="resume-library-title" className="mt-8">
         <h2 id="resume-library-title" className="text-xl font-semibold">Uploaded resumes</h2>
         <label className="mt-3 flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
+          <input type="checkbox" checked={archiveChecked} onChange={(event) => filterArchived(event.target.checked)} />
           Show archived resumes
         </label>
         {!!optimisticResumes.length && <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_10rem]">
           <label className="text-sm font-semibold">Search resumes
-            <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+            <Input type="search" value={searchText} onChange={(event) => {
+              const value = event.target.value;
+              setSearchText(value);
+              transitionList(() => setQuery(value));
+            }} />
           </label>
           <label className="text-sm font-semibold">Sort by
-            <Select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}>
+            <Select value={sort} onChange={(event) => { const value = event.target.value as typeof sort; transitionList(() => setSort(value)); }}>
               <option value="recent">Recent uploads</option><option value="score">Readiness score</option><option value="name">Name</option>
             </Select>
           </label>
         </div>}
         {shown.length === 0 ? showArchived && !query.trim() ? (
-          <EmptyState message="No archived resumes." action={{ label: "Show active resumes", onClick: () => setShowArchived(false) }} />
+          <EmptyState message="No archived resumes." action={{ label: "Show active resumes", onClick: () => filterArchived(false) }} />
         ) : !optimisticResumes.some((resume) => Boolean(resume.archivedAt) === showArchived) ? (
           <EmptyState message="No resumes uploaded yet." action={{ label: "Select a resume file", onClick: () => fileInput.current?.click() }} />
-        ) : <EmptyState message="No resumes match your search." action={{ label: "Clear search", onClick: () => setQuery("") }} /> : (
+        ) : <EmptyState message="No resumes match your search." action={{ label: "Clear search", onClick: () => { setSearchText(""); transitionList(() => setQuery("")); } }} /> : (
           <ul className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3">
             {shown.map((resume) => {
               const details = cards[resume.id];
               const score = preview?.id === resume.id ? preview.readiness.score : details?.score;
-              return <li key={resume.id} className="min-w-0 space-y-3 rounded-xl border border-border bg-surface-muted p-4">
+              return <li key={resume.id} data-list-card="" className="min-w-0 space-y-3 rounded-xl border border-border bg-surface-muted p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <FileText aria-hidden="true" className="mb-2 size-5 text-link" />
-                    <h3 className="wrap-anywhere font-semibold">{resume.fileName}</h3>
+                    <h3 data-shared-source={`resume:${resume.id}`} className="wrap-anywhere font-semibold">{resume.fileName}</h3>
                     {(resume.sourceResumeId || resume.builderDraft) && <p className="text-sm text-ink-muted">{resume.builderDraft ? "Builder draft" : "Resume version"}</p>}
                   </div>
                   <div className="shrink-0 text-center">
@@ -268,7 +283,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
                     <summary aria-label={`Actions for ${resume.fileName}`} className="grid min-h-9 w-10 cursor-pointer list-none place-items-center rounded-lg border border-field-border">
                       <Ellipsis aria-hidden="true" className="size-5" />
                     </summary>
-                    <div className="absolute end-0 z-10 mt-1 grid w-36 gap-2 rounded-lg border border-border-strong bg-surface p-3 text-sm shadow-md">
+                    <div className="absolute end-0 z-10 mt-1 grid w-36 gap-2 rounded-ui-control border glass-surface p-3 text-sm shadow-ui-raised">
                       {!resume.archivedAt && !resume.builderDraft && <Link className={linkClass} href={`/compare?resumeId=${resume.id}`}>Compare resume</Link>}
                       <Link className={linkClass} href={`/resume-editor?resumeId=${resume.id}`}>Open in resume builder</Link>
                       <button type="button" className={`${linkClass} text-left`}
@@ -304,7 +319,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
       <ReadinessComparison resumes={resumes} />
       {preview && (
         <section aria-labelledby="resume-preview-title" className="mt-6">
-          <h2 id="resume-preview-title" className="wrap-anywhere text-xl font-semibold">Preview of {preview.fileName}</h2>
+          <h2 id="resume-preview-title" data-shared-destination={`resume:${preview.id}`} className="wrap-anywhere text-xl font-semibold">Preview of {preview.fileName}</h2>
           <pre className="mt-3 max-h-96 overflow-auto rounded-lg bg-surface-muted p-4 text-sm whitespace-pre-wrap wrap-anywhere">
             {preview.extractedText}
           </pre>

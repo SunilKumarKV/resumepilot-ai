@@ -121,7 +121,7 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
           </div>
           <div>
             <label className="font-medium" htmlFor="compare-job">Job</label>
-            <select id="compare-job" {...fieldFeedback("compare-job", fieldErrors)} className={inputClass} required value={jobChoice}
+            <select id="compare-job" data-shared-destination={jobChoice ? `job:${jobChoice}` : undefined} {...fieldFeedback("compare-job", fieldErrors)} className={inputClass} required value={jobChoice}
               onChange={(event) => changed(setJobChoice, event.target.value)}>
               <option value="">Select a job</option>
               {jobs.length > 0 && <optgroup label="Private jobs">

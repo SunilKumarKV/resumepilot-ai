@@ -4,6 +4,8 @@
   color-scheme: light dark;
   --motion-fast: 150ms;
   --motion-normal: 200ms;
+  --motion-slow: 320ms;
+  --motion-spring: cubic-bezier(0.22, 1.18, 0.36, 1);
   --motion-ease: cubic-bezier(0.2, 0, 0, 1);
   --canvas: light-dark(#f4f6f0, #101a16);
   --surface: light-dark(#ffffff, #182620);
@@ -29,6 +31,31 @@
   --on-danger: light-dark(#ffffff, #361216);
   --scrim: light-dark(#10261e99, #000000b3);
   --warning: light-dark(#804603, #ffca8c);
+
+  /* A 1.125 modular scale around the 1rem body size. */
+  --type-small: 0.889rem;
+  --type-body: 1rem;
+  --type-lead: 1.125rem;
+  --type-title: 1.266rem;
+  --type-display: 1.424rem;
+  --space-compact: 0.25rem;
+  --space-inline: 0.5rem;
+  --space-control: 0.75rem;
+  --space-panel: 1rem;
+  --space-overlay: 1.25rem;
+  --radius-control: 0.625rem;
+  --radius-panel: 0.875rem;
+  --radius-overlay: 1rem;
+  --radius-pill: 9999px;
+  --shadow-tint: light-dark(#163f3030, #030f0ac0);
+  --shadow-tint-soft: light-dark(#163f3014, #061c1370);
+  --elevation-low: 0 1px 2px var(--shadow-tint-soft), 0 2px 5px var(--shadow-tint-soft);
+  --elevation-raised: 0 3px 8px var(--shadow-tint-soft), 0 6px 14px var(--shadow-tint);
+  --elevation-overlay: 0 5px 12px var(--shadow-tint-soft), 0 16px 36px var(--shadow-tint);
+  --glass-background: color-mix(in srgb, var(--surface) 94%, transparent);
+  --glass-border: var(--border);
+  --glass-blur: 14px;
+  --accent-gradient: linear-gradient(125deg, var(--accent), var(--accent-hover));
 }
 
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -37,6 +64,23 @@
 @theme inline {
   --default-transition-duration: var(--motion-fast);
   --default-transition-timing-function: var(--motion-ease);
+  --text-ui-small: var(--type-small);
+  --text-ui-body: var(--type-body);
+  --text-ui-lead: var(--type-lead);
+  --text-ui-title: var(--type-title);
+  --text-ui-display: var(--type-display);
+  --spacing-ui-compact: var(--space-compact);
+  --spacing-ui-inline: var(--space-inline);
+  --spacing-ui-control: var(--space-control);
+  --spacing-ui-panel: var(--space-panel);
+  --spacing-ui-overlay: var(--space-overlay);
+  --radius-ui-control: var(--radius-control);
+  --radius-ui-panel: var(--radius-panel);
+  --radius-ui-overlay: var(--radius-overlay);
+  --radius-ui-pill: var(--radius-pill);
+  --shadow-ui-low: var(--elevation-low);
+  --shadow-ui-raised: var(--elevation-raised);
+  --shadow-ui-overlay: var(--elevation-overlay);
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), monospace;
   --color-canvas: var(--canvas);
@@ -80,20 +124,62 @@
   html { scroll-padding-top: 1rem; }
 }
 
+/* Opaque by default. Enable translucency only when blur is available. */
+.glass-surface {
+  background-color: var(--surface);
+  border-color: var(--glass-border);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .glass-surface {
+    background-color: var(--glass-background);
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    backdrop-filter: blur(var(--glass-blur));
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .glass-surface {
+    background-color: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .page-enter { animation: page-enter var(--motion-normal) var(--motion-ease); }
   @keyframes page-enter { from { opacity: 0.9; } to { opacity: 1; } }
 
   .skeleton {
     background-image: linear-gradient(100deg, transparent 25%, var(--surface-hover) 50%, transparent 75%);
-    background-size: 220% 100%;
+    background-size: 100% 100%;
     animation: skeleton-shimmer var(--motion-normal) var(--motion-ease) both;
   }
 
   @keyframes skeleton-shimmer {
-    from { background-position: 100% 0; }
-    to { background-position: -120% 0; }
+    from { opacity: 0.65; }
+    to { opacity: 1; }
   }
+}
+
+[data-sonner-toast] { transition-property: transform, opacity !important; }
+[data-sonner-toast] :is([data-button], [data-close-button]) { transition-property: opacity !important; }
+
+/* The head initializer makes the in-app preference available before first paint. */
+:root[data-motion="reduce"],
+:root[data-motion="reduce"] *,
+:root[data-motion="reduce"] *::before,
+:root[data-motion="reduce"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+:root[data-motion="reduce"]::view-transition,
+:root[data-motion="reduce"]::view-transition-group(*),
+:root[data-motion="reduce"]::view-transition-old(*),
+:root[data-motion="reduce"]::view-transition-new(*) {
+  animation: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -102,13 +188,40 @@
     transition: none !important;
     scroll-behavior: auto !important;
   }
+
+  ::view-transition, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+    animation: none !important;
+  }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .score-ring-fill { animation: reveal-score var(--motion-normal) var(--motion-ease) both; }
-  @keyframes reveal-score {
-    from { stroke-dasharray: 0 100; }
-    to { stroke-dasharray: var(--score) 100; }
+.count-up-visual, .score-ring-frames { opacity: 0; }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion="full"] [data-counting] .count-up-final { opacity: 0; }
+  :root[data-motion="full"] [data-counting] .count-up-visual { opacity: 1; }
+
+  :root[data-motion="full"] .score-ring-frames {
+    animation: score-frames var(--motion-slow) step-end both;
+  }
+
+  :root[data-motion="full"] .score-ring-frame {
+    animation: score-fade-in calc(var(--motion-slow) / 8) linear both;
+    animation-delay: calc(var(--motion-slow) * var(--frame-start));
+  }
+
+  :root[data-motion="full"] .score-ring-fill {
+    animation: score-fade-in calc(var(--motion-slow) / 8) linear both;
+    animation-delay: calc(var(--motion-slow) * 0.875);
+  }
+
+  @keyframes score-frames {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+
+  @keyframes score-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 }
 
@@ -175,3 +288,146 @@
     animation-timing-function: var(--motion-ease);
   }
 }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  @keyframes content-reveal {
+    from { opacity: 0.85; transform: translateY(0.5rem); }
+    to { opacity: 1; transform: none; }
+  }
+
+  :root:not([data-motion="reduce"]) [data-reveal="pending"]:not(:focus-within, :target) {
+    opacity: 0.85;
+    transform: translateY(0.5rem);
+  }
+
+  :root:not([data-motion="reduce"]) [data-reveal="entered"]:not(:focus-within, :target) {
+    animation: content-reveal var(--motion-slow) var(--motion-ease) both;
+  }
+
+  @supports (animation-timeline: view()) and (animation-range: entry 0% entry 90%) {
+    :root:not([data-motion="reduce"]) [data-reveal="scroll"]:not(:focus-within, :target) {
+      animation: content-reveal auto linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion="full"] [data-list-card] {
+    animation: list-card-enter var(--motion-fast) var(--motion-ease) backwards;
+    animation-delay: var(--list-card-delay, 0ms);
+  }
+
+  [data-list-card]:nth-child(2) { --list-card-delay: 15ms; }
+  [data-list-card]:nth-child(3) { --list-card-delay: 30ms; }
+  [data-list-card]:nth-child(4) { --list-card-delay: 45ms; }
+  [data-list-card]:nth-child(5) { --list-card-delay: 60ms; }
+  [data-list-card]:nth-child(6) { --list-card-delay: 75ms; }
+  [data-list-card]:nth-child(n + 7) { --list-card-delay: 90ms; }
+
+  :root[data-list-transition]::view-transition-old(root),
+  :root[data-list-transition]::view-transition-new(root) { animation: none; }
+  :root[data-list-transition] [data-list-card] { view-transition-name: match-element; }
+  :root[data-list-transition]::view-transition-group(*) {
+    animation-duration: var(--motion-normal);
+    animation-timing-function: var(--motion-ease);
+  }
+
+  @keyframes list-card-enter {
+    from { opacity: 0.85; translate: 0 0.25rem; }
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-shared-preview]::view-transition-old(root),
+  :root[data-shared-preview]::view-transition-new(root) { animation: none; }
+  :root[data-shared-preview]::view-transition-group(*) {
+    animation-duration: var(--motion-normal);
+    animation-timing-function: var(--motion-ease);
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion="full"] :is(.ui-button-motion, .ui-card-motion, [data-list-card]) {
+    transition: transform var(--motion-fast) var(--motion-ease);
+  }
+
+  :root[data-motion="full"] .ui-button-motion:active:not(:disabled, [aria-disabled="true"]) {
+    transform: scale(0.98);
+  }
+
+  :root[data-motion="full"] :is(input[type="checkbox"]:checked, button[aria-pressed="true"], button[role="switch"][aria-checked="true"]):not(:disabled),
+  :root[data-motion="full"] .ui-success-tick {
+    animation: ui-confirm-motion var(--motion-normal) var(--motion-spring) both;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :root[data-motion="full"] .ui-button-motion:hover:not(:active, :disabled, [aria-disabled="true"]) {
+      transform: translateY(-1px);
+    }
+
+    :root[data-motion="full"] :is(.ui-card-motion, [data-list-card]):hover:not([data-card-dragging]) {
+      transform: translateY(-2px);
+    }
+  }
+
+  @keyframes ui-confirm-motion {
+    from { opacity: 0.75; scale: 0.9; }
+    to { opacity: 1; scale: 1; }
+  }
+}
+
+[data-loading-overlay] { display: none; }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) [data-loading-crossfade] > [data-loading-content] {
+    animation: loading-content-in var(--motion-fast) var(--motion-ease) both;
+  }
+
+  :root:not([data-motion="reduce"]) [data-loading-crossfade] > [data-loading-overlay] {
+    display: block;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    animation: loading-content-out var(--motion-fast) var(--motion-ease) both;
+  }
+
+  @keyframes loading-content-in { from { opacity: 0; } }
+  @keyframes loading-content-out { to { opacity: 0; } }
+}
+
+.landing-hero {
+  background:
+    radial-gradient(ellipse at 90% 28%, color-mix(in oklab, var(--accent) 15%, transparent), transparent 54%),
+    linear-gradient(155deg, var(--canvas) 24%, color-mix(in oklab, var(--tint) 48%, var(--canvas)));
+}
+
+.landing-demo-layer { opacity: 0; transform-origin: top left; }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .landing-demo-layer[data-demo-ready] {
+    animation: landing-demo 12s var(--motion-ease) infinite;
+    animation-play-state: paused;
+  }
+
+  :root:not([data-motion="reduce"]) .landing-demo-layer[data-demo-running="true"] {
+    animation-play-state: running;
+  }
+
+  @keyframes landing-demo {
+    0%, 13%, 97%, 100% { opacity: 0; transform: none; }
+    23%, 46% { opacity: 1; transform: translate(-1%, -7%) scale(1.45); }
+    60%, 83% { opacity: 1; transform: translate(-2%, -60%) scale(1.68); }
+  }
+}
+
+:root[data-motion="reduce"] .landing-demo-control { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-demo-control { display: none; }
+}
+
+[data-initial-splash] { display: none; }
+:root[data-initial-load] [data-initial-splash] { display: flex; }

@@ -42,7 +42,7 @@ export function PageHeader({ title, description, action }: { title: string; desc
       path.includes("/reports/") ? "Review the match summary shared with your placement cell." :
       path.startsWith("/placement/") ? "Manage listings, invitations, and shared reports for this cell." : undefined
   );
-  return <header data-workspace-route={path} className="sticky top-0 z-20 mb-5 border-b border-border bg-surface pb-3 pt-3">
+  return <header data-workspace-route={path} className="sticky top-0 z-20 mb-5 border-b glass-surface pb-3 pt-3">
     <nav aria-label="Breadcrumb" className="mb-2 text-xs font-medium text-ink-muted">
       <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
         {breadcrumbs(path).map(({ href, label }) => <li key={href} className="flex items-center gap-1.5">

@@ -1,3 +1,4 @@
+import { CountUp } from "../../../components/ui/count-up";
 import { EmptyState } from "../../../components/ui/empty-state";
 import { ArrowUpRight, BriefcaseBusiness, FileText } from "lucide-react";
 import { buttonStyles } from "../../../components/ui/styles";
@@ -117,7 +118,7 @@ function Overview({ summary }: { summary: Summary }) {
         {metrics.map(({ title, count, href }) => (
           <div key={title} className="rounded-xl border border-border bg-surface-muted p-4">
             <dt className="text-sm font-semibold text-ink-muted"><Link className="hover:underline" href={href}>{title}</Link></dt>
-            <dd className="mt-1 text-3xl font-semibold tabular-nums">{count}</dd>
+            <dd className="mt-1 text-3xl font-semibold tabular-nums"><CountUp value={count} /></dd>
           </div>
         ))}
       </dl>

@@ -1,5 +1,7 @@
 "use client";
 
+import { transitionList } from "../../lib/workspace-transition";
+
 import { expireSession } from "../../lib/session-feedback";
 
 import Link from "next/link";
@@ -46,7 +48,7 @@ function ApplicationCard({ id, title, stage, busy, children }: {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, isDragging } = useDraggable({
     id, disabled: busy, data: { stage, title },
   });
-  return <li ref={setNodeRef} id={`application-${id}`}
+  return <li ref={setNodeRef} data-list-card="" data-card-dragging={isDragging || undefined} id={`application-${id}`}
     style={transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined}
     className={`relative min-w-0 scroll-mt-4 rounded-xl border border-border-strong bg-surface p-3 target:border-link ${isDragging ? "z-20 shadow-lg" : ""}`}>
     <div className="flex items-start justify-between gap-2">
@@ -155,7 +157,7 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <label className="block font-medium" htmlFor="application-filter">Filter by stage</label>
-          <select className={inputClass} id="application-filter" value={filter} onChange={(event) => setFilter(event.target.value as Stage | "all")}>
+          <select className={inputClass} id="application-filter" value={filter} onChange={(event) => { const value = event.target.value as typeof filter; transitionList(() => setFilter(value)); }}>
             <option value="all">All stages</option>
             {Object.entries(stages).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
@@ -163,7 +165,7 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
         <div>
           <label className="block font-medium" htmlFor="application-source">Filter by source</label>
           <select id="application-source" className={inputClass} value={source}
-            onChange={(event) => setSource(event.target.value as typeof source)}>
+            onChange={(event) => { const value = event.target.value as typeof source; transitionList(() => setSource(value)); }}>
             <option value="all">All sources</option>
             <option value="live">Live applications</option>
             <option value="practice">Practice applications</option>
@@ -176,7 +178,7 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
       {shown.length === 0 && <EmptyState
         message={applications.length === 0 ? "Track a job to see it here." : source === "all" ? "No applications at this stage." : "No applications match these filters."}
         action={applications.length === 0 ? { label: "Browse jobs", href: "/jobs" } : {
-          label: "Clear filters", onClick: () => { setFilter("all"); setSource("all"); },
+          label: "Clear filters", onClick: () => transitionList(() => { setFilter("all"); setSource("all"); }),
         }} />}
       {shown.length > 0 && <p id="move-application-help" className="mt-3 text-sm text-ink-muted">Move a job with its Stage menu.<span className="hidden xl:inline"> On the full board, press Space on the move button, use Left or Right, then press Space to drop or Escape to cancel.</span></p>}
       {shown.length > 0 && <div className="application-board"><DndContext sensors={sensors} collisionDetection={(event) =>

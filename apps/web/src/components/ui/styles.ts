@@ -3,14 +3,14 @@ import { cn } from "../../lib/cn";
 const variants = {
   primary: "bg-brand text-on-brand hover:bg-brand-hover",
   secondary: "border border-field-border bg-surface text-ink hover:bg-surface-hover",
-  accent: "bg-accent text-on-accent hover:bg-accent-hover",
+  accent: "bg-accent bg-[image:var(--accent-gradient)] text-on-accent hover:bg-accent-hover hover:bg-none",
   ghost: "text-ink hover:bg-surface-hover",
   danger: "bg-danger text-on-danger hover:bg-danger/85",
 };
 const sizes = {
-  sm: "min-h-9 px-3 py-1.5 text-sm",
-  md: "min-h-10 px-4 py-2 text-sm",
-  lg: "min-h-12 px-5 py-2.5 text-base",
+  sm: "min-h-9 px-ui-control py-1.5 text-ui-small",
+  md: "min-h-10 px-ui-panel py-ui-inline text-ui-small",
+  lg: "min-h-12 px-ui-overlay py-2.5 text-ui-body",
 };
 
 export type ButtonStyleOptions = {
@@ -20,8 +20,8 @@ export type ButtonStyleOptions = {
 };
 
 export function buttonStyles({ variant = "primary", size = "md", className }: ButtonStyleOptions = {}) {
-  return cn("inline-flex items-center justify-center gap-2 rounded-lg font-semibold disabled:cursor-not-allowed disabled:opacity-60",
+  return cn("ui-button-motion inline-flex items-center justify-center gap-ui-inline rounded-ui-control font-semibold disabled:cursor-not-allowed disabled:opacity-60",
     variants[variant], sizes[size], className);
 }
 
-export const inputStyles = "mt-1 w-full min-w-0 rounded-lg border border-field-border bg-surface px-3 py-2 text-ink-strong placeholder:text-ink-muted aria-invalid:border-danger disabled:opacity-60";
+export const inputStyles = "mt-1 w-full min-w-0 rounded-ui-control border border-field-border bg-surface px-ui-control py-ui-inline text-ink-strong placeholder:text-ink-muted aria-invalid:border-danger disabled:opacity-60";

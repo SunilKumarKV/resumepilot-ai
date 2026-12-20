@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CircleCheck } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { expiredLogin, sessionExpiredEvent } from "../lib/session-feedback";
@@ -36,9 +37,16 @@ export function FeedbackProvider() {
       <p role="alert">Session expired, sign in again.</p>
       <Link href={signIn} className={buttonStyles({ size: "sm" })} onClick={() => setSignIn("")}>Sign in again</Link>
     </div>}
-    <Toaster position="bottom-right" closeButton toastOptions={{
-      classNames: { toast: "!bg-surface !text-ink !border-border-strong", description: "!text-ink-muted",
-        error: "!border-danger", closeButton: "!bg-surface !text-ink !border-border-strong" },
-    }} />
+    <Toaster position="bottom-right" closeButton
+      icons={{ success: <CircleCheck aria-hidden="true" className="ui-success-tick size-4 shrink-0 text-link" /> }}
+      toastOptions={{
+        classNames: {
+          toast: "!rounded-ui-control !bg-surface !text-ink !border-border-strong !shadow-ui-raised",
+          description: "!text-ink-muted",
+          success: "!border-link",
+          error: "!border-danger",
+          closeButton: "!bg-surface !text-ink !border-border-strong",
+        },
+      }} />
   </>;
 }
