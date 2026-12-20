@@ -26,6 +26,7 @@ model User {
   workflows ApplicationWorkflow[]
   billingSubscriptions BillingSubscription[]
   aiAllowance AiAllowance[]
+  aiProviderAttempts AiProviderAttempt[]
   emailVerifiedAt DateTime? @map("email_verified_at")
   accountTokens AccountToken[]
   coverLetters CoverLetter[]
@@ -583,7 +584,8 @@ model ResumeAnalysisJob {
 
 model AiProviderAttempt {
   id                String  @id @default(uuid()) @db.Uuid
-  jobId             String  @map("job_id") @db.Uuid
+  jobId             String? @map("job_id") @db.Uuid
+  userId            String? @map("user_id") @db.Uuid
   claim             Int
   fallback          Boolean @default(false)
   task              String  @db.VarChar(40)
@@ -600,9 +602,12 @@ model AiProviderAttempt {
   estimatedUsd      Decimal? @map("estimated_usd") @db.Decimal(20, 12)
   unsupported       Int     @default(0)
   createdAt         DateTime @default(now()) @map("created_at")
-  job               ResumeAnalysisJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  job               ResumeAnalysisJob? @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  user              User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([jobId, claim, fallback])
+  @@index([userId])
   @@index([createdAt])
   @@map("ai_provider_attempts")
 }

@@ -1,3 +1,4 @@
+import { countUnsupported } from "../analysis/accounted-provider.js";
 import { z } from "zod";
 import { normalizeEvidence } from "../analysis/schema.js";
 
@@ -88,7 +89,8 @@ export function verifyJobDraft(output: unknown, description: string) {
     const excerpt = normalizeEvidence(input.excerpt);
     const field = input.field;
     const key = `${field}:${value.toLowerCase()}`;
-    if (!value || !excerpt || seen.has(key) || !text.includes(excerpt) || !includesFact(excerpt, value)) continue;
+    if (seen.has(key)) continue;
+    if (!value || !excerpt || !text.includes(excerpt) || !includesFact(excerpt, value)) { countUnsupported(); continue; }
     const needsReview = (field === "requiredSkills" || field === "preferredSkills") &&
       (value.length > 80 || !skillContext(field, excerpt, lines));
     seen.add(key);

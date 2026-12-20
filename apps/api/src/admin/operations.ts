@@ -21,7 +21,7 @@ const accountFields = { id: true, email: true, createdAt: true, emailVerifiedAt:
 const safeFailures = new Set(["provider_timeout", "invalid_response", "provider_error", "provider_changed",
   "unusable_text", "source_changed", "worker_interrupted"]);
 const rangeSchema = z.strictObject({ from: z.iso.date().optional(), to: z.iso.date().optional(),
-  task: z.enum(["all", "resume analysis"]).default("all"),
+  task: z.enum(["all", ...Object.keys(prompts) as AiTask[]]).default("all"),
 }).superRefine(({ from, to }, ctx) => {
   const end = Date.parse(to ?? date(new Date()));
   const start = Date.parse(from ?? date(new Date(end - 6 * day)));

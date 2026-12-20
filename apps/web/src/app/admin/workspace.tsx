@@ -89,6 +89,7 @@ function MetricsPanel() {
   const [error, setError] = useState("");
   const metrics = useResource<Metrics>(`/admin/metrics${query}`);
   const health = useResource<Health>("/admin/health");
+  const configuration = useResource<Configuration>("/admin/configuration");
   function filter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -121,7 +122,7 @@ function MetricsPanel() {
           from: dates?.from ?? metrics.data?.from ?? "", to: event.target.value,
         })} /></label>
       <label className={labelStyle}>Task<Select name="task"><option value="all">All recorded activity</option>
-        <option value="resume analysis">Resume analysis</option></Select></label>
+        {configuration.data?.prompts.map(({ task }) => <option key={task} value={task}>{task}</option>)}</Select></label>
       <Button type="submit">Apply filters</Button>
     </form>
     {error && <p role="alert" className="text-danger">{error}</p>}

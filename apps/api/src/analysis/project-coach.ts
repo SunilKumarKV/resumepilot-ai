@@ -1,3 +1,4 @@
+import { unsupportedEvidence } from "./accounted-provider.js";
 import { z } from "zod";
 
 export const factKeys = ["title", "problem", "tools", "contribution", "result", "measurement"] as const;
@@ -59,7 +60,7 @@ export function reviewBullets(output: unknown, facts: ProjectFacts) {
     const text = wording[bullet.template];
     if (!recipe || !text || seen.has(bullet.template) ||
         bullet.facts.length !== recipe.facts.length || !recipe.facts.every((key) => bullet.facts.includes(key))) {
-      throw new Error("Unsupported project claims");
+      throw unsupportedEvidence("Unsupported project claims");
     }
     seen.add(bullet.template);
     return { text, facts: recipe.facts.map((key) => ({ key, value: facts[key]! })) };

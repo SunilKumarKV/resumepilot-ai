@@ -1,3 +1,4 @@
+import { unsupportedEvidence } from "../analysis/accounted-provider.js";
 import { z } from "zod";
 
 const supportedText = (length: number) => z.string().trim().min(1).max(length).refine((text) => !text.includes("\0"));
@@ -89,7 +90,7 @@ export function reviewRoadmap(output: unknown, context: CareerContext): Mileston
   return items.map(({ source, action, resourceIds }) => {
     const evidence = context.evidence[source];
     if (!evidence || !supportedResources(evidence, resourceIds)) {
-      throw new Error("Unsupported roadmap reference");
+      throw unsupportedEvidence("Unsupported roadmap reference");
     }
     return {
       title: evidence.kind === "required" || evidence.kind === "preferred" ? `Review ${evidence.topic}` : evidence.topic,

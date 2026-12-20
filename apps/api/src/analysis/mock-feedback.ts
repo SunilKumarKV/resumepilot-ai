@@ -1,3 +1,4 @@
+import { unsupportedEvidence } from "./accounted-provider.js";
 import { z } from "zod";
 import { practiceText, type PracticeQuestion } from "./interview-practice.js";
 
@@ -83,7 +84,7 @@ export function reviewAssessment(output: unknown, input: AssessmentInput, total:
     if (!entry || !hasContent(entry.excerpt) || !answer.includes(entry.excerpt) ||
         (entry.accuracy === null) === (kind === "technical") ||
         (kind !== "behavioral" && entry.star.length > 0) || new Set(entry.star).size !== entry.star.length) {
-      throw new Error("Unverified interview feedback");
+      throw unsupportedEvidence("Unverified interview feedback");
     }
     const dimensions = { relevance: entry.relevance, clarity: entry.clarity, evidence: entry.evidence, accuracy: entry.accuracy };
     const missingStar = kind === "behavioral" ? starFields.filter((key) => !entry.star.includes(key)) : [];

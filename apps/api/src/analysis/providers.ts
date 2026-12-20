@@ -16,6 +16,7 @@ import { evaluationPrompt, evaluationSchema, fakeAssessment, type AssessmentInpu
 import { careerPrompt, careerResponseSchema, fakeRoadmap, providerContext, type CareerContext } from "../career/roadmap.js";
 
 import { prompts, resumeTask, selectedModel, type AiTask, type TaskModels } from "./prompt-registry.js";
+import { captureUsage } from "./accounted-provider.js";
 import { ProviderFailure, readUsage, type ExtractionOptions } from "./usage.js";
 
 export const AI_PROVIDER = Symbol("AI_PROVIDER");
@@ -236,7 +237,7 @@ export class GeminiResumeProvider implements ResumeAiProvider {
         if (response.ok && !signal.aborted) logger.warn(`Gemini ${operation} returned an unreadable or oversized response.`);
         throw error instanceof ProviderFailure ? error : new ProviderFailure("invalid");
       }
-      options?.usage(readUsage(result));
+      (options?.usage ?? captureUsage)(readUsage(result));
 
       const parsed = envelope.safeParse(result);
       if (!parsed.success) {

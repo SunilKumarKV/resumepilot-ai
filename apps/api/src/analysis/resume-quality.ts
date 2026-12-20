@@ -1,3 +1,4 @@
+import { unsupportedEvidence } from "./accounted-provider.js";
 import { z } from "zod";
 import { checkReadability } from "../resumes/readability.js";
 import { normalizeEvidence, prepareResume, profileBullets, type EffectiveProfile } from "./schema.js";
@@ -122,7 +123,7 @@ export function selectEditorial(output: unknown, options: EditorialOption[]) {
   const { ids } = selection.parse(output);
   return [...new Set(ids)].map((id) => {
     const option = options.find((item) => item.id === id);
-    if (!option) throw new Error("Unknown editorial option");
+    if (!option) throw unsupportedEvidence("Unknown editorial option");
     return option;
   });
 }
