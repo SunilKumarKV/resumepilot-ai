@@ -30,7 +30,7 @@ export function ApplicationAnalyticsPanel() {
     return () => { active = false; };
   }, [attempt]);
 
-  return <section aria-labelledby="application-analytics-title" className="mt-7 min-w-0 space-y-3 rounded-xl border border-border p-4">
+  return <section aria-labelledby="application-analytics-title" className="min-w-0 space-y-3 rounded-ui-panel border border-border p-4 sm:p-5">
     <h2 id="application-analytics-title" className="text-xl font-semibold">Application success analytics</h2>
     <p className="text-sm text-ink-muted">The last six calendar months, grouped by when you started tracking each application (UTC). Practice applications are excluded.</p>
     {error ? <div role="alert" className="space-y-2">

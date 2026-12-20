@@ -20,7 +20,7 @@ export function OnboardingChecklist({ accountId, resumeUploaded, profileComplete
   const count = items.filter(({ complete }) => complete).length;
   if (count === items.length || (flags & 2) !== 0) return null;
 
-  return <section aria-labelledby="onboarding-title" className="mb-5 rounded-xl border border-border bg-surface-muted p-4">
+  return <section aria-labelledby="onboarding-title" className="min-w-0 rounded-ui-panel border border-border bg-surface-muted p-4 sm:p-5">
     <div className="flex items-start justify-between gap-3">
       <div className="flex items-center gap-2">
         <Illustration kind="onboarding" className="h-9 w-12 shrink-0" />

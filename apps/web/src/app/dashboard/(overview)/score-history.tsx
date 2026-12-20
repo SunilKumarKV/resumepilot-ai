@@ -1,3 +1,4 @@
+import { Reveal } from "../../../components/reveal";
 import type { ReportSummary } from "../history-api";
 import { reportDate } from "../history-api";
 
@@ -12,7 +13,7 @@ export function ScoreHistory({ reports }: { reports: ReportSummary[] }) {
     x: scored.length === 1 ? 150 : 6 + (duration > 0 ? (Date.parse(createdAt) - start) / duration : index / (scored.length - 1)) * 288,
     y: 114 - score * 1.08,
   }));
-  return <section aria-labelledby="score-history-title" className="mt-6 rounded-xl border border-border bg-surface-muted p-4">
+  return <Reveal aria-labelledby="score-history-title" className="min-w-0 rounded-ui-panel border border-border bg-surface-muted p-4 sm:p-5">
     <h2 id="score-history-title" className="text-xl font-semibold">Match scores over time</h2>
     {!first || !last ? <p className="mt-2 text-sm text-ink-muted">Scored reports on this page will appear here.</p> :
       <figure className="mt-3">
@@ -34,5 +35,5 @@ export function ScoreHistory({ reports }: { reports: ReportSummary[] }) {
           </ol>
         </details>
       </figure>}
-  </section>;
+  </Reveal>;
 }
