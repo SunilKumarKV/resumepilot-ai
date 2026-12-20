@@ -13,7 +13,7 @@ import type { TailoringRequest } from "./tailoring.js";
 
 import { evaluationPrompt, evaluationSchema, fakeAssessment, type AssessmentInput } from "./mock-feedback.js";
 
-import { careerPrompt, careerResponseSchema, fakeRoadmap, providerContext, type CareerContext } from "../career/roadmap.js";
+import { careerResponseSchema, fakeRoadmap, providerContext, type CareerContext } from "../career/roadmap.js";
 
 import { prompts, resumeTask, selectedModel, type AiTask, type TaskModels } from "./prompt-registry.js";
 import { captureUsage } from "./accounted-provider.js";
@@ -165,7 +165,7 @@ export class GeminiResumeProvider implements ResumeAiProvider {
   }
 
   careerRoadmap(context: CareerContext, signal: AbortSignal) {
-    return this.generate("career guidance", JSON.stringify(providerContext(context)), careerPrompt, careerResponseSchema, 1024, signal);
+    return this.generate("career guidance", JSON.stringify(providerContext(context)), prompts["career guidance"].instruction, careerResponseSchema, 1024, signal);
   }
 
   evaluateMock(input: AssessmentInput, signal: AbortSignal) {
