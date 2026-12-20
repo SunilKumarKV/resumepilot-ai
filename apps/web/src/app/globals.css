@@ -194,9 +194,32 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .score-ring-fill { animation: reveal-score var(--motion-normal) var(--motion-ease) both; }
-  @keyframes reveal-score {
+.count-up-visual, .score-ring-frames { opacity: 0; }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion="full"] [data-counting] .count-up-final { opacity: 0; }
+  :root[data-motion="full"] [data-counting] .count-up-visual { opacity: 1; }
+
+  :root[data-motion="full"] .score-ring-frames {
+    animation: score-frames var(--motion-slow) step-end both;
+  }
+
+  :root[data-motion="full"] .score-ring-frame {
+    animation: score-fade-in calc(var(--motion-slow) / 8) linear both;
+    animation-delay: calc(var(--motion-slow) * var(--frame-start));
+  }
+
+  :root[data-motion="full"] .score-ring-fill {
+    animation: score-fade-in calc(var(--motion-slow) / 8) linear both;
+    animation-delay: calc(var(--motion-slow) * 0.875);
+  }
+
+  @keyframes score-frames {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+
+  @keyframes score-fade-in {
     from { opacity: 0; }
     to { opacity: 1; }
   }
