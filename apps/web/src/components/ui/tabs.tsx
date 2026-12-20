@@ -33,7 +33,7 @@ export function Tabs({ label, items, defaultValue }: { label: string; items: Tab
         tabIndex={index === active ? 0 : -1} aria-selected={index === active}
         ref={(element) => { buttons.current[index] = element; }}
         onClick={() => setValue(item.value)} onKeyDown={(event) => navigate(event, index)}
-        className={cn("min-h-10 rounded-lg px-3 text-sm font-semibold", index === active ? "bg-brand text-on-brand" : "hover:bg-surface-hover")}>
+        className={cn("min-h-10 rounded-ui-control px-ui-control text-ui-small font-semibold", index === active ? "bg-brand text-on-brand shadow-ui-low" : "hover:bg-surface-hover")}>
         {item.label}
       </button>)}
     </div>

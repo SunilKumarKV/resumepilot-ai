@@ -9,5 +9,5 @@ const tones = {
 };
 
 export function Badge({ tone = "neutral", className, ...props }: ComponentProps<"span"> & { tone?: keyof typeof tones }) {
-  return <span {...props} className={cn("inline-flex max-w-full rounded-full px-2.5 py-1 text-xs font-semibold", tones[tone], className)} />;
+  return <span {...props} className={cn("inline-flex max-w-full rounded-ui-pill px-2.5 py-ui-compact text-xs font-semibold", tones[tone], className)} />;
 }

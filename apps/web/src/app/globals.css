@@ -4,6 +4,8 @@
   color-scheme: light dark;
   --motion-fast: 150ms;
   --motion-normal: 200ms;
+  --motion-slow: 320ms;
+  --motion-spring: cubic-bezier(0.22, 1.18, 0.36, 1);
   --motion-ease: cubic-bezier(0.2, 0, 0, 1);
   --canvas: light-dark(#f4f6f0, #101a16);
   --surface: light-dark(#ffffff, #182620);
@@ -29,6 +31,28 @@
   --on-danger: light-dark(#ffffff, #361216);
   --scrim: light-dark(#10261e99, #000000b3);
   --warning: light-dark(#804603, #ffca8c);
+
+  /* A 1.125 modular scale around the 1rem body size. */
+  --type-small: 0.889rem;
+  --type-body: 1rem;
+  --type-lead: 1.125rem;
+  --type-title: 1.266rem;
+  --type-display: 1.424rem;
+  --space-compact: 0.25rem;
+  --space-inline: 0.5rem;
+  --space-control: 0.75rem;
+  --space-panel: 1rem;
+  --space-overlay: 1.25rem;
+  --radius-control: 0.625rem;
+  --radius-panel: 0.875rem;
+  --radius-overlay: 1rem;
+  --radius-pill: 9999px;
+  --shadow-tint: light-dark(#163f3030, #030f0ac0);
+  --shadow-tint-soft: light-dark(#163f3014, #061c1370);
+  --elevation-low: 0 1px 2px var(--shadow-tint-soft), 0 2px 5px var(--shadow-tint-soft);
+  --elevation-raised: 0 3px 8px var(--shadow-tint-soft), 0 6px 14px var(--shadow-tint);
+  --elevation-overlay: 0 5px 12px var(--shadow-tint-soft), 0 16px 36px var(--shadow-tint);
+  --accent-gradient: linear-gradient(125deg, var(--accent), var(--accent-hover));
 }
 
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -37,6 +61,23 @@
 @theme inline {
   --default-transition-duration: var(--motion-fast);
   --default-transition-timing-function: var(--motion-ease);
+  --text-ui-small: var(--type-small);
+  --text-ui-body: var(--type-body);
+  --text-ui-lead: var(--type-lead);
+  --text-ui-title: var(--type-title);
+  --text-ui-display: var(--type-display);
+  --spacing-ui-compact: var(--space-compact);
+  --spacing-ui-inline: var(--space-inline);
+  --spacing-ui-control: var(--space-control);
+  --spacing-ui-panel: var(--space-panel);
+  --spacing-ui-overlay: var(--space-overlay);
+  --radius-ui-control: var(--radius-control);
+  --radius-ui-panel: var(--radius-panel);
+  --radius-ui-overlay: var(--radius-overlay);
+  --radius-ui-pill: var(--radius-pill);
+  --shadow-ui-low: var(--elevation-low);
+  --shadow-ui-raised: var(--elevation-raised);
+  --shadow-ui-overlay: var(--elevation-overlay);
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), monospace;
   --color-canvas: var(--canvas);
@@ -86,13 +127,13 @@
 
   .skeleton {
     background-image: linear-gradient(100deg, transparent 25%, var(--surface-hover) 50%, transparent 75%);
-    background-size: 220% 100%;
+    background-size: 100% 100%;
     animation: skeleton-shimmer var(--motion-normal) var(--motion-ease) both;
   }
 
   @keyframes skeleton-shimmer {
-    from { background-position: 100% 0; }
-    to { background-position: -120% 0; }
+    from { opacity: 0.65; }
+    to { opacity: 1; }
   }
 }
 
@@ -107,8 +148,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .score-ring-fill { animation: reveal-score var(--motion-normal) var(--motion-ease) both; }
   @keyframes reveal-score {
-    from { stroke-dasharray: 0 100; }
-    to { stroke-dasharray: var(--score) 100; }
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 }
 

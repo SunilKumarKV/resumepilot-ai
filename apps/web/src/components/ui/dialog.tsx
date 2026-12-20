@@ -25,7 +25,7 @@ export function Dialog({ open, onOpenChange, title, description, children, dismi
   }, [open]);
 
   return <dialog ref={dialog} aria-labelledby={`${id}-title`} aria-describedby={description ? `${id}-description` : undefined}
-    className={cn("max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-xl border border-border bg-surface p-0 text-ink shadow-xl backdrop:bg-scrim",
+    className={cn("max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-ui-overlay border border-border bg-surface p-0 text-ink shadow-ui-overlay backdrop:bg-scrim",
       placement === "bottom" ? "mx-auto mt-auto mb-0 w-full rounded-b-none pb-[env(safe-area-inset-bottom)]" : "m-auto")}
     onKeyDown={cycleTabFocus}
     onCancel={(event) => { event.preventDefault(); if (dismissible) onOpenChange(false); }}
@@ -35,9 +35,9 @@ export function Dialog({ open, onOpenChange, title, description, children, dismi
       if (dismissible && pressedBackdrop.current && event.target === event.currentTarget) onOpenChange(false);
       pressedBackdrop.current = false;
     }}>
-    <div className="p-5">
+    <div className="p-ui-overlay">
       <div className="flex items-start justify-between gap-3">
-        <h2 id={`${id}-title`} className="text-xl font-semibold">{title}</h2>
+        <h2 id={`${id}-title`} className="text-ui-title font-semibold">{title}</h2>
         <Button size="sm" variant="ghost" disabled={!dismissible} onClick={() => onOpenChange(false)}>Close</Button>
       </div>
       {description && <p id={`${id}-description`} className="mt-2 text-sm text-ink-muted">{description}</p>}
