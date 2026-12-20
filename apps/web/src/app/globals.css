@@ -312,3 +312,29 @@
     }
   }
 }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion="full"] [data-list-card] {
+    animation: list-card-enter var(--motion-fast) var(--motion-ease) backwards;
+    animation-delay: var(--list-card-delay, 0ms);
+  }
+
+  [data-list-card]:nth-child(2) { --list-card-delay: 15ms; }
+  [data-list-card]:nth-child(3) { --list-card-delay: 30ms; }
+  [data-list-card]:nth-child(4) { --list-card-delay: 45ms; }
+  [data-list-card]:nth-child(5) { --list-card-delay: 60ms; }
+  [data-list-card]:nth-child(6) { --list-card-delay: 75ms; }
+  [data-list-card]:nth-child(n + 7) { --list-card-delay: 90ms; }
+
+  :root[data-list-transition]::view-transition-old(root),
+  :root[data-list-transition]::view-transition-new(root) { animation: none; }
+  :root[data-list-transition] [data-list-card] { view-transition-name: match-element; }
+  :root[data-list-transition]::view-transition-group(*) {
+    animation-duration: var(--motion-normal);
+    animation-timing-function: var(--motion-ease);
+  }
+
+  @keyframes list-card-enter {
+    from { opacity: 0.85; translate: 0 0.25rem; }
+  }
+}

@@ -1,5 +1,7 @@
 "use client";
 
+import { transitionList } from "../../lib/workspace-transition";
+
 import { expireSession } from "../../lib/session-feedback";
 
 import { useEffect, useOptimistic, useRef, useState, useSyncExternalStore, useTransition } from "react";
@@ -43,6 +45,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
   const [extracting, setExtracting] = useState(false);
   const [showArchived, setShowArchived] = useState(Boolean(initialPreview?.archivedAt));
   const [query, setQuery] = useState("");
+  const [searchText, setSearchText] = useState("");
   const [sort, setSort] = useState<"recent" | "score" | "name">("recent");
   const cards = parseResumeCardState(useSyncExternalStore(subscribeResumeCards, resumeCardSnapshot, () => "{}"));
   useEffect(() => {
@@ -224,29 +227,33 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
       <section aria-labelledby="resume-library-title" className="mt-8">
         <h2 id="resume-library-title" className="text-xl font-semibold">Uploaded resumes</h2>
         <label className="mt-3 flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
+          <input type="checkbox" checked={showArchived} onChange={(event) => { const checked = event.target.checked; transitionList(() => setShowArchived(checked)); }} />
           Show archived resumes
         </label>
         {!!optimisticResumes.length && <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_10rem]">
           <label className="text-sm font-semibold">Search resumes
-            <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+            <Input type="search" value={searchText} onChange={(event) => {
+              const value = event.target.value;
+              setSearchText(value);
+              transitionList(() => setQuery(value));
+            }} />
           </label>
           <label className="text-sm font-semibold">Sort by
-            <Select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}>
+            <Select value={sort} onChange={(event) => { const value = event.target.value as typeof sort; transitionList(() => setSort(value)); }}>
               <option value="recent">Recent uploads</option><option value="score">Readiness score</option><option value="name">Name</option>
             </Select>
           </label>
         </div>}
         {shown.length === 0 ? showArchived && !query.trim() ? (
-          <EmptyState message="No archived resumes." action={{ label: "Show active resumes", onClick: () => setShowArchived(false) }} />
+          <EmptyState message="No archived resumes." action={{ label: "Show active resumes", onClick: () => transitionList(() => setShowArchived(false)) }} />
         ) : !optimisticResumes.some((resume) => Boolean(resume.archivedAt) === showArchived) ? (
           <EmptyState message="No resumes uploaded yet." action={{ label: "Select a resume file", onClick: () => fileInput.current?.click() }} />
-        ) : <EmptyState message="No resumes match your search." action={{ label: "Clear search", onClick: () => setQuery("") }} /> : (
+        ) : <EmptyState message="No resumes match your search." action={{ label: "Clear search", onClick: () => { setSearchText(""); transitionList(() => setQuery("")); } }} /> : (
           <ul className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3">
             {shown.map((resume) => {
               const details = cards[resume.id];
               const score = preview?.id === resume.id ? preview.readiness.score : details?.score;
-              return <li key={resume.id} className="min-w-0 space-y-3 rounded-xl border border-border bg-surface-muted p-4">
+              return <li key={resume.id} data-list-card="" className="min-w-0 space-y-3 rounded-xl border border-border bg-surface-muted p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <FileText aria-hidden="true" className="mb-2 size-5 text-link" />

@@ -5,6 +5,7 @@ import { RetryPanel } from "../../../components/retry-panel";
 import { AccountLayout } from "../../../components/account-layout";
 import { linkClass } from "../../../components/form-feedback";
 import { LiveFilters, readFilters } from "../live-filters";
+import { LiveSearchForm } from "../live-search-form";
 import { LiveJobCard } from "../live-job-card";
 import { SavedSearches } from "../saved-searches";
 import { placementRequest } from "../placement-api";
@@ -14,6 +15,12 @@ export const metadata: Metadata = { title: "Placement Cell" };
 
 export default async function PlacementPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const query = await searchParams;
+  const requestSearch = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (typeof item === "string") requestSearch.append(key, item);
+    }
+  }
   const filters = readFilters(query);
   const params = new URLSearchParams(filters);
   const cursor = typeof query.after === "string" ? query.after : undefined;
@@ -43,7 +50,7 @@ export default async function PlacementPage({ searchParams }: { searchParams: Pr
         </ul>
       ) : <EmptyState message="Ask your placement coordinator for an invitation to join your campus." action={{ label: "Open Live Jobs", href: "#live-jobs" }} />}
       <h2 id="live-jobs" className="mt-6 text-xl font-semibold">Live Jobs</h2>
-      <form key={first} action="/placement#live-jobs"><LiveFilters filters={filters} hybrid={hybrid} /></form>
+      <LiveSearchForm key={first}><LiveFilters filters={filters} hybrid={hybrid} /></LiveSearchForm>
       <Link className={`${linkClass} mt-3 inline-block`} href="/recommendations/live">Live recommendations</Link>
       {hybrid && listings.ok && <p role="status" className="mt-2 text-sm text-ink-muted">
         {mode === "hybrid" ? "Showing keyword and semantic results." : "Showing keyword results while semantic search is unavailable."}
@@ -52,9 +59,9 @@ export default async function PlacementPage({ searchParams }: { searchParams: Pr
       {listings.ok && !jobs.length && <EmptyState message="No live jobs are available for these filters." action={{ label: "Paste a job description", href: "/jobs" }} />}
       {searches?.ok ? <SavedSearches initial={await searches.json()} filters={filters} />
         : <RetryPanel message="Saved searches could not be loaded." />}
-      <ul className="mt-3 space-y-3">
+      <ul data-live-search={requestSearch.toString()} className="mt-3 space-y-3">
         {jobs.map((job) => (
-          <li key={job.id} className="rounded-lg border border-border-strong p-4"><LiveJobCard job={job} /></li>
+          <li key={job.id} data-list-card="" className="rounded-lg border border-border-strong p-4"><LiveJobCard job={job} /></li>
         ))}
       </ul>
       <nav aria-label="Live jobs pages" className="mt-3 flex gap-4">
