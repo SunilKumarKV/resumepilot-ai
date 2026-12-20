@@ -11,6 +11,7 @@ import { Select } from "../../components/ui/select";
 import { Textarea } from "../../components/ui/textarea";
 import { linkClass } from "../../components/form-feedback";
 import { ResumePreview } from "./resume-preview";
+import { QuantificationPanel } from "./quantification-panel";
 import { ReorderGroup, ReorderItem, reorder } from "./reorder";
 import { ShareVersion } from "./share-version";
 import { candidateApi } from "../../lib/candidate-api";
@@ -148,6 +149,8 @@ export function Editor({ id, initial }: { id: string; initial: Draft }) {
                   <Field label="Details"><Textarea value={entry.details ?? ""} maxLength={180} onChange={(event) => change({ details: event.target.value || null })} /></Field>
                   <Field label="Bullets" hint="One bullet per line, up to 12."><Textarea value={entry.bullets.join("\n")} maxLength={4211} onChange={(event) =>
                     change({ bullets: event.target.value.split("\n").slice(0, 12).map((line) => line.slice(0, 350)) })} /></Field>
+                  {(["projects", "internships", "workExperience"] as const).some((kind) => kind === section) &&
+                    <QuantificationPanel full={entry.bullets.length >= 12} onInsert={(bullet) => change({ bullets: [...entry.bullets, bullet] })} />}
                   <div className="flex flex-wrap gap-1">
                     {([-1, 1] as const).map((direction) => <Button key={direction} size="sm" variant="secondary"
                       disabled={index + direction < 0 || index + direction >= content.sections[section].length}

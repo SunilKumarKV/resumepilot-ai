@@ -8,9 +8,9 @@ Current evidence: `d9d4e8fe3a00e03860b289d6204001542eb6aded` (PR 38 merged), wit
 
 | Current status | Items | Meaning |
 | --- | ---: | --- |
-| Verified | 183 | Implementation and observed evidence for the named scope. |
+| Verified | 184 | Implementation and observed evidence for the named scope. |
 | Implemented but unverified | 5 | Implementation exists; a named real adapter or deployment check is still pending. |
-| Partial | 31 | A narrower capability exists. The row names the uncovered behavior. |
+| Partial | 30 | A narrower capability exists. The row names the uncovered behavior. |
 | Missing | 4 | The named capability is absent. |
 | Blocked | 12 | Verification or activation depends on unavailable external access or data. |
 | Total | 235 | IDs 1–235 each occur once in this master checklist. |
@@ -101,7 +101,7 @@ Baseline totals: 85 implemented in code, 56 partial, 88 missing, 6 requiring env
 | 57 | ATS-friendly keyword insertion suggestions | Partial | Verified | Candidates can accept or reject a supported alias replacement before publishing a new version. The save endpoint rejects unsupported keywords. [Keyword API](../apps/api/src/matching/keyword-insertion.controller.ts), [API tests](../apps/api/test/keyword-insertion.test.mjs), [Mobile tailoring smoke](../e2e/keyword-insertion.spec.mjs) |
 | 58 | Skills section optimization | Missing | Verified | Tailoring groups existing skills by job relevance and merges equivalent entries where their details fit. Unsupported skills are never added. Candidates approve before a separate version is published. [Optimizer](../apps/api/src/matching/skills-optimizer.ts), [API tests](../apps/api/test/skills-optimizer.test.mjs), [Mobile smoke](../e2e/skills-optimizer.spec.mjs) |
 | 59 | Project description enhancement | Implemented in code | Verified | Project Coach turns candidate-confirmed contributions into draft bullets and validates references. [Project Coach](../apps/api/src/analysis/project-coach.ts), [Project Coach tests](../apps/api/test/project-coach.test.mjs) |
-| 60 | Achievement quantification suggestions | Partial | Partial | Verified metrics can be used and missing results prompt for clarification. There is no workflow to calculate or validate new metrics independently. [Project Coach](../apps/api/src/analysis/project-coach.ts), [Project Coach tests](../apps/api/test/project-coach.test.mjs) |
+| 60 | Achievement quantification suggestions | Partial | Verified | The editor asks for a measured result and previews the exact candidate-entered figure. Explicit insertion uses the existing versioned draft. No metric is calculated or invented. [Formatting rules](../apps/web/src/app/resume-editor/quantification.ts), [Unit tests](../apps/web/tests/quantification.test.tsx), [Mobile smoke](../e2e/quantification.spec.mjs) |
 | 61 | Resume content personalization | Implemented in code | Verified | Candidate-selected job requirements and resume evidence scope personalized wording. [Tailoring validator](../apps/api/src/analysis/tailoring.ts), [Matching and recommendation tests](../apps/api/test/matching.test.mjs) |
 | 62 | Job-specific resume tailoring | Implemented in code | Verified | Explicit tailoring approval leads to a new builder version while preserving the source. [Preparation workflow](../apps/api/src/workflows/workflows.ts), [Candidate journey](../e2e/preparation.spec.mjs) |
 | 63 | Before-and-after content comparison | Implemented in code | Verified | Original and suggested content appears with separate accept and reject decisions. [Inline diff](../apps/web/src/components/ui/inline-diff.tsx), [UI component tests](../apps/web/tests/ui.test.tsx) |
