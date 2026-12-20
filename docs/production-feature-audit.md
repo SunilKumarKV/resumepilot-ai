@@ -8,9 +8,9 @@ Current evidence: `d9d4e8fe3a00e03860b289d6204001542eb6aded` (PR 38 merged), wit
 
 | Current status | Items | Meaning |
 | --- | ---: | --- |
-| Verified | 190 | Implementation and observed evidence for the named scope. |
+| Verified | 188 | Implementation and observed evidence for the named scope. |
 | Implemented but unverified | 5 | Implementation exists; a named real adapter or deployment check is still pending. |
-| Partial | 24 | A narrower capability exists. The row names the uncovered behavior. |
+| Partial | 26 | A narrower capability exists. The row names the uncovered behavior. |
 | Missing | 4 | The named capability is absent. |
 | Blocked | 12 | Verification or activation depends on unavailable external access or data. |
 | Total | 235 | IDs 1–235 each occur once in this master checklist. |
@@ -27,7 +27,7 @@ Baseline totals: 85 implemented in code, 56 partial, 88 missing, 6 requiring env
 | 3 | Resume upload (PDF, DOCX) | Partial | Verified | PDF and DOCX use the same bounded private upload path. [Resume API](../apps/api/src/resumes/resumes.module.ts), [Resume tests](../apps/api/test/resumes.test.mjs) |
 | 4 | Resume text extraction | Implemented in code | Verified | Extracted PDF text and DOCX paragraphs, lists and table rows are persisted after parsing. [Document intake](../apps/api/src/resumes/document-upload.ts), [Resume tests](../apps/api/test/resumes.test.mjs) |
 | 5 | Resume parsing into structured JSON | Implemented in code | Verified | Versioned JSON extraction is validated and stored with reviewed candidate edits. [Analysis service](../apps/api/src/analysis/analysis.service.ts), [Analysis tests](../apps/api/test/analysis.test.mjs) |
-| 6 | Personal information extraction | Partial | Verified | The private preview displays detected email and phone, plus likely names and numbered street addresses from the extracted header. Name and address require confirmation for the current preview only and are never saved. Unrecognized layouts may yield no suggestion. [Detection rules](../apps/web/src/app/resumes/contact-preview.ts), [Unit tests](../apps/web/tests/contact-preview.test.tsx), [Mobile smoke](../e2e/contact-preview.spec.mjs) |
+| 6 | Personal information extraction | Partial | Partial | The private preview detects email and phone and uses pattern-based guesses for names and numbered street addresses. Names and addresses require user confirmation for the current preview, are never saved, and may be absent in unrecognized layouts. [Detection rules](../apps/web/src/app/resumes/contact-preview.ts), [Unit tests](../apps/web/tests/contact-preview.test.tsx), [Mobile smoke](../e2e/contact-preview.spec.mjs) |
 | 7 | Education details extraction | Implemented in code | Verified | Education entries are supported by verified resume excerpts in synthetic analysis. [Evidence schema](../apps/api/src/analysis/schema.ts), [Analysis tests](../apps/api/test/analysis.test.mjs) |
 | 8 | Work experience extraction | Implemented in code | Verified | Work entries use supplied names, details and evidence. Missing experience stays empty. [Evidence schema](../apps/api/src/analysis/schema.ts), [Analysis tests](../apps/api/test/analysis.test.mjs) |
 | 9 | Skills extraction | Implemented in code | Verified | Skills are extracted with evidence and editable in the reviewed profile. [Evidence schema](../apps/api/src/analysis/schema.ts), [Analysis tests](../apps/api/test/analysis.test.mjs) |
@@ -148,7 +148,7 @@ Baseline totals: 85 implemented in code, 56 partial, 88 missing, 6 requiring env
 | ID | Feature | Baseline | Current status | Fulfillment and evidence |
 | --- | --- | --- | --- | --- |
 | 91 | AI career chatbot | Missing | Verified | Private threads persist questions and grounded guidance, reuse the AI budget, and cascade messages on deletion. Local fake-provider/API and Chromium tests on feat/gaps verify owner isolation, account export, and reopening. [Thread API](../apps/api/src/career/career-threads.controller.ts), [Lifecycle tests](../apps/api/test/career-threads.test.mjs), [Browser smoke](../e2e/career-threads.spec.mjs) |
-| 92 | Career path recommendations | Missing | Verified | A private, deterministic preview compares reviewed resume skills to the candidate-selected target job, prioritizes practice topics and dates milestones. Missing or nonmatching evidence returns insufficient evidence. Skill coverage does not infer seniority. [Progression service](../apps/api/src/career/progression.ts), [API and rubric tests](../apps/api/test/career-progression.test.mjs), [Mobile smoke](../e2e/career-progression.spec.mjs) |
+| 92 | Career path recommendations | Missing | Partial | A private, deterministic preview compares reviewed resume skills to a user-chosen target job, prioritizes practice topics, and dates milestones. Missing evidence yields an insufficient-evidence result. There is no broader career progression model for role sequences or seniority. [Progression service](../apps/api/src/career/progression.ts), [API and rubric tests](../apps/api/test/career-progression.test.mjs), [Mobile smoke](../e2e/career-progression.spec.mjs) |
 | 93 | Skill gap identification | Partial | Verified | Selected match gaps inform a private learning plan and practice tasks. [Career Assistant](../apps/api/src/career/career.controller.ts), [Career tests](../apps/api/test/career.test.mjs) |
 | 94 | Learning resource recommendations | Missing | Verified | Suggested resource IDs are validated against the curated catalog and linked to the supporting topic. [Roadmap and catalog](../apps/api/src/career/roadmap.ts), [Career tests](../apps/api/test/career.test.mjs) |
 | 95 | Role transition recommendations | Missing | Verified | Role transition prompts map transferable skills to prioritized practice tasks. [Roadmap and catalog](../apps/api/src/career/roadmap.ts), [Career tests](../apps/api/test/career.test.mjs) |
