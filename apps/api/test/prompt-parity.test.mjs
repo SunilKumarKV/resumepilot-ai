@@ -87,3 +87,19 @@ test("interview practice keeps its exact pre-migration prompt bytes", async () =
   const digest = createHash("sha256").update(instructions.get("interview practice")).digest("hex");
   assert.equal(digest, "9b28f0afe2d87ae7086b5dba288667dd0a72491bb6d4b219c88831e7a67d99af");
 });
+
+test("resume tailoring keeps its exact pre-migration prompt bytes", async () => {
+  const provider = new GeminiResumeProvider("synthetic-key", "gemini-test");
+  const instructions = new Map();
+  provider.generate = async (task, _input, instruction) => {
+    instructions.set(task, instruction);
+    return null;
+  };
+  const signal = new AbortController().signal;
+  await Promise.resolve().then(() => provider.tailor({}, signal)).catch(() => undefined);
+  assert.equal(instructions.get("resume tailoring"), prompts["resume tailoring"].instruction);
+  const digest = createHash("sha256").update(instructions.get("resume tailoring")).digest("hex");
+  assert.equal(digest, "3e97cd302fe8750bd336c484d7c14fc330fa4beea90018278023ef7b21d78d21");
+  await provider.tailor({}, signal, "cover letter");
+  assert.equal(instructions.get("cover letter"), instructions.get("resume tailoring"));
+});
