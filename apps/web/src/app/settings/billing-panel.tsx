@@ -1,5 +1,7 @@
 "use client";
 
+import { InvoiceLinks } from "./invoice-links";
+
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { candidateApi } from "../../lib/candidate-api";
@@ -106,6 +108,7 @@ export function BillingPanel({ pendingReturn }: { pendingReturn: boolean }) {
           <span>{date(payment.occurredAt)} · {money(payment.amount, payment.currency)} · {payment.state}</span>
           {payment.invoiceUrl && <a className="font-semibold text-link underline" href={payment.invoiceUrl} rel="noreferrer">Provider invoice</a>}
         </li>)}</ul> : <p>No payments recorded.</p>}
+      {!!billing.payments.length && <InvoiceLinks paymentIds={billing.payments.map(({ id, state }) => `${id}:${state}`).join(",")} />}
     </>}
     <Dialog open={Boolean(confirmation)} onOpenChange={(open) => { if (!open) setConfirmation(null); }} dismissible={!busy}
       title={confirmation && "offer" in confirmation ? "Continue to sandbox checkout?" : "Cancel subscription?"}>

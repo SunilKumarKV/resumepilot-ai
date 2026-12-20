@@ -1,3 +1,4 @@
+import { unsupportedEvidence } from "./accounted-provider.js";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { canonicalSkill } from "../matching/skills.js";
@@ -51,7 +52,7 @@ export function reviewTailoring(output: unknown, facts: TailoringFact[]) {
   const { summary, bullets } = recipe.parse(output);
   const byId = new Map(facts.map((fact) => [fact.id, fact]));
   const summaryFact = byId.get(summary);
-  if (!summaryFact || new Set(bullets).size !== bullets.length) throw new Error("Invalid tailoring references");
+  if (!summaryFact || new Set(bullets).size !== bullets.length) throw unsupportedEvidence("Invalid tailoring references");
   return [{
     kind: "summary" as const,
     factId: summaryFact.id,
@@ -59,7 +60,7 @@ export function reviewTailoring(output: unknown, facts: TailoringFact[]) {
     text: summaryFact.section === "skills" ? `Relevant skill — ${summaryFact.text}` : `Relevant background — ${summaryFact.text}`,
   }, ...bullets.map((id) => {
     const fact = byId.get(id);
-    if (!fact || fact.section === "skills") throw new Error("Invalid tailoring bullet reference");
+    if (!fact || fact.section === "skills") throw unsupportedEvidence("Invalid tailoring bullet reference");
     return { kind: "bullet" as const, factId: id, original: fact.text, text: `${fact.section === "projects" ? "Project" : fact.section === "internships" ? "Internship" : "Experience"} — ${fact.text}` };
   })];
 }

@@ -1,3 +1,4 @@
+import { countUnsupported, unsupportedEvidence } from "./accounted-provider.js";
 import { z } from "zod";
 import { comparisonInput } from "../matching/comparison.js";
 import { redactDetectedPhones } from "../resumes/readability.js";
@@ -129,6 +130,11 @@ export function geminiPracticeRequest(facts: PracticeFact[], mode?: PracticeMode
     indexedFacts,
     responseSchema,
     recipes(output: unknown) {
+      if (output && typeof output === "object") {
+        const received = output as Record<string, unknown>;
+        countUnsupported(choices.filter(([template, sources]) =>
+          typeof received[template] === "string" && !sources.some((source) => source === received[template])).length);
+      }
       const selection = responseValidator.parse(output);
       return { questions: templates.map((template) => ({ template, source: Number(selection[template]) })) };
     },
@@ -152,7 +158,7 @@ export function reviewPractice(output: unknown, facts: PracticeFact[], mode?: Pr
   return questions.map(({ template, source }) => {
     const fact = facts[source];
     if (!fact || !expected.includes(template) || seen.has(template) || !eligible(template, fact)) {
-      throw new Error("Unverified practice recipe");
+      throw unsupportedEvidence("Unverified practice recipe");
     }
     seen.add(template);
     const { question, points } = prompts[template];

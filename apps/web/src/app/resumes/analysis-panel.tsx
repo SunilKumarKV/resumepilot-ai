@@ -38,7 +38,7 @@ type Analysis = {
 };
 type Editor = { section: Section; original?: ProfileEntry; name: string; details: string; bullets?: string[] };
 
-export function AnalysisPanel({ resumeId }: { resumeId: string }) {
+export function AnalysisPanel({ resumeId, extractedText }: { resumeId: string; extractedText: string }) {
   const path = `/api/resumes/${resumeId}/analysis`;
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [reload, setReload] = useState(0);
@@ -230,7 +230,7 @@ export function AnalysisPanel({ resumeId }: { resumeId: string }) {
           </button>
         </div>
       )}
-      <ResumeQualityPanel quality={analysis.quality} provider={analysis.provider} resumeId={resumeId}
+      <ResumeQualityPanel extractedText={extractedText} quality={analysis.quality} provider={analysis.provider} resumeId={resumeId}
         editVersion={analysis.editVersion} readOnly={analysis.readOnly} editing={Boolean(editor || coach || pending)} onReview={reviewEditorial} />
       <div className="mt-5 space-y-5">
         {sections.map((section) => (

@@ -17,7 +17,7 @@ const fakeSecret = "resumepilot-local-billing-fixture";
 
 export type Offer = { provider: BillingProvider; interval: BillingInterval; id: string; amount: number; currency: string; totalCount?: number };
 export type Notice = { reference: string; externalId?: string; checkoutId?: string; fixture?: z.infer<typeof fakeEvent> };
-type Payment = { reference: string; state: string; amount: number; currency: string; invoiceUrl: string | null; occurredAt: Date };
+type Payment = { reference: string; state: string; amount: number; currency: string; invoiceUrl: string | null; occurredAt: Date; periodStart?: Date | null; periodEnd?: Date | null };
 export type Snapshot = { externalId?: string; checkoutId?: string; localId?: string; priceId?: string; state: string;
   paidThrough: Date | null; observedAt: Date; payments: Payment[] };
 const fakeEvent = z.strictObject({ id: eventId, subscription: id, at: seconds,
@@ -164,7 +164,7 @@ export class BillingGateways {
       const { subscription, state, until, at, id: referenceId } = fakeEvent.parse(notice.fixture);
       return { externalId: subscription, state, observedAt: new Date(at * 1000), paidThrough: toDate(until),
         payments: state === "active" || state === "past_due" ? [{ reference: referenceId, state: state === "active" ? "paid" : "failed",
-          currency: "USD", amount: 900, invoiceUrl: null, occurredAt: new Date(at * 1000) }] : [] };
+          currency: "USD", amount: 900, invoiceUrl: null, occurredAt: new Date(at * 1000), periodEnd: toDate(until) }] : [] };
     }
     if (provider === "stripe") {
       let externalId = notice.externalId;
@@ -184,30 +184,38 @@ export class BillingGateways {
         id, livemode: z.literal(false), status: z.string().nullable(), attempt_count: z.number().int().default(0),
         created: seconds, amount_paid: amount, amount_due: amount, currency,
         hosted_invoice_url: z.string().nullish(),
-        lines: z.object({ data: z.array(z.object({ period: z.object({ end: seconds }), amount: z.number(),
+        lines: z.object({ data: z.array(z.object({ period: z.object({ start: optionalTime, end: seconds }), amount: z.number(),
           pricing: z.object({ price_details: z.object({ price: id }).nullish() }).nullish(),
           price: z.object({ id }).nullish(),
         })) }),
       })).max(20) }).parse(await this.api("stripe", `/invoices?subscription=${externalId}&limit=20`));
       const priceId = subscription.items.data[0].price.id;
+      const matchingPeriods = (item: (typeof invoices.data)[number]) => item.lines.data
+        .filter((line) => line.amount > 0 && (line.pricing?.price_details?.price ?? line.price?.id) === priceId)
+        .map((line) => line.period);
       const paidUntil = invoices.data.filter((item) => item.status === "paid" && item.amount_paid > 0)
-        .flatMap((item) => item.lines.data.filter((line) => line.amount > 0 && (line.pricing?.price_details?.price ?? line.price?.id) === priceId)
-          .map((line) => line.period.end));
+        .flatMap((item) => matchingPeriods(item).map((period) => period.end));
       const state = ({ canceled: "cancelled", incomplete_expired: "expired", past_due: "past_due", unpaid: "past_due",
         paused: "past_due", active: subscription.cancel_at_period_end ? "ending" : "active" } as Record<string, string>)[subscription.status] ?? "pending";
       return { externalId: subscription.id, checkoutId: notice.checkoutId, localId: subscription.metadata?.rp_checkout, priceId,
         state, paidThrough: toDate(Math.max(0, ...paidUntil)), observedAt, payments: invoices.data.filter((item) =>
           item.status === "paid" || item.status === "uncollectible" || (item.status === "open" && item.attempt_count > 0))
-          .map((item) => ({ reference: item.id, state: item.status === "paid" ? "paid" : "failed",
-            amount: item.status === "paid" ? item.amount_paid : item.amount_due, currency: item.currency,
-            invoiceUrl: safeLink(item.hosted_invoice_url, ["invoice.stripe.com", "pay.stripe.com"]), occurredAt: new Date(item.created * 1000) })) };
+          .map((item) => {
+            const periods = matchingPeriods(item);
+            return { reference: item.id, state: item.status === "paid" ? "paid" : "failed",
+              amount: item.status === "paid" ? item.amount_paid : item.amount_due, currency: item.currency,
+              invoiceUrl: safeLink(item.hosted_invoice_url, ["invoice.stripe.com", "pay.stripe.com"]), occurredAt: new Date(item.created * 1000),
+              periodStart: periods.length === 1 ? toDate(periods[0].start) : null,
+              periodEnd: toDate(Math.max(0, ...periods.map((period) => period.end))),
+            };
+          }) };
     }
     const externalId = id.parse(notice.externalId);
     const subscription = z.object({ id, notes: reference.or(z.array(z.unknown()).length(0)), status: z.string(), plan_id: id })
       .parse(await this.api("razorpay", `/subscriptions/${externalId}`));
     const invoices = z.object({ items: z.array(z.object({
       id, subscription_id: id, status: z.string(), amount_paid: amount, amount: amount, currency: z.string().nullish(),
-      short_url: z.string().nullish(), billing_end: optionalTime, created_at: seconds,
+      short_url: z.string().nullish(), billing_start: optionalTime, billing_end: optionalTime, created_at: seconds,
     })).max(100) }).parse(await this.api("razorpay", `/invoices?subscription_id=${externalId}&count=20`));
     const scoped = invoices.items.filter((item) => item.subscription_id === externalId);
     const paid = scoped.filter((item) => item.status === "paid" && item.amount_paid > 0);
@@ -219,7 +227,7 @@ export class BillingGateways {
       payments: scoped.filter((item) => item.status === "paid" || item.status === "expired")
         .map((item) => ({ reference: item.id, state: item.status === "paid" ? "paid" : "failed",
           amount: item.status === "paid" ? item.amount_paid : item.amount, currency: item.currency?.toUpperCase() || "",
-          invoiceUrl: safeLink(item.short_url, ["rzp.io", "razorpay.com", "rzp.in"]), occurredAt: new Date(item.created_at * 1000) })) };
+          invoiceUrl: safeLink(item.short_url, ["rzp.io", "razorpay.com", "rzp.in"]), occurredAt: new Date(item.created_at * 1000), periodStart: toDate(item.billing_start), periodEnd: toDate(item.billing_end) })) };
   }
 
   async cancel(row: BillingSubscription) {

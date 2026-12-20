@@ -16,6 +16,8 @@ import { uploadResume } from "../../lib/upload-resume";
 import type { FormEvent } from "react";
 import { linkClass, readError } from "../../components/form-feedback";
 import { AnalysisPanel } from "./analysis-panel";
+import { FormattingPanel } from "./formatting-panel";
+import { ContactPreviewPanel } from "./contact-preview-panel";
 import { ReadabilityPanel } from "./readability-panel";
 import { ReadinessComparison } from "./readiness-comparison";
 import type { Readiness } from "./readability-panel";
@@ -323,8 +325,10 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
               {preview.contactFields.phone && <div><dt>Phone</dt><dd>{preview.contactFields.phone}</dd></div>}
             </dl>
           </section>}
+          <ContactPreviewPanel key={preview.id} text={preview.extractedText} />
           <ReadabilityPanel readiness={preview.readiness} format={preview.format} />
-          <div id="resume-analysis"><AnalysisPanel key={preview.id} resumeId={preview.id} /></div>
+          <FormattingPanel text={preview.extractedText} />
+          <div id="resume-analysis"><AnalysisPanel key={preview.id} resumeId={preview.id} extractedText={preview.extractedText} /></div>
         </section>
       )}
     </>

@@ -8,6 +8,7 @@ import { SessionGuard, type SessionRequest } from "../accounts/session.service.j
 import { PlatformAdminGuard } from "../admin/admin.module.js";
 import { DatabaseModule } from "../database/database.module.js";
 import { AllowanceModule } from "./allowance.module.js";
+import { InvoiceController } from "./invoice.controller.js";
 import { Billing } from "./billing.service.js";
 
 const privateResponse = Header("Cache-Control", "private, no-store");
@@ -70,7 +71,7 @@ class AdminBillingController {
 
 @Module({
   imports: [AccountsModule, DatabaseModule, AllowanceModule],
-  controllers: [BillingController, BillingWebhookController, AdminBillingController],
+  controllers: [BillingController, BillingWebhookController, AdminBillingController, InvoiceController],
   providers: [Billing, PlatformAdminGuard],
   exports: [Billing],
 })

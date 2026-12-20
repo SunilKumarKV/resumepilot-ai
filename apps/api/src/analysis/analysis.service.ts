@@ -21,7 +21,7 @@ import type { PracticeFact, PracticeMode } from "./interview-practice.js";
 import { AI_PROVIDER } from "./providers.js";
 import type { ResumeAiProvider } from "./providers.js";
 import { needsContributionDetail, projectInput, reviewBullets } from "./project-coach.js";
-import { ExtractionSchemaError, generationSchema, prepareResume, review, updateSchema, verifyExtraction } from "./schema.js";
+import { ExtractionSchemaError, generationSchema, prepareResume, review, updateSchema, verifyExtractionEvidence } from "./schema.js";
 
 import { draftInput, reviewTailoring, saveTailoringInput, tailoringFacts, tailoringRevision } from "./tailoring.js";
 import type { TailoringRequest } from "./tailoring.js";
@@ -30,6 +30,8 @@ import { reviewAssessment, type AssessmentInput } from "./mock-feedback.js";
 
 import { reviewRoadmap, type CareerContext } from "../career/roadmap.js";
 
+import { accountProvider, captureProviderFailure, countUnsupported } from "./accounted-provider.js";
+import type { AiTask } from "./prompt-registry.js";
 import { resumeProvenance } from "./tracked-extraction.js";
 
 const savedFields = { provenance: true, extraction: true, edits: true, extractedAt: true, editedAt: true, editVersion: true } as const;
@@ -144,7 +146,7 @@ export class AnalysisService {
       const text = prepareResume(resume.extractedText);
       if (!text) throw new UnprocessableEntityException("This resume has no usable text after contact and instruction filtering.");
       await recordPrivacyEvent(this.db, userId, `consent_${this.provider.name}_resume`);
-      const extraction = await this.extract(this.provider, text, resume.extractedText);
+      const extraction = await this.extract(userId, this.provider, text, resume.extractedText);
 
       let count: number;
       try {
@@ -196,7 +198,7 @@ export class AnalysisService {
     const ai = this.provider;
     const facts = { title, problem, tools, contribution, result, measurement };
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_coach`);
-    const bullets = await this.withProvider(
+    const bullets = await this.withAccounting(userId, ai, "project coach",
       async (signal) => reviewBullets(await ai.draftProject(facts, signal), facts),
       "Project drafting took too long. Retry Generate Bullets. Your details are still in the form.",
       "Project drafts could not be verified. Check your facts and retry Generate Bullets.",
@@ -245,7 +247,7 @@ export class AnalysisService {
       },
     };
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_tailoring`);
-    const suggestions = await this.withProvider(
+    const suggestions = await this.withAccounting(userId, ai, "resume tailoring",
       async (signal) => reviewTailoring(await ai.tailor(submitted, signal), facts),
       "Drafting took too long. Retry Generate draft.",
       "Draft suggestions could not be verified. Retry Generate draft.",
@@ -287,7 +289,7 @@ export class AnalysisService {
     await this.attempts.generation(userId);
     const role = prepareResume(title);
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_cover_letter`);
-    const suggestions = await this.withProvider((signal) => ai.tailor({
+    const suggestions = await this.withAccounting(userId, ai, "cover letter", (signal) => ai.tailor({
       facts, requirements: { title: role, requiredSkills: requiredSkills.map(prepareResume), preferredSkills: preferredSkills.map(prepareResume),
         minimumExperienceYears: job?.minimumExperienceYears ?? null, ...(description && { context: prepareResume(description).slice(0, 4000) }) },
     }, signal, "cover letter").then((output) => reviewTailoring(output, facts)),
@@ -370,7 +372,7 @@ export class AnalysisService {
 
     await this.attempts.generation(userId, undefined, Boolean(workflowRevision));
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_interview`);
-    const questions = await this.withProvider(
+    const questions = await this.withAccounting(userId, ai, "interview practice",
       async (signal) => reviewPractice(await ai.interviewPractice(facts, signal, mode), facts, mode),
       "Interview practice took too long. Retry Generate Questions with your current selections.",
       "Practice questions could not be verified. Retry Generate Questions with your current selections.",
@@ -384,7 +386,7 @@ export class AnalysisService {
     if (ai.name !== provider) throw new ConflictException("The provider changed. Preview the context again.");
     await this.attempts.generation(userId, undefined, allowanceReserved);
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_career`);
-    return this.withProvider(
+    return this.withAccounting(userId, ai, "career guidance",
       async (signal) => reviewRoadmap(await ai.careerRoadmap(context, signal), context),
       "Career guidance timed out. Try again with your current selection.",
       "Career guidance could not be verified. Try again with your current selection.",
@@ -398,19 +400,21 @@ export class AnalysisService {
     if (ai.name !== provider) throw new ConflictException("The provider changed. Reload and review the data transfer.");
     await this.attempts.generation(userId);
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_mock_feedback`);
-    return this.withProvider(
+    return this.withAccounting(userId, ai, "mock interview evaluation",
       async (signal) => reviewAssessment(await ai.evaluateMock(input, signal), input, total, skipped),
       "Evaluation timed out. Your answers are saved. Try again.",
       "Evaluation could not be verified. Your answers are saved. Try again.",
     );
   }
 
-  private extract(provider: ResumeAiProvider, text: string, originalText: string) {
-    return this.withProvider(
+  private extract(userId: string, provider: ResumeAiProvider, text: string, originalText: string) {
+    return this.withAccounting(userId, provider, "resume analysis",
       async (signal) => {
         const output = await provider.extract(text, signal);
         try {
-          return verifyExtraction(output, text, originalText);
+          const { extraction, unsupported } = verifyExtractionEvidence(output, text, originalText);
+          countUnsupported(unsupported);
+          return extraction;
         } catch (error) {
           if (error instanceof ExtractionSchemaError) {
             this.logger.warn(`Resume analysis from ${provider.name} did not match schema v1 in: ${error.invalidFields.join(", ")}. Check the response schema and prompt.`);
@@ -438,7 +442,7 @@ export class AnalysisService {
     if (!options.length) return { suggestions: [], editVersion: resume.analysis?.editVersion ?? 0 };
     await this.attempts.generation(userId);
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_editorial`);
-    const suggestions = await this.withProvider(
+    const suggestions = await this.withAccounting(userId, ai, "resume editorial review",
       async (signal) => selectEditorial(await ai.editorial(options.map(({ id, kind, original }) => ({ id, kind, excerpt: original })), signal), options),
       "Editorial feedback timed out. Try again.",
       "Editorial feedback could not be verified. Try again.",
@@ -459,11 +463,24 @@ export class AnalysisService {
     if (provider !== ai.name) throw new ConflictException("The provider changed. Reload and review the transfer.");
     await this.attempts.generation(userId);
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_job`);
-    return this.withProvider(
+    return this.withAccounting(userId, ai, "job description analysis",
       async (signal) => verifyJobDraft(await ai.analyzeJob(description, signal), description),
       "Job analysis timed out. Retry or enter the requirements manually.",
       "Job analysis returned an unusable result. Retry or enter the requirements manually.",
     );
+  }
+
+  private withAccounting<T>(userId: string, provider: ResumeAiProvider, task: AiTask,
+    run: (signal: AbortSignal) => Promise<T>, timeoutMessage: string, failureMessage: string) {
+    return accountProvider(this.db, this.config, { userId, provider: provider.name, task },
+      () => this.withProvider(async (signal) => {
+        try {
+          return await run(signal);
+        } catch (error) {
+          captureProviderFailure(error);
+          throw error;
+        }
+      }, timeoutMessage, failureMessage));
   }
 
   private async withProvider<T>(run: (signal: AbortSignal) => Promise<T>, timeoutMessage: string, failureMessage: string) {

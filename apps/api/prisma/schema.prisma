@@ -26,6 +26,7 @@ model User {
   workflows ApplicationWorkflow[]
   billingSubscriptions BillingSubscription[]
   aiAllowance AiAllowance[]
+  aiProviderAttempts AiProviderAttempt[]
   emailVerifiedAt DateTime? @map("email_verified_at")
   accountTokens AccountToken[]
   coverLetters CoverLetter[]
@@ -34,6 +35,7 @@ model User {
   emailJobAlerts Boolean @default(false) @map("email_job_alerts")
   sessions     Session[]
   careerGoals CareerGoal[]
+  careerThreads CareerThread[]
   mockInterviews MockInterview[]
   resumes      Resume[]
   jobs         JobDescription[]
@@ -582,7 +584,8 @@ model ResumeAnalysisJob {
 
 model AiProviderAttempt {
   id                String  @id @default(uuid()) @db.Uuid
-  jobId             String  @map("job_id") @db.Uuid
+  jobId             String? @map("job_id") @db.Uuid
+  userId            String? @map("user_id") @db.Uuid
   claim             Int
   fallback          Boolean @default(false)
   task              String  @db.VarChar(40)
@@ -599,9 +602,12 @@ model AiProviderAttempt {
   estimatedUsd      Decimal? @map("estimated_usd") @db.Decimal(20, 12)
   unsupported       Int     @default(0)
   createdAt         DateTime @default(now()) @map("created_at")
-  job               ResumeAnalysisJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  job               ResumeAnalysisJob? @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  user              User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([jobId, claim, fallback])
+  @@index([userId])
   @@index([createdAt])
   @@map("ai_provider_attempts")
 }
@@ -726,6 +732,7 @@ model BillingPayment {
   invoiceUrl String? @map("invoice_url") @db.VarChar(1000)
   occurredAt DateTime @map("occurred_at")
   subscription BillingSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  invoice BillingInvoice?
 
   @@unique([subscriptionId, reference])
   @@index([subscriptionId, occurredAt])
@@ -807,4 +814,44 @@ model ApplicationWorkflowStep {
   @@index([state, availableAt])
   @@index([state, leaseUntil])
   @@map("application_workflow_steps")
+}
+
+model CareerThread {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  title String @db.VarChar(120)
+  role String @db.VarChar(120)
+  turns Int @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages CareerThreadMessage[]
+
+  @@index([userId, createdAt, id])
+  @@map("career_threads")
+}
+
+model CareerThreadMessage {
+  threadId String @map("thread_id") @db.Uuid
+  position Int
+  speaker String @db.VarChar(12)
+  content String @db.Text
+  thread CareerThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@id([threadId, position])
+  @@map("career_thread_messages")
+}
+
+model BillingInvoice {
+  id String @id @default(uuid()) @db.Uuid
+  paymentId String @unique @map("payment_id") @db.Uuid
+  amount Int
+  currency String @db.Char(3)
+  periodStart DateTime? @map("period_start")
+  periodEnd DateTime @map("period_end")
+  issuedAt DateTime @map("issued_at")
+  sandbox Boolean
+  payment BillingPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([issuedAt, id])
+  @@map("billing_invoices")
 }

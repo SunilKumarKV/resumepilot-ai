@@ -833,8 +833,12 @@ Renewals extend access through paid invoice coverage. Failed renewals leave
 access available through the last paid period. Candidate cancellation stops
 recurring billing at the provider when confirmed and keeps local access
 through that paid period. Settings shows provider-issued invoice links where
-available. ResumePilot does not issue invoices. Provider references and
-invoice summaries stay server-side apart from the candidate's own payment view.
+available. Reconciliation also records a sandbox invoice PDF for each positive,
+verified payment with a provider-supplied period end. Earlier payments require
+reconciliation with period information before a PDF is available. Invoices are
+private to the account and are deleted with it. The PDFs do not calculate tax.
+Use the provider-issued invoice for tax information. Tax treatment and fiscal
+invoice requirements need review before enabling live billing.
 Account deletion requires resolving any open checkout or recurring
 subscription first, and removes local subscription and payment records.
 The app does not alter financial retention at the providers.
