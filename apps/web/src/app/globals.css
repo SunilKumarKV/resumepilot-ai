@@ -428,3 +428,6 @@
 @media (prefers-reduced-motion: reduce) {
   .landing-demo-control { display: none; }
 }
+
+[data-initial-splash] { display: none; }
+:root[data-initial-load] [data-initial-splash] { display: flex; }

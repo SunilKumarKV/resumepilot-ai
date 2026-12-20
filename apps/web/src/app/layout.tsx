@@ -1,5 +1,6 @@
 import { GeistSans } from "geist/font/sans";
 import "geist/css/mono.css";
+import { InitialLoadSplash, splashInit } from "../components/initial-load-splash";
 import { MotionProvider } from "../components/motion-provider";
 import { motionInit } from "../lib/motion";
 import { themeColors, themeInit } from "../lib/theme";
@@ -29,8 +30,8 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en" className={GeistSans.variable} suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: themeInit + motionInit }} /></head>
-      <body className="bg-canvas font-sans text-ink antialiased"><FeedbackProvider />{children}<MotionProvider /></body>
+      <head><script dangerouslySetInnerHTML={{ __html: themeInit + motionInit + splashInit }} /></head>
+      <body className="bg-canvas font-sans text-ink antialiased"><InitialLoadSplash /><FeedbackProvider />{children}<MotionProvider /></body>
     </html>
   );
 }

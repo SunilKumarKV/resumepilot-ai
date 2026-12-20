@@ -3,7 +3,7 @@
 import Image, { getImageProps } from "next/image";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { systemMotion } from "../lib/motion";
-import { Button } from "../components/ui/button";
+import { buttonStyles } from "../components/ui/styles";
 
 const image = {
   alt: "ResumePilot match report showing a score, coverage by requirement, and skill gaps for a sample resume.",
@@ -27,14 +27,16 @@ function subscribe(callback: () => void) {
   };
 }
 
-function motionAllowed() {
-  return document.documentElement.dataset.motion !== "reduce" && !matchMedia(systemMotion).matches;
+function previewPreferences() {
+  const theme = document.documentElement.dataset.theme || (matchMedia(colorScheme).matches ? "dark" : "light");
+  const reduce = document.documentElement.dataset.motion === "reduce" || matchMedia(systemMotion).matches;
+  return `${theme}:${reduce ? "reduce" : "full"}`;
 }
 
 export function LandingPreview() {
-  const theme = useSyncExternalStore(subscribe, () =>
-    document.documentElement.dataset.theme || (matchMedia(colorScheme).matches ? "dark" : "light"), () => "");
-  const allowDemo = useSyncExternalStore(subscribe, motionAllowed, () => false);
+  const preference = useSyncExternalStore(subscribe, previewPreferences, () => ":reduce");
+  const [theme, motion] = preference.split(":");
+  const allowDemo = motion === "full";
   const displayedTheme = theme === "dark" ? "dark" : "light";
   const media = theme === "dark" ? "all" : theme === "light" ? "not all" : colorScheme;
   const preview = useRef<HTMLDivElement>(null);
@@ -46,13 +48,23 @@ export function LandingPreview() {
   useEffect(() => {
     const frame = preview.current;
     if (!frame || !allowDemo || typeof IntersectionObserver !== "function") return;
+    let idle: number | undefined;
     const observer = new IntersectionObserver(([entry]) => {
       const onScreen = entry.intersectionRatio >= 0.2;
       setVisible(onScreen);
-      if (onScreen) setIntersected(true);
+      if (idle !== undefined) cancelIdleCallback(idle);
+      if (!onScreen) return;
+      if (typeof requestIdleCallback === "function") {
+        idle = requestIdleCallback(() => setIntersected(true));
+      } else {
+        setIntersected(true);
+      }
     }, { threshold: 0.2 });
     observer.observe(frame);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (idle !== undefined) cancelIdleCallback(idle);
+    };
   }, [allowDemo]);
 
   const source = screenshots[displayedTheme];
@@ -71,9 +83,8 @@ export function LandingPreview() {
     </div>
     <figcaption className="mt-2 grid min-h-10 grid-cols-[minmax(0,1fr)_7rem] items-center gap-x-2 text-sm leading-5 font-medium text-ink-muted">
       <span>Example match report · Sample data</span>
-      {ready && <Button className="landing-demo-control" size="sm" variant="ghost" onClick={() => setPaused((current) => !current)}>
-        {paused ? "Play demo" : "Pause demo"}
-      </Button>}
+      {ready && <button type="button" className={buttonStyles({ className: "landing-demo-control", size: "sm", variant: "ghost" })}
+        onClick={() => setPaused((current) => !current)}>{paused ? "Play demo" : "Pause demo"}</button>}
     </figcaption>
   </figure>;
 }
