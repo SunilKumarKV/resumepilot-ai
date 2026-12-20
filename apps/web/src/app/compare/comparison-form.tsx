@@ -138,7 +138,8 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
             {jobs.length === 0 && samples.length === 0 && campusJobs.length === 0 && <EmptyState message="Add a job before comparing." action={{ label: "Add a job description", href: "/jobs" }} />}
           </div>
         </fieldset>
-        <button className={`${buttonClass} mt-4`} disabled={loading || !jobChoice || !resumeId} type="submit">
+        <div className="mobile-action-bar mt-4">
+        <button className={buttonClass} disabled={loading || !jobChoice || !resumeId} type="submit">
           {loading ? "Comparing…" : "Compare"}
         </button>
         {resumeId && jobChoice && (
@@ -147,6 +148,7 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
               resumeId, jobSource: jobChoice.split(":")[0], jobId: jobChoice.split(":")[1],
             })}`}>Start Interview Practice</Link>
         )}
+        </div>
       </form>
       {loading && <ProgressStages stages={compareStages} />}
       {applicationUrl && <a href={applicationUrl} target="_blank" rel="noopener noreferrer" className={`${linkClass} mt-3 inline-block`}>

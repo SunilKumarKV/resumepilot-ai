@@ -26,7 +26,7 @@ export function AccountLayout({ title, children, wide = false, publicPage = fals
   return (
     <div className="min-h-dvh pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
       <SkipLink />
-      <header className="relative z-40 border-b glass-surface">
+      <header className="workspace-safe-header relative z-40 border-b glass-surface">
         <div className="mx-auto flex max-w-[86rem] flex-wrap items-center justify-between gap-2 px-3 py-3 sm:px-8">
           <Brand />
           <div className="flex shrink-0 items-center gap-2">

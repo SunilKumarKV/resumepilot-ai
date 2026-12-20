@@ -99,7 +99,7 @@ export function AccountMenu() {
     if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpenPath(null);
   }}>
     <button ref={trigger} type="button" aria-label={initials ? `${initials} Account menu` : "Account menu"} aria-describedby={unread ? `${id}-unread` : undefined} aria-expanded={open} aria-controls={open ? id : undefined}
-      className="grid size-10 place-items-center rounded-full border border-field-border bg-tint text-sm font-semibold text-ink-strong"
+      className="grid size-11 place-items-center rounded-full border border-field-border bg-tint text-sm font-semibold text-ink-strong"
       onClick={() => setOpenPath(open ? null : pathname)}>
       {initials || <UserRound aria-hidden="true" className="size-5" />}
       {unread > 0 && <span aria-hidden="true" className="absolute -end-1 -top-1 rounded-full bg-brand px-1.5 text-xs text-on-brand">{unread}</span>}

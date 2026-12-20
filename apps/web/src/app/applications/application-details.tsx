@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "../../components/ui/dialog";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { buttonClass, inputClass, readError } from "../../components/form-feedback";
 import { expireSession } from "../../lib/session-feedback";
 
@@ -109,12 +109,12 @@ export function ApplicationFollowUp({ item, busy, onUpdate }: {
   </details>;
 }
 
-export function ApplicationDetailsDrawer({ item, title, company, stage, resume, close }: {
+export function ApplicationDetailsDrawer({ item, title, company, stage, resume, close, mobile, children }: {
   item: ApplicationDetails; title: string; company: string | null; stage: string;
-  resume: string; close: () => void;
+  resume: string; close: () => void; mobile?: boolean; children?: ReactNode;
 }) {
   const { interviewAt, interviewTimezone, interviewNotes, outcome } = item;
-  return <Dialog open onOpenChange={close} title="Application details" description={title} placement="side">
+  return <Dialog open onOpenChange={close} title="Application details" description={title} placement={mobile ? "bottom" : "side"}>
     <dl className="space-y-3 text-sm">
       {company && <div><dt className="font-semibold">Company</dt><dd className="wrap-anywhere">{company}</dd></div>}
       <div><dt className="font-semibold">Current stage</dt><dd>{stage}</dd></div>
@@ -129,5 +129,6 @@ export function ApplicationDetailsDrawer({ item, title, company, stage, resume, 
         <dd className="whitespace-pre-wrap wrap-anywhere">{interviewNotes}</dd>
       </div>}
     </dl>
+    {children}
   </Dialog>;
 }

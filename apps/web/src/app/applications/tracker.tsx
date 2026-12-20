@@ -10,6 +10,7 @@ import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, rectIntersectio
 import { GripVertical } from "lucide-react";
 import { rememberResume } from "../../lib/resume-card-state";
 import { toast } from "sonner";
+import { isMobileWorkspace, MobileFilters, useSwipeAction } from "../../components/ui/mobile-controls";
 import { CountUp } from "../../components/ui/count-up";
 import { EmptyState } from "../../components/ui/empty-state";
 import { inputClass, linkClass, readError } from "../../components/form-feedback";
@@ -44,14 +45,15 @@ function StageColumn({ stage, eligible, children }: { stage: Stage; eligible: bo
   </section>;
 }
 
-function ApplicationCard({ id, title, stage, busy, children }: {
-  id: string; title: string; stage: Stage; busy: boolean; children: ReactNode;
+function ApplicationCard({ id, title, stage, busy, onActions, children }: {
+  id: string; title: string; stage: Stage; busy: boolean; onActions: () => void; children: ReactNode;
 }) {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, isDragging } = useDraggable({
     id, disabled: busy, data: { stage, title },
   });
-  return <li ref={setNodeRef} data-list-card="" data-card-dragging={isDragging || undefined} id={`application-${id}`}
-    className={`relative min-w-0 scroll-mt-4 rounded-xl border border-border-strong bg-surface p-3 target:border-link ${isDragging ? "opacity-60" : ""}`}>
+  const swipe = useSwipeAction(onActions);
+  return <li {...swipe} ref={setNodeRef} data-list-card="" data-card-dragging={isDragging || undefined} id={`application-${id}`}
+    className={`relative min-w-0 scroll-mt-4 rounded-xl max-md:touch-pan-y border border-border-strong bg-surface p-3 target:border-link ${isDragging ? "opacity-60" : ""}`}>
     <div className="flex items-start justify-between gap-2">
       <h2 className="min-w-0 wrap-anywhere text-base font-semibold">{title}</h2>
       <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} disabled={busy}
@@ -75,6 +77,11 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
   const [notice, setNotice] = useState("");
   const [dragId, setDragId] = useState("");
   const [detailsId, setDetailsId] = useState("");
+  const [detailsOnMobile, setDetailsOnMobile] = useState(false);
+  function openDetails(id: string) {
+    setDetailsOnMobile(isMobileWorkspace());
+    setDetailsId(id);
+  }
 
   const keyboardStage = useRef<Stage>(undefined);
   const moveByStage: KeyboardCoordinateGetter = (event, { context, currentCoordinates }) => {
@@ -152,6 +159,27 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
   const dragged = shown.find(({ id }) => id === dragId);
   const details = visibleApplications.find(({ id }) => id === detailsId);
 
+  function filters(prefix: string) {
+    return <>
+        <div>
+          <label className="block font-medium" htmlFor={`${prefix}-filter`}>Filter by stage</label>
+          <select className={inputClass} id={`${prefix}-filter`} value={filter} onChange={(event) => { const value = event.target.value as typeof filter; transitionList(() => setFilter(value)); }}>
+            <option value="all">All stages</option>
+            {Object.entries(stages).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="block font-medium" htmlFor={`${prefix}-source`}>Filter by source</label>
+          <select id={`${prefix}-source`} className={inputClass} value={source}
+            onChange={(event) => { const value = event.target.value as typeof source; transitionList(() => setSource(value)); }}>
+            <option value="all">All sources</option>
+            <option value="live">Live applications</option>
+            <option value="practice">Practice applications</option>
+          </select>
+        </div>
+    </>;
+  }
+
   return (
     <>
       <section aria-label="Confirmed outcomes" className="mb-4 flex flex-wrap gap-x-4 gap-y-2 rounded-xl border border-border bg-surface p-3 text-sm">
@@ -161,22 +189,8 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
         ))}
       </section>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <label className="block font-medium" htmlFor="application-filter">Filter by stage</label>
-          <select className={inputClass} id="application-filter" value={filter} onChange={(event) => { const value = event.target.value as typeof filter; transitionList(() => setFilter(value)); }}>
-            <option value="all">All stages</option>
-            {Object.entries(stages).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="block font-medium" htmlFor="application-source">Filter by source</label>
-          <select id="application-source" className={inputClass} value={source}
-            onChange={(event) => { const value = event.target.value as typeof source; transitionList(() => setSource(value)); }}>
-            <option value="all">All sources</option>
-            <option value="live">Live applications</option>
-            <option value="practice">Practice applications</option>
-          </select>
-        </div>
+        {filters("application")}
+        <MobileFilters title="Application filters">{filters("sheet-application")}</MobileFilters>
         <Link className={linkClass} href="/jobs">Browse Jobs</Link>
       </div>
       {notice && <p role="status" className="mt-3 text-link">{notice}</p>}
@@ -209,7 +223,7 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
               <h2 className="mb-2 flex justify-between gap-2 font-semibold">{label} <span className="tabular-nums text-ink-muted"><CountUp value={items.length} /></span></h2>
               {items.length === 0 ? <p className="py-4 text-sm text-ink-muted">No applications in this stage.</p> :
                 <ul className="space-y-3">
-                  {items.map((item) => <ApplicationCard key={item.id} id={item.id} title={item.jobTitle} stage={item.stage} busy={Boolean(pending) || changing || filter !== "all"}>
+                  {items.map((item) => <ApplicationCard key={item.id} id={item.id} title={item.jobTitle} stage={item.stage} onActions={() => openDetails(item.id)} busy={Boolean(pending) || changing || filter !== "all"}>
                     <p className="text-sm text-ink-muted">
                       {[item.company, item.sample ? "Sample job · demo entry" : item.campusName ? `Campus · ${item.campusName}` : item.externalSource ?? "Private job description"].filter(Boolean).join(" · ")}
                     </p>
@@ -242,7 +256,7 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
                     </fieldset>
                     {(item.campusName || item.externalSource) && item.stage === "to_apply" && <button type="button" className={`${linkClass} mr-4`}
                       disabled={Boolean(pending) || changing} onClick={() => void change(item.id, { stage: "applied" })}>Mark as Applied</button>}
-                    <button type="button" className={`${linkClass} mt-2`} onClick={() => setDetailsId(item.id)}
+                    <button type="button" className={`${linkClass} mt-2`} onClick={() => openDetails(item.id)}
                       aria-label={`View details for ${item.jobTitle}`}>View details</button>
                     <ApplicationFollowUp item={item} busy={Boolean(pending) || changing}
                       onUpdate={(patch) => change(item.id, patch)} />
@@ -263,7 +277,14 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
       </DndContext></div>}
       {details && <ApplicationDetailsDrawer item={details} title={details.jobTitle} company={details.company}
         stage={stages[details.stage]} resume={details.resume?.fileName ?? (details.resumeSelected ? "Resume unavailable" : "No resume selected")}
-        close={() => setDetailsId("")} />}
+        mobile={detailsOnMobile} close={() => setDetailsId("")}>
+        {detailsOnMobile && <label className="mt-4 block font-semibold">Move application to stage
+          <select className={inputClass} value={details.stage} disabled={Boolean(pending) || changing}
+            onChange={(event) => change(details.id, { stage: event.target.value as Stage })}>
+            {stageEntries.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>}
+      </ApplicationDetailsDrawer>}
     </>
   );
 }

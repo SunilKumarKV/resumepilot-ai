@@ -498,3 +498,38 @@ body[data-tour-target="saved-analyses-title"] #saved-analyses-title {
   outline: 2px dashed var(--focus);
   outline-offset: 4px;
 }
+
+@media screen and (max-width: 767px) {
+  body {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  .workspace-safe-header { padding-top: env(safe-area-inset-top); }
+
+  .mobile-workspace-nav {
+    padding-left: max(0.25rem, env(safe-area-inset-left));
+    padding-right: max(0.25rem, env(safe-area-inset-right));
+  }
+
+  .ui-button-motion,
+  select,
+  input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"], [type="range"]) {
+    min-height: 44px;
+  }
+
+  .mobile-action-bar {
+    position: sticky;
+    bottom: calc(4rem + env(safe-area-inset-bottom));
+    z-index: 10;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    box-shadow: var(--elevation-raised);
+  }
+}
