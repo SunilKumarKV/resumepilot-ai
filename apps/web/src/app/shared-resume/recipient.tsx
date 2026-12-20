@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { LoadingCrossfade, LoadingSnapshot } from "../../components/loading-crossfade";
+import { LoadingShape } from "../../components/loading-shapes";
 import { Button } from "../../components/ui/button";
 import type { Content } from "../resume-editor/editor";
 import { ResumePreview } from "../resume-editor/resume-preview";
@@ -72,7 +74,12 @@ export function Recipient() {
     } finally { setPending(false); }
   }
 
-  return <>
+  if (!view && !error) return <>
+    <p role="status" className="sr-only">Opening shared resume…</p>
+    <LoadingSnapshot title="Shared resume"><LoadingShape title="Shared resume" /></LoadingSnapshot>
+  </>;
+
+  return <LoadingCrossfade title="Shared resume" className="space-y-4">
     {error && <p role="alert" className="text-danger">{error}</p>}
     {view ? <>
       <p className="text-sm text-ink-muted">Read-only · Expires <time dateTime={view.expiresAt}>{new Date(view.expiresAt).toLocaleString()}</time></p>
@@ -81,6 +88,6 @@ export function Recipient() {
         <Button disabled={pending} onClick={() => void download("pdf")}>Download PDF</Button>
         <Button disabled={pending} variant="secondary" onClick={() => void download("docx")}>Download DOCX</Button>
       </div>}
-    </> : !error && <p role="status">Opening shared resume…</p>}
-  </>;
+    </> : null}
+  </LoadingCrossfade>;
 }

@@ -6,9 +6,11 @@ import { WorkspaceNav } from "./workspace-nav";
 import { CommandPalette } from "./command-palette";
 import { AccountMenu } from "./account-menu";
 import { PageHeader } from "./page-header";
+import { LoadingCrossfade } from "./loading-crossfade";
+import { layouts } from "./loading-shapes";
 
-export function AccountLayout({ title, children, wide = false, publicPage = false, description, action }: {
-  title: string; children: ReactNode; wide?: boolean; publicPage?: boolean; description?: string; action?: ReactNode;
+export function AccountLayout({ title, children, wide = false, publicPage = false, description, action, loading = false }: {
+  title: string; children: ReactNode; wide?: boolean; publicPage?: boolean; description?: string; action?: ReactNode; loading?: boolean;
 }) {
   if (publicPage) return (
     <div className="mx-auto min-h-dvh max-w-2xl px-5 py-10 sm:px-10 sm:py-16">
@@ -38,7 +40,9 @@ export function AccountLayout({ title, children, wide = false, publicPage = fals
         <main id="main-content" data-workspace-content className="min-w-0" tabIndex={-1}>
           <section className={`rounded-[1.4rem] border border-border bg-surface px-4 pb-5 pt-1 shadow-sm sm:px-7 sm:pb-7 ${wide ? "" : "max-w-4xl"}`}>
             <PageHeader title={title} description={description} action={action} />
-            <div className="[&_[id]]:scroll-mt-32">{children}</div>
+            <div className="[&_[id]]:scroll-mt-32">
+              {!loading && Object.hasOwn(layouts, title) ? <LoadingCrossfade key={title} title={title}>{children}</LoadingCrossfade> : children}
+            </div>
           </section>
         </main>
       </div>

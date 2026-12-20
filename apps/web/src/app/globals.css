@@ -377,3 +377,23 @@
     to { opacity: 1; scale: 1; }
   }
 }
+
+[data-loading-overlay] { display: none; }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) [data-loading-crossfade] > [data-loading-content] {
+    animation: loading-content-in var(--motion-fast) var(--motion-ease) both;
+  }
+
+  :root:not([data-motion="reduce"]) [data-loading-crossfade] > [data-loading-overlay] {
+    display: block;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    animation: loading-content-out var(--motion-fast) var(--motion-ease) both;
+  }
+
+  @keyframes loading-content-in { from { opacity: 0; } }
+  @keyframes loading-content-out { to { opacity: 0; } }
+}
