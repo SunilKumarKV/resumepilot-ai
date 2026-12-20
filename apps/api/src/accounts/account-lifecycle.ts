@@ -130,6 +130,12 @@ export class AccountLifecycle {
       where: { id },
       select: {
         email: true, emailVerifiedAt: true, createdAt: true, profile: true,
+        billingSubscriptions: { select: { payments: { select: {
+          state: true, amount: true, currency: true, occurredAt: true,
+          invoice: { select: {
+            amount: true, currency: true, periodStart: true, periodEnd: true, issuedAt: true, sandbox: true,
+          } },
+        } } } },
         resumes: { select: { id: true, fileName: true, fileSize: true, format: true, createdAt: true, archivedAt: true, sourceResumeId: true, tailoring: true, editorDraft: true, editorSnapshot: true, builderDraft: true,
           analysis: { select: { extraction: true, edits: true, extractedAt: true, editedAt: true } } } },
         careerGoals: true, careerThreads: { include: { messages: true } }, coverLetters: true, mockInterviews: { omit: { evaluationLease: true } }, accountNotices: true, emailJobAlerts: true, savedAnalyses: { omit: { comparisonToken: true, requestId: true } }, applications: { include: { events: true } }, jobs: true, savedJobSearches: true, jobNotifications: true,
