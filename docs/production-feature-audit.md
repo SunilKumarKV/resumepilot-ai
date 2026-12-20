@@ -8,9 +8,9 @@ Current evidence: `d9d4e8fe3a00e03860b289d6204001542eb6aded` (PR 38 merged), wit
 
 | Current status | Items | Meaning |
 | --- | ---: | --- |
-| Verified | 182 | Implementation and observed evidence for the named scope. |
+| Verified | 183 | Implementation and observed evidence for the named scope. |
 | Implemented but unverified | 5 | Implementation exists; a named real adapter or deployment check is still pending. |
-| Partial | 32 | A narrower capability exists. The row names the uncovered behavior. |
+| Partial | 31 | A narrower capability exists. The row names the uncovered behavior. |
 | Missing | 4 | The named capability is absent. |
 | Blocked | 12 | Verification or activation depends on unavailable external access or data. |
 | Total | 235 | IDs 1–235 each occur once in this master checklist. |
@@ -27,7 +27,7 @@ Baseline totals: 85 implemented in code, 56 partial, 88 missing, 6 requiring env
 | 3 | Resume upload (PDF, DOCX) | Partial | Verified | PDF and DOCX use the same bounded private upload path. [Resume API](../apps/api/src/resumes/resumes.module.ts), [Resume tests](../apps/api/test/resumes.test.mjs) |
 | 4 | Resume text extraction | Implemented in code | Verified | Extracted PDF text and DOCX paragraphs, lists and table rows are persisted after parsing. [Document intake](../apps/api/src/resumes/document-upload.ts), [Resume tests](../apps/api/test/resumes.test.mjs) |
 | 5 | Resume parsing into structured JSON | Implemented in code | Verified | Versioned JSON extraction is validated and stored with reviewed candidate edits. [Analysis service](../apps/api/src/analysis/analysis.service.ts), [Analysis tests](../apps/api/test/analysis.test.mjs) |
-| 6 | Personal information extraction | Partial | Partial | Email and phone may be detected in a private preview. Structured name and address extraction is absent. [Readiness rubric](../apps/api/src/resumes/readiness.ts), [Resume tests](../apps/api/test/resumes.test.mjs) |
+| 6 | Personal information extraction | Partial | Verified | The private preview displays detected email and phone, plus likely names and numbered street addresses from the extracted header. Name and address require confirmation for the current preview only and are never saved. Unrecognized layouts may yield no suggestion. [Detection rules](../apps/web/src/app/resumes/contact-preview.ts), [Unit tests](../apps/web/tests/contact-preview.test.tsx), [Mobile smoke](../e2e/contact-preview.spec.mjs) |
 | 7 | Education details extraction | Implemented in code | Verified | Education entries are supported by verified resume excerpts in synthetic analysis. [Evidence schema](../apps/api/src/analysis/schema.ts), [Analysis tests](../apps/api/test/analysis.test.mjs) |
 | 8 | Work experience extraction | Implemented in code | Verified | Work entries use supplied names, details and evidence. Missing experience stays empty. [Evidence schema](../apps/api/src/analysis/schema.ts), [Analysis tests](../apps/api/test/analysis.test.mjs) |
 | 9 | Skills extraction | Implemented in code | Verified | Skills are extracted with evidence and editable in the reviewed profile. [Evidence schema](../apps/api/src/analysis/schema.ts), [Analysis tests](../apps/api/test/analysis.test.mjs) |
