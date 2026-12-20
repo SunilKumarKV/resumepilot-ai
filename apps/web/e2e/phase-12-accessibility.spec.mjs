@@ -68,5 +68,5 @@ test("audits the shared resume loading status and decorative skeleton", async ({
   } finally {
     release();
   }
-  await expect(page.getByRole("alert")).toContainText("This resume link is unavailable.");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("This resume link is unavailable.");
 });
