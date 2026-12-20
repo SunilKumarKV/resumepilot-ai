@@ -103,3 +103,12 @@ test("resume tailoring keeps its exact pre-migration prompt bytes", async () => 
   await provider.tailor({}, signal, "cover letter");
   assert.equal(instructions.get("cover letter"), instructions.get("resume tailoring"));
 });
+
+test("all registered tasks have versioned instructions and extraction retains its original bytes", async () => {
+  assert.ok(Object.values(prompts).every(({ version, instruction }) => version && instruction));
+  const provider = new GeminiResumeProvider("synthetic-key", "gemini-test");
+  let observed;
+  provider.generate = async (_task, _input, instruction) => { observed = instruction; };
+  await provider.extract("Synthetic resume", new AbortController().signal);
+  assert.equal(createHash("sha256").update(observed).digest("hex"), "b2f7af3b35b662b6fdbe82057ba9cfa26526e61e373c7b10842aa5d4c50bb9ac");
+});

@@ -8,9 +8,9 @@ Current evidence: `d9d4e8fe3a00e03860b289d6204001542eb6aded` (PR 38 merged), wit
 
 | Current status | Items | Meaning |
 | --- | ---: | --- |
-| Verified | 188 | Implementation and observed evidence for the named scope. |
+| Verified | 189 | Implementation and observed evidence for the named scope. |
 | Implemented but unverified | 5 | Implementation exists; a named real adapter or deployment check is still pending. |
-| Partial | 26 | A narrower capability exists. The row names the uncovered behavior. |
+| Partial | 25 | A narrower capability exists. The row names the uncovered behavior. |
 | Missing | 4 | The named capability is absent. |
 | Blocked | 12 | Verification or activation depends on unavailable external access or data. |
 | Total | 235 | IDs 1–235 each occur once in this master checklist. |
@@ -203,7 +203,7 @@ Baseline totals: 85 implemented in code, 56 partial, 88 missing, 6 requiring env
 | ID | Feature | Baseline | Current status | Fulfillment and evidence |
 | --- | --- | --- | --- | --- |
 | 131 | LLM integration (OpenAI or other providers) | Implemented in code | Implemented but unverified | Gemini transport, structured response handling and redaction are tested with mocked responses. An authorized real Gemini call on this model and release is unverified. [Gemini and fake adapters](../apps/api/src/analysis/providers.ts), [Provider usage tests](../apps/api/test/ai-usage.cases.mjs) |
-| 132 | Prompt engineering framework | Partial | Partial | Prompt versions and shared provider generation are in use. Several task-specific prompts remain outside a unified registry. [Prompt registry](../apps/api/src/analysis/prompt-registry.ts), [Provider usage tests](../apps/api/test/ai-usage.cases.mjs) |
+| 132 | Prompt engineering framework | Partial | Verified | All nine generation tasks reference versioned system instructions, including a shared tailoring and cover-letter instruction. Provider-call tests confirm the pre-migration prompt bytes for each instruction and retain the original extraction wording. [Prompt registry](../apps/api/src/analysis/prompt-registry.ts), [Byte-parity tests](../apps/api/test/prompt-parity.test.mjs) |
 | 133 | Structured JSON output generation | Implemented in code | Verified | Task schemas constrain structured responses and synthetic results are parsed before persistence. [Gemini and fake adapters](../apps/api/src/analysis/providers.ts), [Analysis tests](../apps/api/test/analysis.test.mjs) |
 | 134 | LLM response validation | Implemented in code | Verified | Validators reject unsupported references and malformed structured results before use. [Evidence schema](../apps/api/src/analysis/schema.ts), [Workflow evaluation and lifecycle tests](../apps/api/test/workflows.cases.mjs) |
 | 135 | Embedding generation | Missing | Implemented but unverified | Fake vectors exercise generation and indexing. The named live Gemini embedding model and project quota remain unverified. [Embedding adapters](../apps/api/src/semantic/embeddings.ts), [Embedding and retrieval tests](../apps/api/test/semantic-search.test.mjs) |
