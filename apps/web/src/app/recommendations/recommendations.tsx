@@ -4,7 +4,7 @@ import { EmptyState } from "../../components/ui/empty-state";
 
 import { expireSession } from "../../lib/session-feedback";
 
-import Link from "next/link";
+import { WorkspaceLink } from "../../components/workspace-link";
 import { useEffect, useRef, useState } from "react";
 import { inputClass, linkClass, readError } from "../../components/form-feedback";
 import { GapList } from "../../components/gap-list";
@@ -116,7 +116,7 @@ export function Recommendations({ resumes }: { resumes: ResumeOption[] }) {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold uppercase text-link">Sample listing</p>
-                    <h2 className="mt-1 text-xl font-semibold">{match.title}</h2>
+                    <h2 data-shared-source={`job:sample:${match.id}`} className="mt-1 text-xl font-semibold">{match.title}</h2>
                     {match.company && <p className="text-sm text-ink-muted">{match.company}</p>}
                   </div>
                   <p className="text-2xl font-semibold text-link">{match.score}%</p>
@@ -134,10 +134,10 @@ export function Recommendations({ resumes }: { resumes: ResumeOption[] }) {
                   <h3 className="font-semibold">Highest-priority gaps</h3>
                   <GapList groups={match.priorityGaps} resumeId={resumeId} />
                 </div>
-                <Link href={`/compare?resumeId=${resumeId}&jobId=${match.id}&jobSource=sample`}
+                <WorkspaceLink sharedKey={`job:sample:${match.id}`} href={`/compare?resumeId=${resumeId}&jobId=${match.id}&jobSource=sample`}
                   className={`${linkClass} mt-4 inline-block`} aria-label={`Compare ${match.title}`}>
                   Open comparison
-                </Link>
+                </WorkspaceLink>
               </article>
             </li>
           ))}

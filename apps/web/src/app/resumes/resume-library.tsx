@@ -1,6 +1,6 @@
 "use client";
 
-import { transitionList } from "../../lib/workspace-transition";
+import { transitionList, transitionSharedElement } from "../../lib/workspace-transition";
 
 import { expireSession } from "../../lib/session-feedback";
 
@@ -135,8 +135,10 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
       if (await checkResponse(response)) {
         const detail: ResumeDetail = await response.json();
         rememberResume(id, { score: detail.readiness.score });
-        setPreview(detail);
-        rememberPreview(id);
+        transitionSharedElement(`resume:${id}`, () => {
+          setPreview(detail);
+          rememberPreview(id);
+        });
       }
     });
   }
@@ -257,7 +259,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <FileText aria-hidden="true" className="mb-2 size-5 text-link" />
-                    <h3 className="wrap-anywhere font-semibold">{resume.fileName}</h3>
+                    <h3 data-shared-source={`resume:${resume.id}`} className="wrap-anywhere font-semibold">{resume.fileName}</h3>
                     {(resume.sourceResumeId || resume.builderDraft) && <p className="text-sm text-ink-muted">{resume.builderDraft ? "Builder draft" : "Resume version"}</p>}
                   </div>
                   <div className="shrink-0 text-center">
@@ -311,7 +313,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
       <ReadinessComparison resumes={resumes} />
       {preview && (
         <section aria-labelledby="resume-preview-title" className="mt-6">
-          <h2 id="resume-preview-title" className="wrap-anywhere text-xl font-semibold">Preview of {preview.fileName}</h2>
+          <h2 id="resume-preview-title" data-shared-destination={`resume:${preview.id}`} className="wrap-anywhere text-xl font-semibold">Preview of {preview.fileName}</h2>
           <pre className="mt-3 max-h-96 overflow-auto rounded-lg bg-surface-muted p-4 text-sm whitespace-pre-wrap wrap-anywhere">
             {preview.extractedText}
           </pre>

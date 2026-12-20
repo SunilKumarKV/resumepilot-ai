@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { WorkspaceLink } from "../../components/workspace-link";
 import { expireSession } from "../../lib/session-feedback";
 
 import { useOptimistic, useState, useTransition } from "react";
@@ -123,7 +123,7 @@ export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample 
       {pending === "load" && <p role="status" className="mt-4 text-sm">Loading job description…</p>}
       {error && !editing && <p role="alert" className="mt-4 text-sm font-medium text-danger">{error.message}</p>}
       {view?.type === "edit" && <>
-        <Link className={linkClass} href={`/compare?jobId=${encodeURIComponent(view.job.id)}&jobSource=private`}>Compare this job</Link>
+        <WorkspaceLink prefetch className={linkClass} sharedKey={`job:private:${view.job.id}`} href={`/compare?jobId=${encodeURIComponent(view.job.id)}&jobSource=private`}>Compare this job</WorkspaceLink>
         <TrackApplication key={view.job.id} jobId={view.job.id} jobSource="private" />
       </>}
       {editing && (
@@ -177,7 +177,7 @@ export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample 
           {shownJobs.map((job) => (
             <li key={job.id} data-list-card="" className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0">
-                <button type="button" disabled={busy} className={`${linkClass} text-left wrap-anywhere`}
+                <button data-shared-source={`job:private:${job.id}`} type="button" disabled={busy} className={`${linkClass} text-left wrap-anywhere`}
                   onClick={() => void load(job.id)}>{job.title}</button>
                 <p className="text-sm text-ink-muted">{[job.practice ? "Private practice copy" : "Private description", job.company, experienceLabel(job.minimumExperienceYears)].filter(Boolean).join(" · ")}</p>
               </div>
