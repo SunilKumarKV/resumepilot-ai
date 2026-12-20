@@ -265,3 +265,27 @@
     animation-timing-function: var(--motion-ease);
   }
 }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  @keyframes content-reveal {
+    from { opacity: 0.85; transform: translateY(0.5rem); }
+    to { opacity: 1; transform: none; }
+  }
+
+  :root:not([data-motion="reduce"]) [data-reveal="pending"]:not(:focus-within, :target) {
+    opacity: 0.85;
+    transform: translateY(0.5rem);
+  }
+
+  :root:not([data-motion="reduce"]) [data-reveal="entered"]:not(:focus-within, :target) {
+    animation: content-reveal var(--motion-slow) var(--motion-ease) both;
+  }
+
+  @supports (animation-timeline: view()) and (animation-range: entry 0% entry 90%) {
+    :root:not([data-motion="reduce"]) [data-reveal="scroll"]:not(:focus-within, :target) {
+      animation: content-reveal auto linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+  }
+}

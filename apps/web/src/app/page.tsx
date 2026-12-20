@@ -1,3 +1,4 @@
+import { Reveal } from "../components/reveal";
 import { SkipLink } from "../components/skip-link";
 import { ArrowUpRight, BriefcaseBusiness, Check, Columns2, FileCheck, ListChecks, Upload } from "lucide-react";
 import type { Metadata } from "next";
@@ -91,7 +92,7 @@ export default function Home() {
           <LandingPreview />
         </section>
 
-        <section id="features" className="scroll-mt-28 border-t border-border bg-surface">
+        <Reveal id="features" className="scroll-mt-28 border-t border-border bg-surface">
           <div className="mx-auto max-w-[82rem] px-4 py-12 sm:px-10 sm:py-16">
             <h2 className="text-3xl font-semibold tracking-tight">Review each application before you send it</h2>
             <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -104,9 +105,9 @@ export default function Home() {
               ))}
             </ul>
           </div>
-        </section>
+        </Reveal>
 
-        <section id="how-it-works" className="mx-auto max-w-[82rem] scroll-mt-28 px-4 py-12 sm:px-10 sm:py-16">
+        <Reveal id="how-it-works" className="mx-auto max-w-[82rem] scroll-mt-28 px-4 py-12 sm:px-10 sm:py-16">
           <h2 className="text-3xl font-semibold tracking-tight">How it works</h2>
           <ol className="mt-6 grid gap-4 md:grid-cols-3">
             {steps.map(({ icon: Icon, title, detail }) => (
@@ -117,9 +118,9 @@ export default function Home() {
               </li>
             ))}
           </ol>
-        </section>
+        </Reveal>
 
-        <section id="faq" className="scroll-mt-28 border-y border-border bg-surface">
+        <Reveal id="faq" className="scroll-mt-28 border-y border-border bg-surface">
           <div className="mx-auto max-w-4xl px-4 py-12 sm:px-10 sm:py-16">
             <h2 className="text-3xl font-semibold tracking-tight">Frequently asked questions</h2>
             <div className="mt-6 divide-y divide-border rounded-xl border border-border">
@@ -129,14 +130,14 @@ export default function Home() {
               </details>)}
             </div>
           </div>
-        </section>
+        </Reveal>
 
-        <section className="bg-brand text-on-brand">
+        <Reveal className="bg-brand text-on-brand">
           <div className="mx-auto flex max-w-[82rem] flex-wrap items-center justify-between gap-5 px-4 py-12 sm:px-10">
             <h2 className="max-w-xl text-3xl font-semibold tracking-tight">Bring your resume and a job you’re considering.</h2>
             <Link href="/start" prefetch={false} className={buttonStyles({ variant: "accent", size: "lg", className: "rounded-full" })}>Get started</Link>
           </div>
-        </section>
+        </Reveal>
       </main>
       <footer className="mx-auto max-w-[82rem] px-4 py-6 sm:px-10"><Brand /></footer>
     </div>
