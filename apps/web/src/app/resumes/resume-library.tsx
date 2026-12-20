@@ -44,6 +44,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
   const [progress, setProgress] = useState<number | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [showArchived, setShowArchived] = useState(Boolean(initialPreview?.archivedAt));
+  const [archiveChecked, setArchiveChecked] = useState(showArchived);
   const [query, setQuery] = useState("");
   const [searchText, setSearchText] = useState("");
   const [sort, setSort] = useState<"recent" | "score" | "name">("recent");
@@ -180,6 +181,11 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
   }
 
   const busy = operation !== null || deleting;
+  function filterArchived(checked: boolean) {
+    setArchiveChecked(checked);
+    transitionList(() => setShowArchived(checked));
+  }
+
   const shown = optimisticResumes.filter(({ archivedAt, fileName }) =>
     Boolean(archivedAt) === showArchived && fileName.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => {
@@ -229,7 +235,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
       <section aria-labelledby="resume-library-title" className="mt-8">
         <h2 id="resume-library-title" className="text-xl font-semibold">Uploaded resumes</h2>
         <label className="mt-3 flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={showArchived} onChange={(event) => { const checked = event.target.checked; transitionList(() => setShowArchived(checked)); }} />
+          <input type="checkbox" checked={archiveChecked} onChange={(event) => filterArchived(event.target.checked)} />
           Show archived resumes
         </label>
         {!!optimisticResumes.length && <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_10rem]">
@@ -247,7 +253,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
           </label>
         </div>}
         {shown.length === 0 ? showArchived && !query.trim() ? (
-          <EmptyState message="No archived resumes." action={{ label: "Show active resumes", onClick: () => transitionList(() => setShowArchived(false)) }} />
+          <EmptyState message="No archived resumes." action={{ label: "Show active resumes", onClick: () => filterArchived(false) }} />
         ) : !optimisticResumes.some((resume) => Boolean(resume.archivedAt) === showArchived) ? (
           <EmptyState message="No resumes uploaded yet." action={{ label: "Select a resume file", onClick: () => fileInput.current?.click() }} />
         ) : <EmptyState message="No resumes match your search." action={{ label: "Clear search", onClick: () => { setSearchText(""); transitionList(() => setQuery("")); } }} /> : (

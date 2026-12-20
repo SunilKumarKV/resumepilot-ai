@@ -347,3 +347,33 @@
     animation-timing-function: var(--motion-ease);
   }
 }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-motion="full"] :is(.ui-button-motion, .ui-card-motion, [data-list-card]) {
+    transition: transform var(--motion-fast) var(--motion-ease);
+  }
+
+  :root[data-motion="full"] .ui-button-motion:active:not(:disabled, [aria-disabled="true"]) {
+    transform: scale(0.98);
+  }
+
+  :root[data-motion="full"] :is(input[type="checkbox"]:checked, button[aria-pressed="true"], button[role="switch"][aria-checked="true"]):not(:disabled),
+  :root[data-motion="full"] .ui-success-tick {
+    animation: ui-confirm-motion var(--motion-normal) var(--motion-spring) both;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :root[data-motion="full"] .ui-button-motion:hover:not(:active, :disabled, [aria-disabled="true"]) {
+      transform: translateY(-1px);
+    }
+
+    :root[data-motion="full"] :is(.ui-card-motion, [data-list-card]):hover:not([data-card-dragging]) {
+      transform: translateY(-2px);
+    }
+  }
+
+  @keyframes ui-confirm-motion {
+    from { opacity: 0.75; scale: 0.9; }
+    to { opacity: 1; scale: 1; }
+  }
+}

@@ -48,7 +48,7 @@ function ApplicationCard({ id, title, stage, busy, children }: {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, isDragging } = useDraggable({
     id, disabled: busy, data: { stage, title },
   });
-  return <li ref={setNodeRef} data-list-card="" id={`application-${id}`}
+  return <li ref={setNodeRef} data-list-card="" data-card-dragging={isDragging || undefined} id={`application-${id}`}
     style={transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined}
     className={`relative min-w-0 scroll-mt-4 rounded-xl border border-border-strong bg-surface p-3 target:border-link ${isDragging ? "z-20 shadow-lg" : ""}`}>
     <div className="flex items-start justify-between gap-2">

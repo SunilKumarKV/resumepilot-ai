@@ -20,7 +20,7 @@ export type ButtonStyleOptions = {
 };
 
 export function buttonStyles({ variant = "primary", size = "md", className }: ButtonStyleOptions = {}) {
-  return cn("inline-flex items-center justify-center gap-ui-inline rounded-ui-control font-semibold disabled:cursor-not-allowed disabled:opacity-60",
+  return cn("ui-button-motion inline-flex items-center justify-center gap-ui-inline rounded-ui-control font-semibold disabled:cursor-not-allowed disabled:opacity-60",
     variants[variant], sizes[size], className);
 }
 
