@@ -2,10 +2,10 @@
 
 import {
   DndContext, KeyboardSensor, PointerSensor, closestCenter, pointerWithin, useDraggable, useDroppable,
-  useSensor, useSensors, type KeyboardCoordinateGetter,
+  useSensor, useSensors, useDndMonitor, type KeyboardCoordinateGetter,
 } from "@dnd-kit/core";
 import { GripVertical } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { useCallback, useId, useRef, type ReactNode } from "react";
 
 export function reorder<T>(items: T[], from: number, to: number): T[] {
   const next = [...items];
@@ -52,7 +52,22 @@ export function ReorderGroup({ labels, onMove, children }: {
 export function ReorderItem({ index, label, children }: { index: number; label: string; children: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: index });
   const { setNodeRef: setHandleRef, attributes, listeners, isDragging } = useDraggable({ id: index });
-  return <div ref={setNodeRef} className={isOver ? "rounded-xl outline outline-2 outline-focus" : undefined}>
+  const card = useRef<HTMLDivElement>(null);
+  const attach = useCallback((element: HTMLDivElement | null) => { card.current = element; setNodeRef(element); }, [setNodeRef]);
+  useDndMonitor({
+    onDragEnd({ active, over }) {
+      if (over?.id !== index || active.id === over.id) return;
+      requestAnimationFrame(() => {
+        const element = card.current;
+        if (!element?.animate || document.documentElement.dataset.motion === "reduce" ||
+            matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        element.animate([{ transform: "scale(0.985)" }, { transform: "none" }], {
+          duration: 200, easing: getComputedStyle(element).getPropertyValue("--motion-spring").trim() || "ease-out",
+        });
+      });
+    },
+  });
+  return <div ref={attach} className={isOver ? "rounded-xl outline outline-2 outline-focus" : undefined}>
     <button type="button" ref={setHandleRef} {...attributes} {...listeners}
       aria-label={`Reorder ${label}`}
       className={`inline-flex min-h-11 touch-none items-center gap-1 rounded px-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-focus ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}>

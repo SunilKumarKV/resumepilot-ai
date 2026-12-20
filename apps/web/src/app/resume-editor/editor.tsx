@@ -10,7 +10,8 @@ import { Input } from "../../components/ui/input";
 import { Select } from "../../components/ui/select";
 import { Textarea } from "../../components/ui/textarea";
 import { linkClass } from "../../components/form-feedback";
-import { ResumePreview } from "./resume-preview";
+import { EditorPreview } from "./editor-preview";
+import { TemplateThumbnails } from "./template-thumbnails";
 import { QuantificationPanel } from "./quantification-panel";
 import { ReorderGroup, ReorderItem, reorder } from "./reorder";
 import { ShareVersion } from "./share-version";
@@ -109,13 +110,28 @@ export function Editor({ id, initial }: { id: string; initial: Draft }) {
     ? `?before=${encodeURIComponent(orderedVersions[1].id)}&after=${encodeURIComponent(orderedVersions[0].id)}` : "";
   return <div className="space-y-5">
     <p>{immutable ? "This saved version is read-only. Duplicate it to edit, or restore its snapshot as a new version." : "Edits autosave to a draft. Save a version to preserve its content and use it in Compare."}</p>
-    {!immutable && <p role="status" className="text-sm text-ink-muted">{saving ? "Saving draft…" : dirty ? valid ? "Draft has unsaved changes." : "Complete the title and entry names to save." : "Draft saved."}</p>}
+    {!immutable && <a href="#editor-live-preview" className={`${linkClass} xl:hidden`}>Jump to live preview</a>}
     <p aria-live="polite" className="sr-only">{announcement}</p>
     {error && <div role="alert" className="space-y-2 text-danger"><p>{error} Your unsaved changes are still here.</p>
       <div className="flex flex-wrap gap-3"><Button variant="secondary" onClick={() => setError("")}>Retry save</Button>
         <a className={linkClass} href={`/resume-editor?resumeId=${id}`} target="_blank" rel="noopener noreferrer">Open saved draft in a new tab</a></div></div>}
 
-    <div className="grid items-start gap-5 xl:grid-cols-2">
+    <div className="sticky top-20 z-10 space-y-2 rounded-ui-control border border-border-strong glass-surface p-3 shadow-ui-raised">
+      {!immutable && <p role="status" className="text-sm text-ink-muted">{saving ? "Saving draft…" : dirty ? valid ? "Draft has unsaved changes." : "Complete the title and entry names to save." : "Draft saved."}</p>}
+      <div className="flex flex-wrap items-center gap-3">
+        {immutable ? <>
+          <Button disabled={publishing} onClick={() => void run("duplicate")}>Duplicate to edit</Button>
+          <Button variant="secondary" disabled={publishing} onClick={() => void run("restore")}>Restore as new version</Button>
+          {initial.rootId !== id && <Link className={linkClass} href={`/resume-editor?resumeId=${initial.rootId}`}>Back to draft</Link>}
+        </> : <Button loading={publishing} disabled={dirty || saving} onClick={() => void run("publish")}>Save as resume version</Button>}
+        {!dirty && <>
+          <a className={linkClass} href={`/api/resume-editor/${id}/pdf`}>Download resume PDF</a>
+          <a className={linkClass} href={`/api/resume-editor/${id}/docx`}>Download resume DOCX</a>
+      </>}
+    </div>
+    </div>
+
+    <div className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       {!immutable && <div className="min-w-0 space-y-4">
         <Field label="Resume title"><Input maxLength={120} required value={content.title} onChange={(event) => setContent({ ...content, title: event.target.value })} /></Field>
         <Field label="Summary"><Textarea maxLength={500} value={content.summary} onChange={(event) => setContent({ ...content, summary: event.target.value })} /></Field>
@@ -133,6 +149,10 @@ export function Editor({ id, initial }: { id: string; initial: Draft }) {
             {Object.entries(accents).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </Select></Field>
         </div>
+        <TemplateThumbnails templates={templates} selected={content.settings.template}
+          onSelect={(template) => {
+            if (template !== content.settings.template) setContent({ ...content, settings: { ...content.settings, template } });
+          }} />
         <ReorderGroup labels={content.order.map((section) => labels[section])}
           onMove={(from, to) => setContent((previous) => ({ ...previous, order: reorder(previous.order, from, to) }))}>
         {content.order.map((section, position) => <ReorderItem key={section} index={position} label={`${labels[section]} section`}><section className="space-y-2 rounded-xl border border-border p-3">
@@ -204,24 +224,13 @@ export function Editor({ id, initial }: { id: string; initial: Draft }) {
           }}>Add section</Button>
         </div>}
       </div>}
-      <ResumePreview content={content} />
+      <EditorPreview content={content} />
     </div>
 
     <section aria-labelledby="editor-readiness">
       <h2 id="editor-readiness" className="font-semibold">{immutable ? "Version readiness" : "Draft readiness"}</h2>
       <p>{info.readiness.score === null ? "Insufficient assessment coverage" : `${info.readiness.score}% readiness`}</p>
     </section>
-    <div className="flex flex-wrap items-center gap-3">
-      {immutable ? <>
-        <Button disabled={publishing} onClick={() => void run("duplicate")}>Duplicate to edit</Button>
-        <Button variant="secondary" disabled={publishing} onClick={() => void run("restore")}>Restore as new version</Button>
-        {initial.rootId !== id && <Link className={linkClass} href={`/resume-editor?resumeId=${initial.rootId}`}>Back to draft</Link>}
-      </> : <Button loading={publishing} disabled={dirty || saving} onClick={() => void run("publish")}>Save as resume version</Button>}
-      {!dirty && <>
-        <a className={linkClass} href={`/api/resume-editor/${id}/pdf`}>Download resume PDF</a>
-        <a className={linkClass} href={`/api/resume-editor/${id}/docx`}>Download resume DOCX</a>
-      </>}
-    </div>
     {immutable && <ShareVersion id={id} />}
     <section aria-labelledby="version-history"><h2 id="version-history" className="font-semibold">Version history</h2>
       <ul className="mt-2 space-y-2">{versions.map((version) => <li key={version.id} className="wrap-anywhere">
