@@ -7,7 +7,7 @@ import { fakePractice, geminiPracticeRequest } from "./interview-practice.js";
 import type { PracticeFact, PracticeMode } from "./interview-practice.js";
 import { emptyExtraction, sections } from "./schema.js";
 
-import { fakeJobDraft, jobAnalysisPrompt, jobAnalysisResponse } from "../jobs/job-analysis.js";
+import { fakeJobDraft, jobAnalysisResponse } from "../jobs/job-analysis.js";
 import { editorialResponse } from "./resume-quality.js";
 import type { TailoringRequest } from "./tailoring.js";
 
@@ -158,7 +158,7 @@ export class GeminiResumeProvider implements ResumeAiProvider {
   }
 
   analyzeJob(text: string, signal: AbortSignal): Promise<unknown> {
-    return this.generate("job description analysis", text, jobAnalysisPrompt, jobAnalysisResponse, 12_288, signal);
+    return this.generate("job description analysis", text, prompts["job description analysis"].instruction, jobAnalysisResponse, 12_288, signal);
   }
 
   draftProject(facts: ProjectFacts, signal: AbortSignal): Promise<unknown> {

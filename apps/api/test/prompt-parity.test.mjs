@@ -17,3 +17,17 @@ test("resume editorial review keeps its exact pre-migration prompt bytes", async
   const digest = createHash("sha256").update(instructions.get("resume editorial review")).digest("hex");
   assert.equal(digest, "1c6cb122a706357527bebd18fb4f9265ddd7f65ef74bca6e6a534830d37accd2");
 });
+
+test("job description analysis keeps its exact pre-migration prompt bytes", async () => {
+  const provider = new GeminiResumeProvider("synthetic-key", "gemini-test");
+  const instructions = new Map();
+  provider.generate = async (task, _input, instruction) => {
+    instructions.set(task, instruction);
+    return null;
+  };
+  const signal = new AbortController().signal;
+  await Promise.resolve().then(() => provider.analyzeJob("Example role", signal)).catch(() => undefined);
+  assert.equal(instructions.get("job description analysis"), prompts["job description analysis"].instruction);
+  const digest = createHash("sha256").update(instructions.get("job description analysis")).digest("hex");
+  assert.equal(digest, "bb3e0f970d921c6874a18bb9dbb6f443a6245ea5243bc5541d4621cb8e32f48a");
+});
