@@ -8,9 +8,9 @@ Current evidence: `d9d4e8fe3a00e03860b289d6204001542eb6aded` (PR 38 merged), wit
 
 | Current status | Items | Meaning |
 | --- | ---: | --- |
-| Verified | 189 | Implementation and observed evidence for the named scope. |
+| Verified | 190 | Implementation and observed evidence for the named scope. |
 | Implemented but unverified | 5 | Implementation exists; a named real adapter or deployment check is still pending. |
-| Partial | 25 | A narrower capability exists. The row names the uncovered behavior. |
+| Partial | 24 | A narrower capability exists. The row names the uncovered behavior. |
 | Missing | 4 | The named capability is absent. |
 | Blocked | 12 | Verification or activation depends on unavailable external access or data. |
 | Total | 235 | IDs 1–235 each occur once in this master checklist. |
@@ -273,7 +273,7 @@ Baseline totals: 85 implemented in code, 56 partial, 88 missing, 6 requiring env
 | 184 | Stripe integration for international payments | Missing | Blocked | Stripe requires test keys, configured prices, authorized test account and a reachable signing endpoint. [Payment adapters](../apps/api/src/billing/gateways.ts), [Release evidence](release-candidate-pr39.md) |
 | 185 | Subscription renewal | Missing | Verified | Synthetic renewal events extend access through verified paid coverage; delayed events preserve the latest state. [Billing and reconciliation](../apps/api/src/billing/billing.service.ts), [Billing tests](../apps/api/test/billing.cases.mjs) |
 | 186 | Payment history | Missing | Verified | Owner-only history displays reconciled provider invoice summaries in fixture tests. [Billing and reconciliation](../apps/api/src/billing/billing.service.ts), [Billing tests](../apps/api/test/billing.cases.mjs) |
-| 187 | Invoice generation | Missing | Partial | Provider invoice links are supported when supplied. ResumePilot does not issue invoices. [Billing and reconciliation](../apps/api/src/billing/billing.service.ts), [Billing tests](../apps/api/test/billing.cases.mjs) |
+| 187 | Invoice generation | Missing | Verified | Verified positive payments with a provider-supplied coverage end create one private invoice record per payment. Candidates download sandbox-marked PDFs without calculated tax. Local fake-provider and synthetic tests cover publication, ownership and deletion. [Invoice API](../apps/api/src/billing/invoice.controller.ts), [API tests](../apps/api/test/billing-invoices.test.mjs), [Browser smoke](../e2e/billing-invoices.spec.mjs) |
 | 188 | Usage-based AI limits | Missing | Verified | Atomic quota reservations and idempotent replays prevent a logical queued step from being charged twice. [Plan allowance](../apps/api/src/billing/allowance.ts), [Workflow evaluation and lifecycle tests](../apps/api/test/workflows.cases.mjs) |
 | 189 | Subscription cancellation | Missing | Verified | Fake-provider cancellation stops renewal and keeps Premium through the existing paid period. [Billing and reconciliation](../apps/api/src/billing/billing.service.ts), [Fake billing smoke](../e2e/billing.spec.mjs) |
 | 190 | Payment failure handling | Missing | Verified | Failed payment reconciliation preserves the most recent verified paid-through date. [Billing and reconciliation](../apps/api/src/billing/billing.service.ts), [Billing tests](../apps/api/test/billing.cases.mjs) |

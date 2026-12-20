@@ -33,6 +33,8 @@ const nextConfig: NextConfig = {
       "/workflows/:id/steps/:kind/skip",
       "/workflows/:id/steps/:stepId/apply",
       "/billing",
+      "/billing/invoices",
+      "/billing/invoices/:id",
       "/billing/checkout",
       "/billing/:id/cancel",
       "/admin/subscriptions",

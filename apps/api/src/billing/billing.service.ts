@@ -109,9 +109,16 @@ export class Billing {
     } });
     for (const payment of snapshot.payments) {
       if (payment.currency && payment.currency !== row.currency) continue;
-      const { reference, ...details } = { ...payment, currency: payment.currency || row.currency };
-      await tx.billingPayment.upsert({ where: { subscriptionId_reference: { subscriptionId: row.id, reference } },
-        create: { subscriptionId: row.id, reference, ...details }, update: details });
+      const { reference, periodStart, periodEnd, ...details } = { ...payment, currency: payment.currency || row.currency };
+      const saved = await tx.billingPayment.upsert({ where: { subscriptionId_reference: { subscriptionId: row.id, reference } },
+        create: { subscriptionId: row.id, reference, ...details }, update: details, select: { id: true } });
+      if (details.state === "paid" && details.amount > 0 && periodEnd) {
+        await tx.billingInvoice.createMany({ skipDuplicates: true, data: {
+          paymentId: saved.id, amount: details.amount, currency: details.currency,
+          periodStart: periodStart && periodStart < periodEnd ? periodStart : null,
+          periodEnd, issuedAt: details.occurredAt, sandbox: true,
+        } });
+      }
     }
   }
 

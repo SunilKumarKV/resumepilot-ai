@@ -732,6 +732,7 @@ model BillingPayment {
   invoiceUrl String? @map("invoice_url") @db.VarChar(1000)
   occurredAt DateTime @map("occurred_at")
   subscription BillingSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  invoice BillingInvoice?
 
   @@unique([subscriptionId, reference])
   @@index([subscriptionId, occurredAt])
@@ -838,4 +839,19 @@ model CareerThreadMessage {
 
   @@id([threadId, position])
   @@map("career_thread_messages")
+}
+
+model BillingInvoice {
+  id String @id @default(uuid()) @db.Uuid
+  paymentId String @unique @map("payment_id") @db.Uuid
+  amount Int
+  currency String @db.Char(3)
+  periodStart DateTime? @map("period_start")
+  periodEnd DateTime @map("period_end")
+  issuedAt DateTime @map("issued_at")
+  sandbox Boolean
+  payment BillingPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([issuedAt, id])
+  @@map("billing_invoices")
 }
