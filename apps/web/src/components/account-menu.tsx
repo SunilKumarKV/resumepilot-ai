@@ -120,6 +120,9 @@ export function AccountMenu() {
       {adminPath === pathname && <Link className={buttonStyles({ variant: "ghost", size: "sm", className: "justify-start" })} href="/admin" onClick={() => setOpenPath(null)}>
         Platform operations
       </Link>}
+      <Link className={buttonStyles({ variant: "ghost", size: "sm", className: "justify-start" })} href="/dashboard?tour=replay" onClick={() => setOpenPath(null)}>
+        Replay tour
+      </Link>
       <div className="flex items-center justify-between gap-2 px-1 text-sm"><span aria-hidden="true">Theme</span><ThemeToggle /></div>
       <MotionToggle />
       <Button variant="ghost" size="sm" className="justify-start" loading={pending} onClick={() => void signOut()}>

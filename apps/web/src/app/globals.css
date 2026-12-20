@@ -491,3 +491,10 @@
     from { opacity: 0.75; transform: translateY(0.2rem); }
   }
 }
+
+body[data-tour-target="career-readiness"] #career-readiness,
+body[data-tour-target="next-step"] #next-step,
+body[data-tour-target="saved-analyses-title"] #saved-analyses-title {
+  outline: 2px dashed var(--focus);
+  outline-offset: 4px;
+}

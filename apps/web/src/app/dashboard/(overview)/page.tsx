@@ -1,4 +1,5 @@
 import { Reveal } from "../../../components/reveal";
+import { FirstRunTour } from "./first-run-tour";
 import { ReadinessCard } from "./readiness-card";
 import { EmptyState } from "../../../components/ui/empty-state";
 import { ArrowUpRight, BriefcaseBusiness, FileText } from "lucide-react";
@@ -38,17 +39,20 @@ function nextStep(next: NextAction) {
   }
 }
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ cursor?: string }> }) {
-  const { cursor } = await searchParams;
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ cursor?: string; tour?: string }> }) {
+  const { cursor, tour } = await searchParams;
   const pageCursor = typeof cursor === "string" ? cursor : undefined;
   const summary = await dashboardRequest("/dashboard/summary");
   const overview: Summary | null = summary?.ok ? await summary.json() : null;
-  const identity = dashboardRequest("/auth/me");
+  const identity = dashboardRequest("/auth/me").then(async (response) => response?.ok ? await response.json() as { id: string } : null);
   const profile = dashboardRequest("/profile");
   const history = historyRequest(pageCursor ? `?cursor=${encodeURIComponent(pageCursor)}` : "");
 
   return (
     <AccountLayout title="Dashboard" wide>
+      {overview && <Suspense fallback={null}>
+        <DashboardTour identity={identity} eligible={overview.next.kind === "upload"} replay={tour === "replay"} />
+      </Suspense>}
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:gap-5">
         {overview ? <Overview summary={overview} /> : <RetryPanel message="Your dashboard summary could not be loaded." />}
         <Suspense fallback={<DashboardPlaceholder label="Loading onboarding" />}>
@@ -68,12 +72,18 @@ function DashboardPlaceholder({ label }: { label: string }) {
   return <p role="status" className="mt-4 rounded-xl bg-surface-muted p-4 text-sm text-ink-muted">{label}…</p>;
 }
 
-async function Onboarding({ overview, identity, profile }: {
-  overview: Summary | null; identity: ReturnType<typeof dashboardRequest>; profile: ReturnType<typeof dashboardRequest>;
+async function DashboardTour({ identity, eligible, replay }: {
+  identity: Promise<{ id: string } | null>; eligible: boolean; replay: boolean;
 }) {
-  const [accountResponse, profileResponse] = await Promise.all([identity, profile]);
-  if (!overview || !accountResponse?.ok || !profileResponse?.ok) return null;
-  const account: { id: string } = await accountResponse.json();
+  const account = await identity;
+  return account?.id ? <FirstRunTour key={account.id} accountId={account.id} eligible={eligible} replay={replay} /> : null;
+}
+
+async function Onboarding({ overview, identity, profile }: {
+  overview: Summary | null; identity: Promise<{ id: string } | null>; profile: ReturnType<typeof dashboardRequest>;
+}) {
+  const [account, profileResponse] = await Promise.all([identity, profile]);
+  if (!overview || !account || !profileResponse?.ok) return null;
   const career: { targetRoles: string[]; experience: string | null } = await profileResponse.json();
   return <OnboardingChecklist accountId={account.id}
     resumeUploaded={overview.counts.resumes > 0} profileComplete={career.targetRoles.length > 0 && career.experience !== null}
