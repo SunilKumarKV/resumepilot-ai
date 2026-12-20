@@ -6,7 +6,7 @@ import { cycleTabFocus } from "./focus-cycle";
 import { Button } from "./button";
 
 export function Dialog({ open, onOpenChange, title, description, children, dismissible = true, placement = "center" }: {
-  open: boolean; onOpenChange: (open: boolean) => void; title: string; description?: string; children: ReactNode; dismissible?: boolean; placement?: "center" | "bottom";
+  open: boolean; onOpenChange: (open: boolean) => void; title: string; description?: string; children: ReactNode; dismissible?: boolean; placement?: "center" | "bottom" | "side";
 }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -26,7 +26,8 @@ export function Dialog({ open, onOpenChange, title, description, children, dismi
 
   return <dialog ref={dialog} aria-labelledby={`${id}-title`} aria-describedby={description ? `${id}-description` : undefined}
     className={cn("max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-ui-overlay border glass-surface p-0 text-ink shadow-ui-overlay backdrop:bg-scrim",
-      placement === "bottom" ? "mx-auto mt-auto mb-0 w-full rounded-b-none pb-[env(safe-area-inset-bottom)]" : "m-auto")}
+      placement === "bottom" ? "mx-auto mt-auto mb-0 w-full rounded-b-none pb-[env(safe-area-inset-bottom)]" :
+        placement === "side" ? "dialog-side fixed inset-y-0 end-0 start-auto m-0 h-dvh max-h-dvh w-full max-w-md rounded-none" : "m-auto")}
     onKeyDown={cycleTabFocus}
     onCancel={(event) => { event.preventDefault(); if (dismissible) onOpenChange(false); }}
     onClose={(event) => { if (open && !event.currentTarget.open) onOpenChange(false); }}

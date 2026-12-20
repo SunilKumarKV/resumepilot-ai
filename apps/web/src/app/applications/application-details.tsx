@@ -1,5 +1,6 @@
 "use client";
 
+import { Dialog } from "../../components/ui/dialog";
 import { useId, useState } from "react";
 import { buttonClass, inputClass, readError } from "../../components/form-feedback";
 import { expireSession } from "../../lib/session-feedback";
@@ -106,4 +107,27 @@ export function ApplicationFollowUp({ item, busy, onUpdate }: {
       ))}</ol>}
     </div>
   </details>;
+}
+
+export function ApplicationDetailsDrawer({ item, title, company, stage, resume, close }: {
+  item: ApplicationDetails; title: string; company: string | null; stage: string;
+  resume: string; close: () => void;
+}) {
+  const { interviewAt, interviewTimezone, interviewNotes, outcome } = item;
+  return <Dialog open onOpenChange={close} title="Application details" description={title} placement="side">
+    <dl className="space-y-3 text-sm">
+      {company && <div><dt className="font-semibold">Company</dt><dd className="wrap-anywhere">{company}</dd></div>}
+      <div><dt className="font-semibold">Current stage</dt><dd>{stage}</dd></div>
+      <div><dt className="font-semibold">Linked resume</dt><dd className="wrap-anywhere">{resume}</dd></div>
+      <div><dt className="font-semibold">Recorded outcome</dt><dd>{outcome ? outcomes[outcome] : "No outcome recorded"}</dd></div>
+      <div><dt className="font-semibold">Scheduled interview</dt>
+        <dd>{interviewAt && interviewTimezone ? <time dateTime={interviewAt}>
+          {localTime(interviewAt, interviewTimezone).replace("T", " ")} · {interviewTimezone}
+        </time> : "No interview scheduled"}</dd>
+      </div>
+      {interviewNotes && <div><dt className="font-semibold">Interview notes</dt>
+        <dd className="whitespace-pre-wrap wrap-anywhere">{interviewNotes}</dd>
+      </div>}
+    </dl>
+  </Dialog>;
 }

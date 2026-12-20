@@ -457,3 +457,13 @@
 
   @keyframes ai-result-reveal { from { opacity: 0.8; } }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .dialog-side[open] {
+    animation: dialog-side-in var(--motion-normal) var(--motion-ease) both;
+  }
+
+  @keyframes dialog-side-in {
+    from { transform: translateX(1rem); opacity: 0.85; }
+  }
+}
