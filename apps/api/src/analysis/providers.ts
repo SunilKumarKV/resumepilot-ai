@@ -11,7 +11,7 @@ import { fakeJobDraft, jobAnalysisResponse } from "../jobs/job-analysis.js";
 import { editorialResponse } from "./resume-quality.js";
 import type { TailoringRequest } from "./tailoring.js";
 
-import { evaluationPrompt, evaluationSchema, fakeAssessment, type AssessmentInput } from "./mock-feedback.js";
+import { evaluationSchema, fakeAssessment, type AssessmentInput } from "./mock-feedback.js";
 
 import { careerResponseSchema, fakeRoadmap, providerContext, type CareerContext } from "../career/roadmap.js";
 
@@ -169,7 +169,7 @@ export class GeminiResumeProvider implements ResumeAiProvider {
   }
 
   evaluateMock(input: AssessmentInput, signal: AbortSignal) {
-    return this.generate("mock interview evaluation", JSON.stringify(input), evaluationPrompt, evaluationSchema, 3072, signal);
+    return this.generate("mock interview evaluation", JSON.stringify(input), prompts["mock interview evaluation"].instruction, evaluationSchema, 3072, signal);
   }
 
   async interviewPractice(facts: PracticeFact[], signal: AbortSignal, mode?: PracticeMode): Promise<unknown> {

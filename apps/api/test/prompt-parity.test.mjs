@@ -59,3 +59,17 @@ test("career guidance keeps its exact pre-migration prompt bytes", async () => {
   const digest = createHash("sha256").update(instructions.get("career guidance")).digest("hex");
   assert.equal(digest, "4b2f76606a708a68c481fbd6781fd9a590f71060f2c0de7e6b5f68869d3a2632");
 });
+
+test("mock interview evaluation keeps its exact pre-migration prompt bytes", async () => {
+  const provider = new GeminiResumeProvider("synthetic-key", "gemini-test");
+  const instructions = new Map();
+  provider.generate = async (task, _input, instruction) => {
+    instructions.set(task, instruction);
+    return null;
+  };
+  const signal = new AbortController().signal;
+  await Promise.resolve().then(() => provider.evaluateMock({}, signal)).catch(() => undefined);
+  assert.equal(instructions.get("mock interview evaluation"), prompts["mock interview evaluation"].instruction);
+  const digest = createHash("sha256").update(instructions.get("mock interview evaluation")).digest("hex");
+  assert.equal(digest, "71d17b82ebca60b7c26ce6f69460eac7f915d371b84145b33267156cb445712a");
+});
