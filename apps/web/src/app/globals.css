@@ -440,3 +440,20 @@
 
   @keyframes chart-draw { from { transform: scaleX(0); } }
 }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .ai-working-shimmer {
+    animation: ai-working-shimmer calc(var(--motion-slow) * 6) var(--motion-ease) infinite alternate;
+  }
+
+  :root:not([data-motion="reduce"]) .ai-result-reveal {
+    animation: ai-result-reveal var(--motion-normal) var(--motion-ease) both;
+  }
+
+  @keyframes ai-working-shimmer {
+    from { transform: translateX(0); opacity: 0.6; }
+    to { transform: translateX(100%); opacity: 1; }
+  }
+
+  @keyframes ai-result-reveal { from { opacity: 0.8; } }
+}
