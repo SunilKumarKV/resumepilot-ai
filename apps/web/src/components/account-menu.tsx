@@ -105,7 +105,7 @@ export function AccountMenu() {
     </button>
     {unread > 0 && <span id={`${id}-unread`} className="sr-only">{unread} unread notifications</span>}
     {open && <div id={id} role="group" aria-label="Account options"
-      className="absolute end-0 z-50 mt-2 grid w-52 gap-2 rounded-xl border border-border-strong bg-surface p-3 shadow-lg">
+      className="absolute end-0 z-50 mt-2 grid w-52 gap-2 rounded-ui-panel border glass-surface p-3 shadow-ui-raised">
       {name && <p className="wrap-anywhere px-1 text-sm font-semibold">{name}</p>}
       <Link className={buttonStyles({ variant: "ghost", size: "sm", className: "justify-start" })} href="/profile" onClick={() => setOpenPath(null)}>
         <UserRound aria-hidden="true" className="size-4" /> Career profile

@@ -25,7 +25,7 @@ export function Dialog({ open, onOpenChange, title, description, children, dismi
   }, [open]);
 
   return <dialog ref={dialog} aria-labelledby={`${id}-title`} aria-describedby={description ? `${id}-description` : undefined}
-    className={cn("max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-ui-overlay border border-border bg-surface p-0 text-ink shadow-ui-overlay backdrop:bg-scrim",
+    className={cn("max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-ui-overlay border glass-surface p-0 text-ink shadow-ui-overlay backdrop:bg-scrim",
       placement === "bottom" ? "mx-auto mt-auto mb-0 w-full rounded-b-none pb-[env(safe-area-inset-bottom)]" : "m-auto")}
     onKeyDown={cycleTabFocus}
     onCancel={(event) => { event.preventDefault(); if (dismissible) onOpenChange(false); }}

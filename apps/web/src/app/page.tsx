@@ -60,7 +60,7 @@ export default function Home() {
         applicationCategory: "EducationalApplication",
         operatingSystem: "Any",
       }} />
-      <header className="sticky top-0 z-30 border-b border-border bg-surface">
+      <header className="sticky top-0 z-30 border-b glass-surface">
         <div className="mx-auto flex max-w-[82rem] flex-wrap items-center justify-between gap-2 px-3 py-3 sm:px-10">
           <Brand />
           <nav aria-label="Public navigation" className="flex flex-wrap items-center gap-2 text-sm font-semibold sm:gap-4">

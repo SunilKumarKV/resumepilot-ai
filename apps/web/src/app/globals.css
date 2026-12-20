@@ -52,6 +52,9 @@
   --elevation-low: 0 1px 2px var(--shadow-tint-soft), 0 2px 5px var(--shadow-tint-soft);
   --elevation-raised: 0 3px 8px var(--shadow-tint-soft), 0 6px 14px var(--shadow-tint);
   --elevation-overlay: 0 5px 12px var(--shadow-tint-soft), 0 16px 36px var(--shadow-tint);
+  --glass-background: color-mix(in srgb, var(--surface) 94%, transparent);
+  --glass-border: var(--border);
+  --glass-blur: 14px;
   --accent-gradient: linear-gradient(125deg, var(--accent), var(--accent-hover));
 }
 
@@ -119,6 +122,28 @@
   }
 
   html { scroll-padding-top: 1rem; }
+}
+
+/* Opaque by default. Enable translucency only when blur is available. */
+.glass-surface {
+  background-color: var(--surface);
+  border-color: var(--glass-border);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .glass-surface {
+    background-color: var(--glass-background);
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    backdrop-filter: blur(var(--glass-blur));
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .glass-surface {
+    background-color: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

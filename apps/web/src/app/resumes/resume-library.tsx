@@ -268,7 +268,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
                     <summary aria-label={`Actions for ${resume.fileName}`} className="grid min-h-9 w-10 cursor-pointer list-none place-items-center rounded-lg border border-field-border">
                       <Ellipsis aria-hidden="true" className="size-5" />
                     </summary>
-                    <div className="absolute end-0 z-10 mt-1 grid w-36 gap-2 rounded-lg border border-border-strong bg-surface p-3 text-sm shadow-md">
+                    <div className="absolute end-0 z-10 mt-1 grid w-36 gap-2 rounded-ui-control border glass-surface p-3 text-sm shadow-ui-raised">
                       {!resume.archivedAt && !resume.builderDraft && <Link className={linkClass} href={`/compare?resumeId=${resume.id}`}>Compare resume</Link>}
                       <Link className={linkClass} href={`/resume-editor?resumeId=${resume.id}`}>Open in resume builder</Link>
                       <button type="button" className={`${linkClass} text-left`}
