@@ -18,8 +18,8 @@ export const metadata: Metadata = {
   title, description,
   robots: { index: indexable, follow: indexable },
   alternates: indexable && url ? { canonical: url } : undefined,
-  openGraph: { type: "website", title, description, siteName, url, images: ["/opengraph-image"] },
-  twitter: { card: "summary_large_image", title, description, images: ["/opengraph-image"] },
+  openGraph: { type: "website", title, description, siteName, url, images: ["/opengraph-image/dark"] },
+  twitter: { card: "summary_large_image", title, description, images: ["/opengraph-image/light"] },
 };
 
 export default function SampleComparisonPage() {

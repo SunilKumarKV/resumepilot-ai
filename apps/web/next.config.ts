@@ -155,7 +155,7 @@ const nextConfig: NextConfig = {
     ].flatMap((path) => [
       { source: `/api${path}`, destination: `${origin}${path}` },
       { source: `/api/v1${path}`, destination: `${origin}/v1${path}` },
-    ]);
+    ]).concat({ source: "/opengraph-image", destination: "/opengraph-image/dark" });
   },
 };
 

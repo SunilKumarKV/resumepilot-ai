@@ -20,11 +20,11 @@ export const metadata: Metadata = {
   alternates: indexable && origin ? { canonical: `${origin}/` } : undefined,
   openGraph: {
     type: "website", siteName, title: `${title} | ${siteName}`, description: siteDescription,
-    url: indexable && origin ? `${origin}/` : undefined,
+    url: indexable && origin ? `${origin}/` : undefined, images: ["/opengraph-image/dark"],
   },
   twitter: {
     card: "summary_large_image", title: `${title} | ${siteName}`, description: siteDescription,
-    images: origin ? [`${origin}/opengraph-image`] : ["/opengraph-image"],
+    images: ["/opengraph-image/light"],
   },
 };
 
