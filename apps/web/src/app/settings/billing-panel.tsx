@@ -1,5 +1,6 @@
 "use client";
 
+import { ValueMeter } from "../../components/ui/value-meter";
 import { InvoiceLinks } from "./invoice-links";
 
 import { useEffect, useState } from "react";
@@ -73,14 +74,17 @@ export function BillingPanel({ pendingReturn }: { pendingReturn: boolean }) {
   }
 
   const subscription = billing?.subscriptions[0];
-  return <section className="mt-6 grid gap-3 rounded-xl border border-border p-4" aria-labelledby="billing-heading">
+  return <section className="mt-6 grid gap-3 rounded-ui-panel border border-border bg-surface-muted p-4 sm:p-5" aria-labelledby="billing-heading">
     <h2 id="billing-heading" className="text-lg font-semibold">Plan and billing</h2>
     {error && <div className="flex flex-wrap items-center gap-2"><p role="alert">{error}</p>
       <Button variant="secondary" size="sm" onClick={refresh}>Retry</Button></div>}
     {!billing && !error && <p role="status">Loading billing status…</p>}
     {billing && <>
-      <p role="status"><strong>{billing.plan}</strong> · {billing.remaining} of {billing.limit} AI requests remaining.
-        Resets {date(billing.resetsAt)} at 00:00 UTC.</p>
+      <div className="space-y-3 rounded-ui-control border border-border bg-surface p-3">
+        <p role="status"><strong className="font-semibold text-link">{billing.plan}</strong> · {billing.remaining} of {billing.limit} AI requests remaining.
+          Resets {date(billing.resetsAt)} at 00:00 UTC.</p>
+        <ValueMeter label="AI requests remaining" value={billing.remaining} maximum={billing.limit} />
+      </div>
       {(pendingReturn || subscription?.state === "pending") && billing.plan !== "Premium" &&
         <p>Checkout pending. Premium is available after the provider confirms payment.</p>}
       {subscription && <p>{providerNames[subscription.provider]} · {subscription.state.replaceAll("_", " ")}
