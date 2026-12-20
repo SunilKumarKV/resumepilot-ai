@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { CheckCircle2, Circle, X } from "lucide-react";
 import { dismissOnboarding, onboardingSnapshot, subscribeOnboarding } from "../../../lib/onboarding-progress";
 import { linkClass } from "../../../components/form-feedback";
+import { Illustration } from "../../../components/illustrations/illustration";
 import { Button } from "../../../components/ui/button";
 
 export function OnboardingChecklist({ accountId, resumeUploaded, profileComplete, savedAnalysis }: {
@@ -21,7 +22,10 @@ export function OnboardingChecklist({ accountId, resumeUploaded, profileComplete
 
   return <section aria-labelledby="onboarding-title" className="mb-5 rounded-xl border border-border bg-surface-muted p-4">
     <div className="flex items-start justify-between gap-3">
-      <h2 id="onboarding-title" className="text-xl font-semibold">Getting started</h2>
+      <div className="flex items-center gap-2">
+        <Illustration kind="onboarding" className="h-9 w-12 shrink-0" />
+        <h2 id="onboarding-title" className="text-xl font-semibold">Getting started</h2>
+      </div>
       <Button variant="ghost" size="sm" aria-label="Dismiss getting started" onClick={() => dismissOnboarding(accountId)}>
         <X aria-hidden="true" className="size-4" />
       </Button>
