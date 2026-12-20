@@ -4,6 +4,7 @@ let active: ViewTransition | undefined;
 
 export function canTransitionTo(href: string) {
   return typeof document.startViewTransition === "function" &&
+    document.documentElement.dataset.motion !== "reduce" &&
     !matchMedia("(prefers-reduced-motion: reduce)").matches &&
     new URL(href, location.href).pathname !== location.pathname &&
     Boolean(document.querySelector("[data-workspace-content]"));

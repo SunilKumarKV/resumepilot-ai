@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { cycleTabFocus } from "./ui/focus-cycle";
 import { Button } from "./ui/button";
 import { buttonStyles } from "./ui/styles";
+import { MotionToggle } from "./motion-provider";
 import { ThemeToggle } from "./theme-toggle";
 
 export function AccountMenu() {
@@ -120,6 +121,7 @@ export function AccountMenu() {
         Platform operations
       </Link>}
       <div className="flex items-center justify-between gap-2 px-1 text-sm"><span aria-hidden="true">Theme</span><ThemeToggle /></div>
+      <MotionToggle />
       <Button variant="ghost" size="sm" className="justify-start" loading={pending} onClick={() => void signOut()}>
         <LogOut aria-hidden="true" className="size-4" /> Sign out
       </Button>
