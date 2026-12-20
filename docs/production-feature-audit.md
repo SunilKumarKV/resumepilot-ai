@@ -8,9 +8,9 @@ Current evidence: `d9d4e8fe3a00e03860b289d6204001542eb6aded` (PR 38 merged), wit
 
 | Current status | Items | Meaning |
 | --- | ---: | --- |
-| Verified | 184 | Implementation and observed evidence for the named scope. |
+| Verified | 185 | Implementation and observed evidence for the named scope. |
 | Implemented but unverified | 5 | Implementation exists; a named real adapter or deployment check is still pending. |
-| Partial | 30 | A narrower capability exists. The row names the uncovered behavior. |
+| Partial | 29 | A narrower capability exists. The row names the uncovered behavior. |
 | Missing | 4 | The named capability is absent. |
 | Blocked | 12 | Verification or activation depends on unavailable external access or data. |
 | Total | 235 | IDs 1–235 each occur once in this master checklist. |
@@ -174,7 +174,7 @@ Baseline totals: 85 implemented in code, 56 partial, 88 missing, 6 requiring env
 | 110 | Job deadline reminders | Implemented in code | Verified | Opt-in deadline and interview reminders are deduplicated and scoped. [Alert scheduler](../apps/api/src/job-alerts), [Application tests](../apps/api/test/applications.test.mjs) |
 | 111 | Application history | Implemented in code | Verified | Application history remains readable after source changes and retains stage and outcome events. [Applications API](../apps/api/src/applications/applications.module.ts), [Application tests](../apps/api/test/applications.test.mjs) |
 | 112 | Job-specific resume association | Implemented in code | Verified | The tracker accepts the exact owned version and clears the reference when that version is deleted. [Applications API](../apps/api/src/applications/applications.module.ts), [Candidate journey](../e2e/preparation.spec.mjs) |
-| 113 | Application success analytics | Partial | Partial | Confirmed outcome totals are private and exclude practice. Conversion cohorts and success trends are absent. [Dashboard API](../apps/api/src/dashboard), [Application tests](../apps/api/test/applications.test.mjs) |
+| 113 | Application success analytics | Partial | Verified | The owner-only dashboard uses the existing practice exclusion to show recorded stage conversions and six UTC monthly cohorts. It never infers omitted stages and withholds rates below five records in a denominator. [Analytics API](../apps/api/src/dashboard/application-analytics.controller.ts), [API tests](../apps/api/test/application-analytics.test.mjs), [Mobile smoke](../e2e/application-analytics.spec.mjs) |
 
 ## 10. Production-Level Backend Architecture
 

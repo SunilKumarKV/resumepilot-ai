@@ -8,6 +8,7 @@ import { AccountLayout } from "../../../components/account-layout";
 import { linkClass } from "../../../components/form-feedback";
 import { dashboardRequest, historyRequest, reportDate } from "../history-api";
 import { OnboardingChecklist } from "./onboarding-checklist";
+import { ApplicationAnalyticsPanel } from "./application-analytics-panel";
 import { Suspense } from "react";
 import type { ReportSummary } from "../history-api";
 
@@ -50,6 +51,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <Onboarding overview={overview} identity={identity} profile={profile} />
       </Suspense>
       {overview ? <Overview summary={overview} /> : <RetryPanel message="Your dashboard summary could not be loaded." />}
+      <ApplicationAnalyticsPanel />
       <Suspense fallback={<DashboardPlaceholder label="Loading saved analyses" />}>
         <DashboardHistory history={history} hasCursor={Boolean(pageCursor)} />
       </Suspense>

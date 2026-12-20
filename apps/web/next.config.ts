@@ -124,6 +124,7 @@ const nextConfig: NextConfig = {
       "/saved-analyses/:id/pdf",
       "/applications",
       "/dashboard/summary",
+      "/dashboard/application-analytics",
       "/applications/:id",
       "/applications/:id/history",
       "/campus-jobs",

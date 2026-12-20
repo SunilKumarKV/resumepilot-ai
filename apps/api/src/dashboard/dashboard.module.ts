@@ -1,5 +1,6 @@
 import { Controller, Get, Header, Inject, Module, Req, UseGuards } from "@nestjs/common";
 import { AccountsModule } from "../accounts/accounts.module.js";
+import { ApplicationAnalyticsController } from "./application-analytics.controller.js";
 import { SessionGuard } from "../accounts/session.service.js";
 import type { SessionRequest } from "../accounts/session.service.js";
 import { DatabaseModule, DatabaseService } from "../database/database.module.js";
@@ -55,5 +56,5 @@ class DashboardController {
   }
 }
 
-@Module({ imports: [AccountsModule, DatabaseModule], controllers: [DashboardController] })
+@Module({ imports: [AccountsModule, DatabaseModule], controllers: [DashboardController, ApplicationAnalyticsController] })
 export class DashboardModule {}
