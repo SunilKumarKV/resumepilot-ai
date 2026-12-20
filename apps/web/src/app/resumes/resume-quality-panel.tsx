@@ -1,5 +1,6 @@
 "use client";
 
+import { EvidenceChip } from "../../components/ui/evidence-chip";
 import { useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Tabs } from "../../components/ui/tabs";
@@ -83,6 +84,7 @@ export function ResumeQualityPanel({ quality, resumeId, provider, editVersion, e
         {current.suggestions.map((suggestion) => <li key={suggestion.id} className="space-y-1 rounded-lg border border-border p-3 text-sm wrap-anywhere">
           <p className="font-semibold">{suggestion.kind}</p>
           <p>Original excerpt · <q>{suggestion.original}</q></p>
+          <EvidenceChip subject={suggestion.kind} excerpts={[{ source: "Resume profile · Editorial feedback", excerpt: suggestion.original }]} />
           <p>Suggestion · {suggestion.suggestion}</p>
           <p className="text-ink-muted">{suggestion.reason}</p>
           {suggestion.target && !readOnly && <Button size="sm" variant="ghost" disabled={editing} onClick={() => onReview(suggestion)}>Review in profile editor</Button>}
