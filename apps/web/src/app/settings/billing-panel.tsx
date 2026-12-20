@@ -104,7 +104,7 @@ export function BillingPanel({ pendingReturn }: { pendingReturn: boolean }) {
           <Button variant="secondary" onClick={() => setConfirmation({ offer })}>
             Sandbox {offer.interval === "month" ? "monthly" : "yearly"} checkout
           </Button>
-        </div>) : <p>Checkout is currently unavailable.</p>}
+        </div>) : <p>You can’t start a sandbox checkout right now.</p>}
       </div>}
       <h3 className="font-semibold">Payment history</h3>
       {billing.payments.length ? <ul className="grid gap-2">{billing.payments.map((payment) =>

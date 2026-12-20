@@ -33,7 +33,7 @@ const names: Record<Kind, string> = { tailoring: "Tailoring", interview: "Interv
 const states = { queued: "Queued", running: "Running", failed: "Failed", completed: "Completed", skipped: "Skipped" };
 const errors: Record<string, string> = {
   source_changed: "The approved source or provider changed. Reopen the workflow and review the current inputs.",
-  provider_timeout: "The provider timed out. Retry this step when ready.",
+  provider_timeout: "This step took too long. Try it again.",
   rate_limited: "The AI service is busy. Retry after the request limit resets.",
   worker_interrupted: "The worker could not complete this step after several attempts.",
   step_failed: "This step could not be completed. Earlier results are still available.",
@@ -226,7 +226,7 @@ export function Preparation({ options, selection }: { options: Options; selectio
     <section className={panel} aria-labelledby="saved-preparation-heading">
       <h2 id="saved-preparation-heading" className="text-lg font-semibold">Saved preparation plans</h2>
       {error ? <p role="alert">{error} <button type="button" onClick={refresh} className="text-link underline">Retry</button></p> :
-        saved.length === 0 ? <p>No plans yet. Choose a resume and job to get started.</p> :
+        saved.length === 0 ? <p>Choose a resume and a job to start a preparation plan.</p> :
           <ul className="grid gap-2">{saved.map((item) => <li key={item.id} className="flex flex-wrap items-center gap-2">
             <Link className="wrap-anywhere text-link underline" href={`/preparation?id=${item.id}`}>
               {item.resume.fileName} · {date(item.createdAt)}{item.cancelledAt ? " · Cancelled" : ""}

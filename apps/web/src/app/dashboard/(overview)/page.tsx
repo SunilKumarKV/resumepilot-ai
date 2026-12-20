@@ -101,7 +101,7 @@ async function DashboardHistory({ history, hasCursor }: { history: ReturnType<ty
         {savedPage
           ? <SavedReports page={savedPage} hasCursor={hasCursor} />
           : <p role="alert" className="mt-3">
-              Saved analyses could not be loaded. <Link className={linkClass} href="/dashboard">Retry newest reports</Link>
+              Saved analyses could not be loaded. <Link className={linkClass} href="/dashboard">Reload recent reports</Link>
             </p>}
       </Reveal>
   </>;
@@ -137,7 +137,7 @@ function RecentActivity({ activity }: { activity: Activity[] }) {
   return (
       <Reveal aria-labelledby="recent-activity" className="min-w-0 rounded-ui-panel border border-border p-4 sm:p-5">
         <h2 id="recent-activity" className="text-xl font-semibold tracking-tight">Recent activity</h2>
-        {activity.length === 0 ? <EmptyState message="Uploads and live application updates will appear here." action={{ label: "Open resumes", href: "/resumes" }} /> :
+        {activity.length === 0 ? <EmptyState message="Your resume uploads and live job application updates will appear here." action={{ label: "Open resumes", href: "/resumes" }} /> :
           <ol className="ms-3 mt-4 space-y-4 border-s border-border-strong ps-5">
             {activity.map((item) => (
               <li key={item.id} className="relative flex flex-wrap items-start justify-between gap-x-4 gap-y-1 rounded-lg bg-surface-muted p-3">
@@ -184,7 +184,7 @@ function SavedReports({ page, hasCursor }: {
             </li>
           ))}
         </ul>
-      ) : <EmptyState message="There are no older reports." action={{ label: "Newest reports", href: "/dashboard" }} />}
+      ) : <EmptyState message="You’ve reached the end of your saved reports." action={{ label: "Newest reports", href: "/dashboard" }} />}
       {(hasCursor || page.nextCursor) && (
         <nav aria-label="Saved analysis pages" className="mt-5 flex gap-4">
           {hasCursor && page.reports.length > 0 && <Link className={linkClass} href="/dashboard">Newest reports</Link>}

@@ -110,7 +110,7 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
       });
       if (response.status === 401) expireSession();
       else if (response.status === 504) setError("Generation took too long. Retry Generate Questions with the same selections.");
-      else if (response.status >= 500) setError("Practice questions are unavailable. Retry Generate Questions in a moment.");
+      else if (response.status >= 500) setError("Couldn’t generate practice questions. Try again in a moment.");
       else if (!response.ok) setError((await readError(response)).message);
       else {
         const data = await response.json();

@@ -98,7 +98,7 @@ export function ApplicationFollowUp({ item, busy, onUpdate }: {
         {loading ? "Loading history…" : history ? "Refresh application history" : "Load application history"}
       </button>
       {historyError && <p role="alert" className="text-danger">{historyError}</p>}
-      {history?.length === 0 && <p className="text-sm">No changes recorded yet.</p>}
+      {history?.length === 0 && <p className="text-sm">Changes to this application will appear here.</p>}
       {history && history.length > 0 && <ol className="space-y-2 text-sm">{history.map((entry) => (
         <li key={entry.id} className="border-t border-border pt-2">
           <p>{historyLabel(entry)}</p>
