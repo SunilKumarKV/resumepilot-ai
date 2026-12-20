@@ -73,24 +73,26 @@ export default function Home() {
         </div>
       </header>
       <main id="main-content" tabIndex={-1}>
-        <section className="mx-auto grid max-w-[82rem] items-center gap-10 px-5 py-12 sm:px-10 sm:py-20 lg:grid-cols-[0.94fr_1.06fr] lg:gap-12">
-          <div>
-            <p className="mb-4 text-sm font-bold text-ink-muted">For students and first-time applicants</p>
-            <h1 className="max-w-[12ch] text-[clamp(3rem,6vw,5.5rem)] leading-[0.99] font-semibold tracking-[-0.065em]">
-              Know what to improve before you apply.
-            </h1>
-            <p className="mt-5 max-w-lg text-lg leading-relaxed text-ink-muted">
-              See how your resume matches a job description and which skills or experience you could show more clearly.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <Link href="/start" prefetch={false} className={buttonStyles({ size: "lg", className: "rounded-full" })}>
-                Analyze your resume <ArrowUpRight aria-hidden="true" className="size-5" />
-              </Link>
-              <Link href="/sample-comparison" prefetch={false} className={buttonStyles({ variant: "secondary", size: "lg", className: "rounded-full" })}>Try a sample</Link>
+        <div className="landing-hero">
+          <section className="mx-auto grid max-w-[82rem] items-center gap-10 px-5 py-12 sm:px-10 sm:py-20 lg:grid-cols-[0.94fr_1.06fr] lg:gap-12">
+            <div>
+              <p className="mb-4 text-sm font-bold text-ink-muted">For students and first-time applicants</p>
+              <h1 className="max-w-[12ch] text-[clamp(3rem,6vw,5.5rem)] leading-[0.99] font-semibold tracking-[-0.065em]">
+                Know what to improve before you apply.
+              </h1>
+              <p className="mt-5 max-w-lg text-lg leading-relaxed text-ink-muted">
+                See how your resume matches a job description and which skills or experience you could show more clearly.
+              </p>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <Link href="/start" prefetch={false} className={buttonStyles({ size: "lg", className: "rounded-full" })}>
+                  Analyze your resume <ArrowUpRight aria-hidden="true" className="size-5" />
+                </Link>
+                <Link href="/sample-comparison" prefetch={false} className={buttonStyles({ variant: "secondary", size: "lg", className: "rounded-full" })}>Try a sample</Link>
+              </div>
             </div>
-          </div>
-          <LandingPreview />
-        </section>
+            <LandingPreview />
+          </section>
+        </div>
 
         <Reveal id="features" className="scroll-mt-28 border-t border-border bg-surface">
           <div className="mx-auto max-w-[82rem] px-4 py-12 sm:px-10 sm:py-16">

@@ -397,3 +397,34 @@
   @keyframes loading-content-in { from { opacity: 0; } }
   @keyframes loading-content-out { to { opacity: 0; } }
 }
+
+.landing-hero {
+  background:
+    radial-gradient(ellipse at 90% 28%, color-mix(in oklab, var(--accent) 15%, transparent), transparent 54%),
+    linear-gradient(155deg, var(--canvas) 24%, color-mix(in oklab, var(--tint) 48%, var(--canvas)));
+}
+
+.landing-demo-layer { opacity: 0; transform-origin: top left; }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .landing-demo-layer[data-demo-ready] {
+    animation: landing-demo 12s var(--motion-ease) infinite;
+    animation-play-state: paused;
+  }
+
+  :root:not([data-motion="reduce"]) .landing-demo-layer[data-demo-running="true"] {
+    animation-play-state: running;
+  }
+
+  @keyframes landing-demo {
+    0%, 13%, 97%, 100% { opacity: 0; transform: none; }
+    23%, 46% { opacity: 1; transform: translate(-1%, -7%) scale(1.45); }
+    60%, 83% { opacity: 1; transform: translate(-2%, -60%) scale(1.68); }
+  }
+}
+
+:root[data-motion="reduce"] .landing-demo-control { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-demo-control { display: none; }
+}
