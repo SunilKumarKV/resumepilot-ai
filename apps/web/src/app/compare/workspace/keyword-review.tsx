@@ -1,5 +1,6 @@
 "use client";
 
+import { EvidenceChip } from "../../../components/ui/evidence-chip";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -41,8 +42,12 @@ export function KeywordReview({ selection }: { selection: { resumeId: string; jo
     {preview?.proposals.length === 0 && <p>No unmatched keyword wording to review.</p>}
     {preview?.proposals.map((proposal) => <div key={proposal.keyword} className="space-y-2 break-words border-t border-border pt-2">
       <p className="font-semibold">{proposal.keyword}</p>
-      {"question" in proposal ? <p>{proposal.question}</p> : <>
+      {"question" in proposal ? <>
+        <p>{proposal.question}</p>
+        <EvidenceChip subject={proposal.keyword} note="No supporting Skills entry was returned for this keyword." />
+      </> : <>
         <p>Skills · Evidence: {proposal.original} · {decisions[proposal.keyword] ?? "pending"}</p>
+        <EvidenceChip subject={proposal.keyword} excerpts={[{ source: "Reviewed resume · Skills entry", excerpt: proposal.original }]} />
         <InlineDiff original={proposal.original} suggested={proposal.suggested} />
         {!saved && <div className="flex flex-wrap gap-2">
           {(["accepted", "rejected"] as const).map((choice) => <Button key={choice} variant="secondary" disabled={busy}

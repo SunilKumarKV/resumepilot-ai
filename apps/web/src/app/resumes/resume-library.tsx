@@ -1,5 +1,8 @@
 "use client";
 
+import type { ReactNode } from "react";
+import { Dialog } from "../../components/ui/dialog";
+import { isMobileWorkspace, MobileFilters, useSwipeAction, useTouchActivation } from "../../components/ui/mobile-controls";
 import { transitionList, transitionSharedElement } from "../../lib/workspace-transition";
 
 import { expireSession } from "../../lib/session-feedback";
@@ -26,6 +29,13 @@ import type { Readiness } from "./readability-panel";
 
 export type ResumeMetadata = { id: string; fileName: string; fileSize: number; format: "pdf" | "docx"; createdAt: string; sourceResumeId?: string | null; archivedAt?: string | null; builderDraft?: boolean };
 export type ResumeDetail = ResumeMetadata & { extractedText: string; contactFields: { email: string | null; phone: string | null }; readiness: Readiness; tailoring?: { jobTitle: string; suggestions: { kind: string; original: string; text: string }[] } | null };
+function SwipeResumeCard({ children, onActions }: { children: ReactNode; onActions: () => void }) {
+  const swipe = useSwipeAction(onActions);
+  return <li {...swipe} data-list-card="" className="min-w-0 space-y-3 rounded-xl border border-border bg-surface-muted p-4 max-md:touch-pan-y">
+    {children}
+  </li>;
+}
+
 type Operation = "upload" | "preview" | "archive";
 
 const maxFileSize = 5 * 1024 * 1024;
@@ -37,6 +47,8 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [resumes, setResumes] = useState(initialResumes);
+  const [menuId, setMenuId] = useState("");
+  const touchActivation = useTouchActivation();
   const [optimisticResumes, hideResume] = useOptimistic(resumes, (items, id: string) => items.filter((item) => item.id !== id));
   const [deleting, startDelete] = useTransition();
   const [file, setFile] = useState<File | null>(null);
@@ -194,6 +206,45 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
       if (sort === "score") return (cards[b.id]?.score ?? -1) - (cards[a.id]?.score ?? -1) || recent;
       return recent;
     });
+  const menuResume = shown.find(({ id }) => id === menuId);
+
+  function filters() {
+    return <>
+        <label className="mt-3 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={archiveChecked} onChange={(event) => filterArchived(event.target.checked)} />
+          Show archived resumes
+        </label>
+        {!!optimisticResumes.length && <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_10rem]">
+          <label className="text-sm font-semibold">Search resumes
+            <Input type="search" value={searchText} onChange={(event) => {
+              const value = event.target.value;
+              setSearchText(value);
+              transitionList(() => setQuery(value));
+            }} />
+          </label>
+          <label className="text-sm font-semibold">Sort by
+            <Select value={sort} onChange={(event) => { const value = event.target.value as typeof sort; transitionList(() => setSort(value)); }}>
+              <option value="recent">Recent uploads</option><option value="score">Readiness score</option><option value="name">Name</option>
+            </Select>
+          </label>
+        </div>}
+    </>;
+  }
+
+  function resumeActions(resume: ResumeMetadata) {
+    return <>
+        {!resume.archivedAt && !resume.builderDraft && <Link className={linkClass} onClick={() => setMenuId("")} href={`/compare?resumeId=${resume.id}`}>Compare resume</Link>}
+        <Link className={linkClass} onClick={() => setMenuId("")} href={`/resume-editor?resumeId=${resume.id}`}>Open in resume builder</Link>
+        <button type="button" className={`${linkClass} text-left`}
+        disabled={busy || Boolean(confirmation)} onClick={() => { setMenuId(""); void changeArchive(resume); }}>
+        {resume.archivedAt ? "Restore" : "Archive"}
+        </button>
+        <button type="button" className="text-left font-semibold text-danger hover:underline"
+        disabled={busy || Boolean(confirmation)} aria-label={`Delete ${resume.fileName}`}
+        onClick={() => { setMenuId(""); setConfirmation(resume); }}>Delete</button>
+    </>;
+  }
+
   return (
     <>
       <form onSubmit={upload} aria-busy={operation === "upload"} className="space-y-3">
@@ -220,7 +271,9 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
           {file && <p className="wrap-anywhere text-sm" role="status">{file.name} · {size.format(file.size / 1024)} KiB</p>}
           {error && <p id="resume-file-error" role="alert" className="text-sm font-medium text-danger">{error}</p>}
         </div>
-        <Button type="submit" disabled={busy || Boolean(confirmation)}>Upload resume</Button>
+        <div className="mobile-action-bar">
+          <Button type="submit" disabled={busy || Boolean(confirmation)}>Upload resume</Button>
+        </div>
         {operation === "upload" && <div>
           <p role="status" className="text-sm">{extracting ? "Extracting document text…" : "Uploading resume…"}</p>
           <progress className="w-full accent-brand" max={1} value={extracting ? undefined : progress ?? undefined}
@@ -234,24 +287,8 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
 
       <section aria-labelledby="resume-library-title" className="mt-8">
         <h2 id="resume-library-title" className="text-xl font-semibold">Uploaded resumes</h2>
-        <label className="mt-3 flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={archiveChecked} onChange={(event) => filterArchived(event.target.checked)} />
-          Show archived resumes
-        </label>
-        {!!optimisticResumes.length && <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_10rem]">
-          <label className="text-sm font-semibold">Search resumes
-            <Input type="search" value={searchText} onChange={(event) => {
-              const value = event.target.value;
-              setSearchText(value);
-              transitionList(() => setQuery(value));
-            }} />
-          </label>
-          <label className="text-sm font-semibold">Sort by
-            <Select value={sort} onChange={(event) => { const value = event.target.value as typeof sort; transitionList(() => setSort(value)); }}>
-              <option value="recent">Recent uploads</option><option value="score">Readiness score</option><option value="name">Name</option>
-            </Select>
-          </label>
-        </div>}
+        {filters()}
+        <div className="mt-3"><MobileFilters title="Resume filters">{filters()}</MobileFilters></div>
         {shown.length === 0 ? showArchived && !query.trim() ? (
           <EmptyState message="No archived resumes." action={{ label: "Show active resumes", onClick: () => filterArchived(false) }} />
         ) : !optimisticResumes.some((resume) => Boolean(resume.archivedAt) === showArchived) ? (
@@ -261,7 +298,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
             {shown.map((resume) => {
               const details = cards[resume.id];
               const score = preview?.id === resume.id ? preview.readiness.score : details?.score;
-              return <li key={resume.id} data-list-card="" className="min-w-0 space-y-3 rounded-xl border border-border bg-surface-muted p-4">
+              return <SwipeResumeCard key={resume.id} onActions={() => setMenuId(resume.id)}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <FileText aria-hidden="true" className="mb-2 size-5 text-link" />
@@ -280,27 +317,30 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
                   <Button size="sm" variant="secondary" disabled={busy || Boolean(confirmation)}
                     aria-label={`Preview ${resume.fileName}`} onClick={() => void open(resume.id)}>Preview</Button>
                   <details className="relative">
-                    <summary aria-label={`Actions for ${resume.fileName}`} className="grid min-h-9 w-10 cursor-pointer list-none place-items-center rounded-lg border border-field-border">
+                    <summary {...touchActivation(() => setMenuId(resume.id), (event) => {
+                      if (!isMobileWorkspace()) return;
+                      event.preventDefault();
+                      setMenuId(resume.id);
+                    })} aria-label={`Actions for ${resume.fileName}`} className="grid min-h-11 w-11 cursor-pointer list-none place-items-center rounded-lg border border-field-border">
                       <Ellipsis aria-hidden="true" className="size-5" />
                     </summary>
                     <div className="absolute end-0 z-10 mt-1 grid w-36 gap-2 rounded-ui-control border glass-surface p-3 text-sm shadow-ui-raised">
-                      {!resume.archivedAt && !resume.builderDraft && <Link className={linkClass} href={`/compare?resumeId=${resume.id}`}>Compare resume</Link>}
-                      <Link className={linkClass} href={`/resume-editor?resumeId=${resume.id}`}>Open in resume builder</Link>
-                      <button type="button" className={`${linkClass} text-left`}
-                        disabled={busy || Boolean(confirmation)} onClick={() => void changeArchive(resume)}>
-                        {resume.archivedAt ? "Restore" : "Archive"}
-                      </button>
-                      <button type="button" className="text-left font-semibold text-danger hover:underline"
-                        disabled={busy || Boolean(confirmation)} aria-label={`Delete ${resume.fileName}`}
-                        onClick={() => setConfirmation(resume)}>Delete</button>
+                      {resumeActions(resume)}
                     </div>
                   </details>
                 </div>
-              </li>;
+              </SwipeResumeCard>;
             })}
           </ul>
         )}
       </section>
+
+      {menuResume && <Dialog open onOpenChange={() => setMenuId("")}
+        title="Resume actions" description={menuResume.fileName} placement="bottom">
+        <div className="grid gap-1 [&>a]:flex [&>a]:min-h-11 [&>a]:items-center [&>button]:min-h-11">
+          {resumeActions(menuResume)}
+        </div>
+      </Dialog>}
 
       {confirmation && (
         <section aria-labelledby="delete-resume-title" className="mt-4 rounded-lg border border-danger bg-danger-surface p-4">

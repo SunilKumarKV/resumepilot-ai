@@ -30,3 +30,16 @@ Measured on **December 20, 2026** on the local production build with Lighthouse 
 | December 20 final candidate | 94, 94, 82 | 94 | 100 | 100 | 1.07 s | 290 ms | 0.000 |
 
 The paired runs alternated reference and candidate with fresh browser sessions and no browser test suite running. The final candidate was measured separately after the splash fix and matched the same-host reference median. Every measurement stayed below the 0.1 CLS limit. Neither the reference rebuild nor the final candidate reproduced the historical 99 performance median. Confirmation against the published score remains open. An earlier isolated set before the idle deferral scored 69, 96, and 86. Lighthouse attributed the 69 to a 5.02-second task it could not identify. Sample comparison was outside this recheck.
+
+## Phase 13 final QA
+
+Measured on **December 21, 2026** using Lighthouse 13.8.0, Chromium 149.0.7827.55, and default simulated mobile throttling on local production builds. The reference was `ab13ae7` (the pre-Phase 13 main branch). The reference and candidate used the same indexable site settings, with three sequential, alternating runs per route and no concurrent browser suite.
+
+| Route and build | Performance runs | Median performance | Accessibility | SEO | Median LCP | Median TBT | CLS |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Landing reference | 99, 99, 99 | 99 | 100 | 100 | 1.07 s | 104 ms | 0.000 |
+| Landing Phase 13 | 99, 99, 99 | 99 | 100 | 100 | 1.07 s | 107 ms | 0.000 |
+| Sample comparison reference | 99, 98, 99 | 99 | 100 | 100 | 0.77 s | 145 ms | 0.000 |
+| Sample comparison Phase 13 | 98, 99, 96 | 98 | 100 | 100 | 0.77 s | 165 ms | 0.000 |
+
+The landing median stayed at 99. Sample comparison dropped by one point at the median, and its run ranges overlap. Its median blocking time was 20 ms higher in this set. All runs met the performance, accessibility, SEO, and CLS targets. These local measurements do not establish production field performance.

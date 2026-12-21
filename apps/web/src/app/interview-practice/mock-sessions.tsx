@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { ValueMeter } from "../../components/ui/value-meter";
+import { AnswerTimer } from "./answer-timer";
 import { buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
 import { Dialog } from "../../components/ui/dialog";
 import { expireSession } from "../../lib/session-feedback";
@@ -47,12 +49,15 @@ function FeedbackPanel({ feedback }: { feedback: Feedback }) {
       Each dimension is rated 0 (missing or incorrect), 1 (partial), or 2 (strong).
     </p>
     {feedback.answers.map(({ position, excerpt, dimensions, improvements, star, followUp }) => (
-      <details key={position} className="rounded-lg border border-border p-3">
+      <details key={position} className="rounded-ui-panel border border-border bg-surface-muted p-4">
         <summary className="cursor-pointer font-medium">Question {position + 1} feedback</summary>
         <blockquote className="mt-3 wrap-anywhere border-s-2 border-link ps-3">“{excerpt}”</blockquote>
         <dl className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1">
           {Object.entries(dimensions).map(([dimension, score]) => (
-            <div className="contents" key={dimension}><dt>{labels[dimension]}</dt><dd>{score === null ? "Not applicable" : `${score}/2`}</dd></div>
+            <div className="col-span-full grid grid-cols-[minmax(0,1fr)_auto] gap-1" key={dimension}>
+              <dt>{labels[dimension]}</dt><dd>{score === null ? "Not applicable" : `${score}/2`}</dd>
+              {score !== null && <dd className="col-span-full"><ValueMeter label={labels[dimension]} value={score} maximum={2} /></dd>}
+            </div>
           ))}
         </dl>
         {improvements.length > 0 && <ul className="mt-3 list-disc space-y-1 ps-5">{improvements.map((step) => <li key={step}>{step}</li>)}</ul>}
@@ -167,10 +172,13 @@ export function MockSessions({ selected, onSelect }: { selected: string; onSelec
         <h3 className="font-semibold">{session.role} · {mockModes[session.mode]}</h3>
         <button type="button" className="font-medium text-danger hover:underline" disabled={Boolean(busy)} onClick={() => setDeleteOpen(true)}>Delete interview</button>
       </div>
-      <div aria-live="polite">
+      <div aria-live="polite" className="rounded-ui-control border border-border bg-surface-muted p-4">
         <p className="text-sm text-ink-muted">Mock question {position + 1} of 5 · {mockModes[question.kind]} · {question.source.label}</p>
         <h4 className="mt-1 text-lg font-semibold">{question.question}</h4>
       </div>
+      <p className="text-sm text-ink-muted">{session.position} of {session.questions.length} answered or skipped</p>
+      <ValueMeter label="Questions answered or skipped" value={session.position} maximum={session.questions.length} />
+      {!answered && <AnswerTimer key={`${session.id}:${position}`} />}
       {answered ? <>
         <p className="whitespace-pre-wrap wrap-anywhere">{session.answers[position]?.answer ?? "Question skipped."}</p>
         <details><summary className="cursor-pointer font-medium">Suggested answer points</summary>

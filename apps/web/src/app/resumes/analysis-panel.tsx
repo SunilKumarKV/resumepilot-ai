@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressStages, type ProgressStep } from "../../components/ui/progress-stages";
 import { toast } from "sonner";
 
 import { expireSession } from "../../lib/session-feedback";
@@ -215,6 +216,12 @@ export function AnalysisPanel({ resumeId, extractedText }: { resumeId: string; e
         {queue.job?.state === "succeeded" && analysis.extractedAt && "Analysis ready for review."}
         {queue.job?.state === "failed" && `Analysis failed. ${queue.job.message ?? "Try again."}`}
       </div>
+      {queue.job && <ProgressStages label="Resume analysis progress" steps={[
+        { label: "Queue", state: queue.job.state === "queued" ? "queued" : "completed" },
+        { label: "Analysis job", state: queue.job.state === "succeeded" ? "completed" :
+          queue.job.state === "queued" ? "waiting" : queue.job.state },
+        { label: "Results available", state: queue.job.state === "succeeded" && analysis.extractedAt ? "completed" : "waiting" },
+      ] satisfies ProgressStep[]} />}
       {queue.job?.usage && <p className="text-sm text-ink-muted">
         {queue.job.reused ? "Reused a validated result. No provider call." :
           `Provider calls ${queue.job.usage.providerCalls} · fallback calls ${queue.job.usage.fallbackCalls} · tokens ${queue.job.usage.totalTokens ?? "unknown"} · estimated cost ${queue.job.usage.estimatedUsd === null ? "unknown" : `USD ${queue.job.usage.estimatedUsd}`}`}

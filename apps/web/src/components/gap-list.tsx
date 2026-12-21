@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Minus } from "lucide-react";
+import { EvidenceChip } from "./ui/evidence-chip";
 import { Badge } from "./ui/badge";
 import { linkClass } from "./form-feedback";
 const labels = {
@@ -36,6 +37,8 @@ export function GapList({ groups, resumeId }: { groups: GapGroup[]; resumeId?: s
                     <p className="font-medium">{requirement}</p>
                     <Badge tone={tone}><Icon aria-hidden="true" className="mr-1 size-3" />{text} priority</Badge>
                   </div>
+                  {category !== "experience" && <EvidenceChip subject={requirement}
+                    note="The match result contains no supporting resume excerpt for this job requirement." />}
                   <details className="mt-2">
                     <summary className="cursor-pointer font-semibold">How to fix this</summary>
                     <p className="mt-2 text-ink-muted">{reason}</p>

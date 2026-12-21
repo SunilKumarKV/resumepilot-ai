@@ -1,5 +1,7 @@
 "use client";
 
+import { AnswerTimer } from "./answer-timer";
+import { ValueMeter } from "../../components/ui/value-meter";
 import { EmptyState } from "../../components/ui/empty-state";
 
 import { expireSession } from "../../lib/session-feedback";
@@ -108,7 +110,7 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
       });
       if (response.status === 401) expireSession();
       else if (response.status === 504) setError("Generation took too long. Retry Generate Questions with the same selections.");
-      else if (response.status >= 500) setError("Practice questions are unavailable. Retry Generate Questions in a moment.");
+      else if (response.status >= 500) setError("Couldn’t generate practice questions. Try again in a moment.");
       else if (!response.ok) setError((await readError(response)).message);
       else {
         const data = await response.json();
@@ -208,11 +210,13 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
       {error && <p role="alert" className="mt-4 text-sm font-medium text-danger">{error}</p>}
       {current && (
         <section aria-labelledby="practice-question" className="mt-6 space-y-3 rounded-lg border border-border-strong p-4">
-          <div aria-live="polite">
+          <div aria-live="polite" className="rounded-ui-control bg-surface-muted p-4">
             <p className="text-sm">Question {questionIndex + 1} of {questions.length}</p>
             <h2 id="practice-question" className="mt-1 text-xl font-semibold">{current.question}</h2>
             <p className="mt-1 text-sm text-ink-muted">{sourceLabels[current.source.kind]} · {current.source.label}</p>
           </div>
+          <ValueMeter label="Question position" value={questionIndex + 1} maximum={questions.length} />
+          <AnswerTimer key={questionIndex} />
           <button type="button" className={linkClass} aria-expanded={revealed}
             onClick={() => setRevealed(!revealed)}>{revealed ? "Hide suggested points" : "Reveal suggested points"}</button>
           {revealed && <ul className="list-disc space-y-1 pl-5">{current.points.map((point) => <li key={point}>{point}</li>)}</ul>}

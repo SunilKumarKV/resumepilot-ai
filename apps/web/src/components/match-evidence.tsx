@@ -1,5 +1,6 @@
 "use client";
 
+import { SkillEvidenceChip } from "./skill-evidence-chip";
 import { useId, useState } from "react";
 import { Tabs } from "./ui/tabs";
 import type { MatchResult } from "./match-result";
@@ -24,6 +25,7 @@ export function MatchEvidence({ components }: { components: MatchResult["compone
             <p className="font-semibold">{item.name}</p>
             <p className="text-ink-muted">{side === "Job requirements" ? `${item.category} · ${item.status === "matched" ? "Matched" : "Missing evidence"}` :
               item.status === "matched" ? `Matched · ${item.evidence.map(({ name }) => name).join(", ")}` : "No matching resume evidence"}</p>
+            <SkillEvidenceChip requirement={item} />
           </li>)}
         </ul>}
     </div>;

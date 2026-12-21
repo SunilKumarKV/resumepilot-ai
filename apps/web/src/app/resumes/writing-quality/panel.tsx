@@ -1,5 +1,6 @@
 "use client";
 
+import { EvidenceChip } from "../../../components/ui/evidence-chip";
 import { useMemo, useState, type FormEvent } from "react";
 import { Button } from "../../../components/ui/button";
 import { Field } from "../../../components/ui/field";
@@ -39,6 +40,8 @@ export function WritingQualityPanel({ text }: { text: string }) {
       {findings.map(({ kind, start, end, excerpt, line, column, advice }) => <li key={`${kind}:${start}:${end}:${advice}`} className="wrap-anywhere rounded-lg border border-border p-3">
         <p className="font-semibold">{kind} · Line {line}, column {column}</p>
         <q className="whitespace-pre-wrap">{excerpt}</q>
+        <EvidenceChip subject={`${kind}, line ${line}, column ${column}`}
+          excerpts={[{ source: `Extracted resume text · Line ${line}, column ${column}`, excerpt }]} />
         <p>{advice}</p>
       </li>)}
     </ul>
