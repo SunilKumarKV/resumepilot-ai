@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useId, useRef, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { cycleTabFocus } from "./focus-cycle";
 import { Button } from "./button";
@@ -12,7 +12,7 @@ export function Dialog({ open, onOpenChange, title, description, children, dismi
   const dialog = useRef<HTMLDialogElement>(null);
   const pressedBackdrop = useRef(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = dialog.current;
     if (!open || !element) return;
     const trigger = document.activeElement;
@@ -20,7 +20,7 @@ export function Dialog({ open, onOpenChange, title, description, children, dismi
     element.querySelector<HTMLElement>("[data-dialog-initial-focus]")?.focus();
     return () => {
       element.close();
-      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
   }, [open]);
 

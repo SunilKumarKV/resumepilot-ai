@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Dialog } from "../../components/ui/dialog";
-import { isMobileWorkspace, MobileFilters, useSwipeAction } from "../../components/ui/mobile-controls";
+import { isMobileWorkspace, MobileFilters, useSwipeAction, useTouchActivation } from "../../components/ui/mobile-controls";
 import { transitionList, transitionSharedElement } from "../../lib/workspace-transition";
 
 import { expireSession } from "../../lib/session-feedback";
@@ -48,6 +48,7 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
   const fileInput = useRef<HTMLInputElement>(null);
   const [resumes, setResumes] = useState(initialResumes);
   const [menuId, setMenuId] = useState("");
+  const touchActivation = useTouchActivation();
   const [optimisticResumes, hideResume] = useOptimistic(resumes, (items, id: string) => items.filter((item) => item.id !== id));
   const [deleting, startDelete] = useTransition();
   const [file, setFile] = useState<File | null>(null);
@@ -316,12 +317,11 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
                   <Button size="sm" variant="secondary" disabled={busy || Boolean(confirmation)}
                     aria-label={`Preview ${resume.fileName}`} onClick={() => void open(resume.id)}>Preview</Button>
                   <details className="relative">
-                    <summary aria-label={`Actions for ${resume.fileName}`} className="grid min-h-11 w-11 cursor-pointer list-none place-items-center rounded-lg border border-field-border"
-                      onClick={(event) => {
-                        if (!isMobileWorkspace()) return;
-                        event.preventDefault();
-                        setMenuId(resume.id);
-                      }}>
+                    <summary {...touchActivation(() => setMenuId(resume.id), (event) => {
+                      if (!isMobileWorkspace()) return;
+                      event.preventDefault();
+                      setMenuId(resume.id);
+                    })} aria-label={`Actions for ${resume.fileName}`} className="grid min-h-11 w-11 cursor-pointer list-none place-items-center rounded-lg border border-field-border">
                       <Ellipsis aria-hidden="true" className="size-5" />
                     </summary>
                     <div className="absolute end-0 z-10 mt-1 grid w-36 gap-2 rounded-ui-control border glass-surface p-3 text-sm shadow-ui-raised">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode, type TouchEvent } from "react";
+import { useRef, useState, type MouseEvent, type PointerEvent, type ReactNode, type TouchEvent } from "react";
 import { Button } from "./button";
 import { Dialog } from "./dialog";
 
@@ -29,10 +29,45 @@ export function useSwipeAction(open: () => void) {
   };
 }
 
+// Some touch browsers omit the synthetic click immediately after a swipe.
+export function useTouchActivation() {
+  const start = useRef<{ id: number; x: number; y: number }>(null);
+  const fallback = useRef<number>(undefined);
+  return (open: () => void, onClick?: (event: MouseEvent<HTMLElement>) => void) => ({
+    onClick(event: MouseEvent<HTMLElement>) {
+      window.clearTimeout(fallback.current);
+      if (onClick) onClick(event);
+      else open();
+    },
+    onPointerDown(event: PointerEvent) {
+      start.current = event.pointerType === "touch" && event.isPrimary && isMobileWorkspace()
+        ? { id: event.pointerId, x: event.clientX, y: event.clientY }
+        : null;
+    },
+    onPointerCancel() { start.current = null; },
+    onPointerUp(event: PointerEvent<HTMLElement>) {
+      const initial = start.current;
+      start.current = null;
+      if (initial?.id === event.pointerId &&
+          Math.hypot(event.clientX - initial.x, event.clientY - initial.y) < 10) {
+        const trigger = event.currentTarget;
+        // Let the browser dispatch the click before opening a modal over its target.
+        window.clearTimeout(fallback.current);
+        fallback.current = window.setTimeout(() => {
+          if (!trigger.isConnected || document.querySelector("dialog[open]")) return;
+          trigger.focus({ preventScroll: true });
+          open();
+        }, 120);
+      }
+    },
+  });
+}
+
 export function MobileFilters({ title, children }: { title: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const touchActivation = useTouchActivation();
   return <div className="md:hidden">
-    <Button variant="secondary" aria-haspopup="dialog" onClick={() => setOpen(true)}>{title}</Button>
+    <Button {...touchActivation(() => setOpen(true))} variant="secondary" aria-haspopup="dialog">{title}</Button>
     {open && <Dialog open onOpenChange={setOpen} title={title} placement="bottom">
       <div className="space-y-3">{children}</div>
     </Dialog>}

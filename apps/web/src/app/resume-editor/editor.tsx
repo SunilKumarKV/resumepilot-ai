@@ -179,7 +179,7 @@ export function Editor({ id, initial }: { id: string; initial: Draft }) {
                         entries(section, (items) => move(items, index, direction));
                         focus(`builder-entry-${section}-${index + direction}`);
                         setAnnouncement(`Entry moved to position ${index + direction + 1}.`);
-                      }}>{direction < 0 ? "Move up" : "Move down"}</Button>)}
+                      }}>{direction < 0 ? "Up" : "Down"}</Button>)}
                     <Button size="sm" variant="ghost" onClick={() => {
                       entries(section, (items) => items.filter((_, at) => at !== index));
                       focus(`builder-add-${section}`);
@@ -202,13 +202,13 @@ export function Editor({ id, initial }: { id: string; initial: Draft }) {
                 setContent({ ...content, order: move(content.order, position, direction) });
                 focus(`builder-section-${section}`);
                 setAnnouncement(`${labels[section]} moved to position ${position + direction + 1}.`);
-              }}>{direction < 0 ? "Move up" : "Move down"}</Button>)}
+              }}>{direction < 0 ? "Up" : "Down"}</Button>)}
             <Button size="sm" variant="ghost" aria-label={`Remove ${labels[section]} section`} onClick={() => {
               if (content.sections[section].length && !window.confirm(`Remove ${labels[section]} and all its draft entries?`)) return;
               setContent({ ...content, order: content.order.filter((item) => item !== section), sections: { ...content.sections, [section]: [] } });
               focus("builder-add-section");
               setAnnouncement(`${labels[section]} removed from the draft.`);
-            }}>Remove section</Button>
+            }}>Remove</Button>
           </div>
         </section></ReorderItem>)}
         </ReorderGroup>

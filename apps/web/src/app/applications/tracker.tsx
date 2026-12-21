@@ -5,12 +5,12 @@ import { transitionList } from "../../lib/workspace-transition";
 import { expireSession } from "../../lib/session-feedback";
 
 import Link from "next/link";
-import { useEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useOptimistic, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, rectIntersection, useDraggable, useDroppable, useSensor, useSensors, type Announcements, type KeyboardCoordinateGetter } from "@dnd-kit/core";
 import { GripVertical } from "lucide-react";
 import { rememberResume } from "../../lib/resume-card-state";
 import { toast } from "sonner";
-import { isMobileWorkspace, MobileFilters, useSwipeAction } from "../../components/ui/mobile-controls";
+import { isMobileWorkspace, MobileFilters, useSwipeAction, useTouchActivation } from "../../components/ui/mobile-controls";
 import { CountUp } from "../../components/ui/count-up";
 import { EmptyState } from "../../components/ui/empty-state";
 import { inputClass, linkClass, readError } from "../../components/form-feedback";
@@ -28,6 +28,7 @@ type Application = ApplicationDetails & {
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 
 const stageEntries = Object.entries(stages) as [Stage, string][];
+const subscribeToHydration = () => () => {};
 
 const announcements: Announcements = {
   onDragStart: ({ active }) => `Picked up ${active.data.current?.title}. Use Left or Right to choose a stage.`,
@@ -52,14 +53,15 @@ function ApplicationCard({ id, title, stage, busy, onActions, children }: {
     id, disabled: busy, data: { stage, title },
   });
   const swipe = useSwipeAction(onActions);
+  const hydrated = useSyncExternalStore(subscribeToHydration, () => true, () => false);
   return <li {...swipe} ref={setNodeRef} data-list-card="" data-card-dragging={isDragging || undefined} id={`application-${id}`}
     className={`relative min-w-0 scroll-mt-4 rounded-xl max-md:touch-pan-y border border-border-strong bg-surface p-3 target:border-link ${isDragging ? "opacity-60" : ""}`}>
     <div className="flex items-start justify-between gap-2">
       <h2 className="min-w-0 wrap-anywhere text-base font-semibold">{title}</h2>
-      <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} disabled={busy}
+      {hydrated ? <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} disabled={busy}
         aria-label={`Move ${title}`} className="hidden shrink-0 touch-none cursor-grab rounded p-1 text-ink-muted xl:inline-flex">
         <GripVertical aria-hidden="true" className="size-4" />
-      </button>
+      </button> : <span aria-hidden="true" className="hidden size-6 shrink-0 xl:block" />}
     </div>
     {children}
   </li>;
@@ -77,6 +79,7 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
   const [notice, setNotice] = useState("");
   const [dragId, setDragId] = useState("");
   const [detailsId, setDetailsId] = useState("");
+  const touchActivation = useTouchActivation();
   const [detailsOnMobile, setDetailsOnMobile] = useState(false);
   function openDetails(id: string) {
     setDetailsOnMobile(isMobileWorkspace());
@@ -84,6 +87,7 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
   }
 
   const keyboardStage = useRef<Stage>(undefined);
+  const activeDrag = useRef("");
   const moveByStage: KeyboardCoordinateGetter = (event, { context, currentCoordinates }) => {
     const step = event.code === "ArrowRight" ? 1 : event.code === "ArrowLeft" ? -1 : 0;
     if (!step) return;
@@ -206,8 +210,20 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
       } accessibility={{
         announcements,
         screenReaderInstructions: { draggable: "Press Space to pick up, Left or Right to choose a stage, Space to drop, or Escape to cancel." },
-      }} onDragStart={({ active }) => setDragId(String(active.id))}
-      onDragCancel={() => { keyboardStage.current = undefined; setDragId(""); }} onDragEnd={({ active, over }) => {
+      }} onDragStart={({ active, activatorEvent }) => {
+        const id = String(active.id);
+        activeDrag.current = id;
+        if (!(activatorEvent instanceof KeyboardEvent)) {
+          setDragId(id);
+          return;
+        }
+        // The keyboard sensor attaches its movement listener on the next task.
+        queueMicrotask(() => window.setTimeout(() => {
+          if (activeDrag.current === id) setDragId(id);
+        }));
+      }}
+      onDragCancel={() => { keyboardStage.current = undefined; activeDrag.current = ""; setDragId(""); }} onDragEnd={({ active, over }) => {
+        activeDrag.current = "";
         setDragId("");
         const targetStage = keyboardStage.current ?? over?.id;
         keyboardStage.current = undefined;
@@ -256,7 +272,7 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
                     </fieldset>
                     {(item.campusName || item.externalSource) && item.stage === "to_apply" && <button type="button" className={`${linkClass} mr-4`}
                       disabled={Boolean(pending) || changing} onClick={() => void change(item.id, { stage: "applied" })}>Mark as Applied</button>}
-                    <button type="button" className={`${linkClass} mt-2`} onClick={() => openDetails(item.id)}
+                    <button type="button" {...touchActivation(() => openDetails(item.id))} className={`${linkClass} mt-2`}
                       aria-label={`View details for ${item.jobTitle}`}>View details</button>
                     <ApplicationFollowUp item={item} busy={Boolean(pending) || changing}
                       onUpdate={(patch) => change(item.id, patch)} />
