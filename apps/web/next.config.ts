@@ -91,6 +91,8 @@ const nextConfig: NextConfig = {
       "/analysis-jobs/:id",
       "/resumes/:id/analysis/project-coach",
       "/resumes/:id/analysis/editorial",
+      "/saved-external-jobs",
+      "/saved-external-jobs/:id",
       "/jobs",
       "/jobs/intake",
       "/jobs/extract-document",

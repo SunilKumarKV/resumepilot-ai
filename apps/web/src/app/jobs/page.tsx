@@ -7,6 +7,7 @@ import { apiOrigin } from "../../../api-origin";
 import { RetryPanel } from "../../components/retry-panel";
 import { AccountLayout } from "../../components/account-layout";
 import { JobsWorkspace } from "./jobs-workspace";
+import { SavedExternalJobs, type ExternalJob } from "./saved-external-jobs";
 import type { Job, JobListing } from "./job-form";
 
 export const metadata: Metadata = { title: "Jobs" };
@@ -21,10 +22,11 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     cache: "no-store" as const,
   };
   const origin = apiOrigin();
-  const [jobs, catalog, campus] = await Promise.all([
+  const [jobs, catalog, campus, external] = await Promise.all([
     fetch(`${origin}/jobs`, options).catch(() => null),
     fetch(`${origin}/job-catalog`, options).catch(() => null),
     fetch(`${origin}/campus-jobs`, options).catch(() => null),
+    fetch(`${origin}/saved-external-jobs`, options).catch(() => null),
   ]);
 
   if (jobs?.status === 401 || catalog?.status === 401 || campus?.status === 401) await redirectExpiredSession();
@@ -44,6 +46,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const sample = Boolean(selected && selected.id === sampleId && selected.id !== jobId);
   const detail = selected ? await fetch(`${origin}/${sample ? "job-catalog" : "jobs"}/${selected.id}`, options).catch(() => null) : null;
   if (detail?.status === 401) await redirectExpiredSession();
+  const externalJobs = external?.ok ? await external.json() as ExternalJob[] : null;
   const initialJob = detail?.ok ? await detail.json() as Job : undefined;
   return (
     <AccountLayout title="Jobs" wide>
@@ -55,6 +58,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         <Link href="/placement#live-jobs" className="mt-2 inline-block font-semibold text-link underline underline-offset-4">Browse live jobs</Link>
       </section>
       <Link href="/compare" className="mb-5 inline-block font-semibold text-link underline underline-offset-4">Compare a resume and job</Link>
+      <SavedExternalJobs initial={externalJobs} />
       <JobsWorkspace key={initialJob?.id} initialJobs={saved} samples={samples} initialJob={initialJob} initialSample={sample} />
     </AccountLayout>
   );

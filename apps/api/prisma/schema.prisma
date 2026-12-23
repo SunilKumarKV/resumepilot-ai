@@ -39,6 +39,7 @@ model User {
   mockInterviews MockInterview[]
   resumes      Resume[]
   jobs         JobDescription[]
+  savedExternalJobs SavedExternalJob[]
   savedAnalyses SavedAnalysis[]
   applications  Application[]
   profile      CareerProfile?
@@ -877,4 +878,18 @@ model JobSourceCompany {
 
   @@unique([provider, slug])
   @@map("job_source_companies")
+}
+
+model SavedExternalJob {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  url       String   @db.VarChar(2048)
+  title     String?  @db.VarChar(120)
+  company   String?  @db.VarChar(120)
+  notes     String?  @db.VarChar(2000)
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("saved_external_jobs")
 }
