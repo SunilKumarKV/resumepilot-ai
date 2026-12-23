@@ -113,6 +113,13 @@ export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter,
       where: { provider, status: "published", closingDate: { lt: today } }, data: { status: "closed" },
     });
 
+    if (adapter.closeMissing && errors.size === 0) {
+      await tx.campusJob.updateMany({
+        where: { provider, status: "published", externalId: { notIn: [...listings.keys()] } },
+        data: { status: "closed", lastCheckedAt: now },
+      });
+    }
+
     const outcome = errors.size === 0 ? "complete" : listings.size ? "partial" : "failed";
     const result = { outcome, checked: listings.size, errors: [...errors] };
     await tx.jobSyncRun.create({ data: { provider, ...result, completedAt: now } });

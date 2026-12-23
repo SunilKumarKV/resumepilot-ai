@@ -78,6 +78,7 @@ export function careerPageAdapter(board: CompanyBoard, env = process.env, transp
   let rules: ReturnType<typeof robotRules> | undefined;
   return {
     source: `company:${board.id}`,
+    closeMissing: true,
     ...providerSyncLimits(env),
     async check(caller) {
       const signal = AbortSignal.any([caller, AbortSignal.timeout(15_000)]);

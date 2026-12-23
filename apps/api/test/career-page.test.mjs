@@ -37,3 +37,22 @@ test("reads only JSON-LD, handles arrays and graphs, and closes expired postings
   assert.equal(result.listings[1].listing.location, "Pune");
   assert.deepEqual(result.listings[1].listing.requiredSkills, ["SQL"]);
 });
+
+test("complete board snapshots close omitted jobs while partial snapshots leave them open", async () => {
+  const { syncJobSource } = await import("../dist/jobs/sync-source.js");
+  const writes = [];
+  const db = { $transaction: (action) => action({
+    $queryRaw: async () => [{ locked: true }],
+    campusJob: { updateMany: async (query) => writes.push(query) },
+    jobSyncRun: { create: async () => ({}) },
+  }) };
+  const adapter = { source: "Fixture career page", closeMissing: true, check: async () => ({
+    listings: [], complete: true, errors: [],
+  }) };
+  await syncJobSource(db, adapter);
+  assert.equal(writes.length, 2);
+  assert.deepEqual(writes[1].where.externalId, { notIn: [] });
+  writes.length = 0;
+  await syncJobSource(db, { ...adapter, check: async () => ({ listings: [], complete: false, errors: [{ code: "blocked" }] }) });
+  assert.equal(writes.length, 1);
+});
