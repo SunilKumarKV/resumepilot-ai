@@ -36,3 +36,11 @@ Before deletion, review references in applications, notifications, saved report
 snapshots, and backups under the applicable agreement. An operator can delete
 the scoped rows after that review. The admin Remove action closes listings and
 removes the registry entry while retaining listing history.
+
+Provider requests use a 15-second timeout by default. Set
+`JOB_PROVIDER_TIMEOUT_MS` to a positive integer in milliseconds to override it,
+up to 60 seconds. The sync runner currently imposes a two-second page-attempt
+deadline, which can cancel requests earlier. SmartRecruiters requests
+100 listings per page and loads up to four posting details at a time. When
+detail requests fail, listings with a usable title and application link can
+still be imported from the list response.

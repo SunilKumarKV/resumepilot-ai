@@ -40,11 +40,18 @@ export function externalListing(id: unknown, fields: {
   } };
 }
 
+const DEFAULT_JOB_PROVIDER_TIMEOUT_MS = 15_000;
+const MAX_JOB_PROVIDER_TIMEOUT_MS = 60_000;
+
 export async function providerJson(url: string, signal: AbortSignal, transport: typeof fetch, headers?: HeadersInit): Promise<unknown> {
+  const configured = Number(process.env.JOB_PROVIDER_TIMEOUT_MS);
+  const timeout = Number.isSafeInteger(configured) && configured > 0
+    ? Math.min(configured, MAX_JOB_PROVIDER_TIMEOUT_MS) : DEFAULT_JOB_PROVIDER_TIMEOUT_MS;
+  signal.throwIfAborted();
   const response = await transport(url, {
     headers: { Accept: "application/json", ...headers }, redirect: "error",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(1_800)]),
-  }).catch(() => { throw new SourceUnavailable(200); });
+    signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
+  }).catch(() => { signal.throwIfAborted(); throw new SourceUnavailable(200); });
   if (response.status === 429 || response.status >= 500) {
     const hint = response.headers.get("retry-after");
     const wait = hint ? (/^\d+$/.test(hint) ? Number(hint) * 1000 : Date.parse(hint) - Date.now()) : 10_000;
@@ -62,7 +69,7 @@ export function companyBoardAdapter(board: CompanyBoard, transport = fetch, env 
     greenhouse: `https://boards-api.greenhouse.io/v1/boards/${slug}/jobs?content=true`,
     lever: `https://api.lever.co/v0/postings/${slug}?mode=json&limit=100`,
     ashby: `https://api.ashbyhq.com/posting-api/job-board/${slug}`,
-    smartrecruiters: `https://api.smartrecruiters.com/v1/companies/${slug}/postings?limit=5`,
+    smartrecruiters: `https://api.smartrecruiters.com/v1/companies/${slug}/postings?limit=100`,
     recruitee: `https://${slug}.recruitee.com/api/offers/`,
   };
   const endpoint = endpoints[board.provider];
@@ -86,18 +93,28 @@ export function companyBoardAdapter(board: CompanyBoard, transport = fetch, env 
       const start = ["lever", "smartrecruiters"].includes(board.provider) ? 0 : offset;
       const listings: SourceListing[] = [];
       const errors: { code: string }[] = [];
-      for (const item of items.slice(start, start + 100)) {
-        let job = row(item);
-        if (board.provider === "smartrecruiters") {
-          const postingId = str(job.id);
-          if (!/^[a-z0-9-]+$/i.test(postingId)) {
-            errors.push({ code: "invalid_listing" });
-            continue;
-          }
-          job = { ...job, ...row(await providerJson(
-            `https://api.smartrecruiters.com/v1/companies/${slug}/postings/${postingId}`, signal, transport,
-          )) };
+      const jobs = items.slice(start, start + 100).map(row);
+      if (board.provider === "smartrecruiters") {
+        for (let index = 0; index < jobs.length; index += 4) {
+          signal.throwIfAborted();
+          const batch = jobs.slice(index, index + 4);
+          const enriched = await Promise.all(batch.map(async (job) => {
+            const postingId = str(job.id);
+            if (!/^[a-z0-9-]+$/i.test(postingId)) return job;
+            try {
+              const details = row(await providerJson(
+                `https://api.smartrecruiters.com/v1/companies/${slug}/postings/${postingId}`, signal, transport,
+              ));
+              return { ...job, ...details };
+            } catch {
+              signal.throwIfAborted();
+              return job;
+            }
+          }));
+          jobs.splice(index, batch.length, ...enriched);
         }
+      }
+      for (const job of jobs) {
         if ((board.provider === "ashby" && job.isListed !== true) ||
             (board.provider === "greenhouse" && job.internal_job_id === null)) continue;
         const categories = row(job.categories);
@@ -105,6 +122,7 @@ export function companyBoardAdapter(board: CompanyBoard, transport = fetch, env 
         const reader = row(row(job.jobAd).sections);
         const description = board.provider === "smartrecruiters" ? "" : job.descriptionPlain ?? job.description ?? job.content;
         try {
+          if (!plain(job.title ?? job.text ?? job.name)) throw new Error("Missing posting title");
           listings.push(externalListing(job.id ?? job.jobUrl, {
             title: job.title ?? job.text ?? job.name, company: board.displayName,
             location: location.name ?? location.city ?? job.location ?? categories.location,
@@ -116,7 +134,7 @@ export function companyBoardAdapter(board: CompanyBoard, transport = fetch, env 
           }));
         } catch { errors.push({ code: "invalid_listing" }); }
       }
-      const next = offset + (board.provider === "smartrecruiters" ? 5 : 100);
+      const next = offset + 100;
       const more = board.provider === "lever" ? items.length === 100 :
         board.provider === "smartrecruiters" ? Number(row(data).totalFound) > next : items.length > next;
       return { listings, errors, complete: errors.length === 0, nextCursor: more ? String(next) : undefined };
