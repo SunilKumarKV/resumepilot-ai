@@ -21,3 +21,7 @@ Provider references
 - [Ashby public Job Postings API](https://developers.ashbyhq.com/docs/public-job-posting-api)
 - [SmartRecruiters Posting API](https://developers.smartrecruiters.com/docs/posting-api)
 - [Recruitee Careers Site authentication](https://docs.recruitee.com/reference/authentication-1)
+
+## Adzuna
+
+Configure `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, and `ADZUNA_COUNTRY`, then set `ENABLE_ADZUNA_SYNC=true`. The search API documents India as `in`. Optional `ADZUNA_KEYWORDS` and `ADZUNA_LOCATION` constrain the feed. Production requires `ADZUNA_LICENSE_CONFIRMED=true`. Use the same sync command and set its schedule according to the account's licensed limits. On termination, stop the sync and remove Adzuna material as required by the agreement. [API specification](https://developer.adzuna.com/swagger/spec/test2.json) · [Terms](https://developer.adzuna.com/docs/terms_of_service)

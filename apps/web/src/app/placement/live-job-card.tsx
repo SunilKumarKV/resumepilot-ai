@@ -8,8 +8,10 @@ export function LiveJobCard({ job }: { job: CampusJob }) {
   const { id, title, cell, provider, description, company, requiredSkills, preferredSkills, minimumExperienceYears,
     location, workMode, employmentType, postingDate, closingDate, applicationUrl } = job;
   const companyBoard = provider?.startsWith("company:");
+  const adzuna = provider?.startsWith("Adzuna:");
   return <>
     <p className="text-sm text-ink-muted">{cell?.name ?? (companyBoard ? "Company job board" : provider)} · {company || "Company unspecified"}</p>
+    {adzuna && <a className={`${linkClass} inline-flex min-h-[23px] min-w-[116px] items-center`} href="https://www.adzuna.co.uk/" target="_blank" rel="noopener noreferrer">Adzuna</a>}
     <h3 data-shared-source={`job:campus:${id}`} className="text-lg font-semibold">{title}</h3>
     <p className="text-sm">{[location, workMode, employmentType].filter(Boolean).join(" · ") || "Location and work details unspecified"}</p>
     <p className="text-sm">{postingDate && `Posted ${postingDate.slice(0, 10)}`}{postingDate && closingDate && " · "}
