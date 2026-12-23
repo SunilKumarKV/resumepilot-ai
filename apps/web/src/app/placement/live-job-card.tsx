@@ -7,8 +7,9 @@ import type { CampusJob } from "./placement-api";
 export function LiveJobCard({ job }: { job: CampusJob }) {
   const { id, title, cell, provider, description, company, requiredSkills, preferredSkills, minimumExperienceYears,
     location, workMode, employmentType, postingDate, closingDate, applicationUrl } = job;
+  const companyBoard = provider?.startsWith("company:");
   return <>
-    <p className="text-sm text-ink-muted">{cell?.name ?? provider} · {company || "Company unspecified"}</p>
+    <p className="text-sm text-ink-muted">{cell?.name ?? (companyBoard ? "Company job board" : provider)} · {company || "Company unspecified"}</p>
     <h3 data-shared-source={`job:campus:${id}`} className="text-lg font-semibold">{title}</h3>
     <p className="text-sm">{[location, workMode, employmentType].filter(Boolean).join(" · ") || "Location and work details unspecified"}</p>
     <p className="text-sm">{postingDate && `Posted ${postingDate.slice(0, 10)}`}{postingDate && closingDate && " · "}
@@ -23,7 +24,7 @@ export function LiveJobCard({ job }: { job: CampusJob }) {
     <div className="flex flex-wrap gap-x-4 gap-y-2">
       <WorkspaceLink className={linkClass} sharedKey={`job:campus:${id}`} href={`/compare?jobSource=campus&jobId=${id}`}>Compare with {title}</WorkspaceLink>
       <Link className={linkClass} href={`/compare/workspace?jobId=${id}`}>Compare alongside other jobs</Link>
-      {applicationUrl && <a className={linkClass} href={applicationUrl} target="_blank" rel="noopener noreferrer">Apply on source</a>}
+      {applicationUrl && <a className={linkClass} href={applicationUrl} target="_blank" rel="noopener noreferrer">{companyBoard ? `View full posting on ${company || "the company site"}` : "Apply on source"}</a>}
     </div>
     <TrackApplication jobId={id} jobSource="campus" />
   </>;

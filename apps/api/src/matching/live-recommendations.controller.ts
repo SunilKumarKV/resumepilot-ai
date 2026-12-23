@@ -68,7 +68,7 @@ export class LiveRecommendationsController {
           value ? choices.some((choice) => choice.toLowerCase() === value.toLowerCase()) : false;
         const role = saved.targetRoles.find((choice) => listing.title.toLowerCase().includes(choice.toLowerCase()));
         return {
-          ...match, source: listing.cell?.name ?? listing.provider ?? "Live listing", postingDate: listing.postingDate, applicationUrl: listing.applicationUrl,
+          ...match, source: listing.cell?.name ?? (listing.provider?.startsWith("company:") ? listing.company ?? "Company job board" : listing.provider ?? "Live listing"), postingDate: listing.postingDate, applicationUrl: listing.applicationUrl,
           matchingPreferences: [
             ...(role ? [role] : []),
             ...(exact(listing.location, saved.preferredLocations) ? [listing.location] : []),

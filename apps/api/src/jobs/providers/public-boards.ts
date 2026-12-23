@@ -1,3 +1,4 @@
+import { fakeJobDraft, verifyJobDraft } from "../job-analysis.js";
 import type { JobSourceAdapter, SourceListing } from "../source-adapter.js";
 import { SourceUnavailable } from "../sync-source.js";
 
@@ -10,7 +11,8 @@ const list = (value: unknown): unknown[] => {
 };
 const plain = (value: unknown) => str(value).replace(/&(?:amp;)?(lt|gt|quot|amp|nbsp);/gi, (_, name: string) =>
   ({ lt: "<", gt: ">", quot: '"', amp: "&", nbsp: " " })[name.toLowerCase()] ?? "")
-  .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ").replace(/<\/?(?:p|div|li|br|h[1-6])\b[^>]*>/gi, "\n").replace(/<[^>]*>/g, " ")
+  .replace(/[^\S\n]+/g, " ").replace(/\n{2,}/g, "\n").trim();
 
 export type CompanyBoard = {
   id: string; provider: string; slug: string; displayName: string; enabled: boolean;
@@ -25,14 +27,16 @@ export function externalListing(id: unknown, fields: {
   const url = new URL(str(fields.applicationUrl));
   if (url.protocol !== "https:" || url.username || url.password) throw new Error("Invalid posting URL");
   const date = new Date(str(fields.postingDate));
+  const description = plain(fields.description).slice(0, 20_000);
+  const skills = verifyJobDraft(fakeJobDraft(description), description);
   return { externalId: String(id), status: "open", listing: {
     title: plain(fields.title).slice(0, 120), company: fields.company.slice(0, 120),
     location: plain(fields.location).slice(0, 120) || undefined,
     workMode: str(fields.workMode).slice(0, 80) || undefined,
     employmentType: str(fields.employmentType).slice(0, 80) || undefined,
-    description: plain(fields.description).slice(0, 600),
+    description: description.slice(0, 600),
     applicationUrl: url.href, postingDate: Number.isFinite(date.valueOf()) ? date.toISOString().slice(0, 10) : undefined,
-    requiredSkills: [], preferredSkills: [],
+    requiredSkills: skills.requiredSkills, preferredSkills: skills.preferredSkills,
   } };
 }
 
