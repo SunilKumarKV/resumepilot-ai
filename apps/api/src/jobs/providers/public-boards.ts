@@ -40,13 +40,22 @@ export function externalListing(id: unknown, fields: {
   } };
 }
 
-const DEFAULT_JOB_PROVIDER_TIMEOUT_MS = 15_000;
-const MAX_JOB_PROVIDER_TIMEOUT_MS = 60_000;
+function boundedDuration(value: string | undefined, fallback: number, max: number) {
+  const milliseconds = Number(value);
+  return Number.isSafeInteger(milliseconds) && milliseconds > 0 ? Math.min(milliseconds, max) : fallback;
+}
 
-export async function providerJson(url: string, signal: AbortSignal, transport: typeof fetch, headers?: HeadersInit): Promise<unknown> {
-  const configured = Number(process.env.JOB_PROVIDER_TIMEOUT_MS);
-  const timeout = Number.isSafeInteger(configured) && configured > 0
-    ? Math.min(configured, MAX_JOB_PROVIDER_TIMEOUT_MS) : DEFAULT_JOB_PROVIDER_TIMEOUT_MS;
+export function providerSyncLimits(env = process.env) {
+  return {
+    pageTimeoutMs: boundedDuration(env.JOB_PROVIDER_TIMEOUT_MS, 15_000, 60_000),
+    syncDeadlineMs: boundedDuration(env.JOB_SYNC_DEADLINE_MS, 600_000, 1_800_000),
+  };
+}
+
+export async function providerJson(
+  url: string, signal: AbortSignal, transport: typeof fetch, headers?: HeadersInit,
+  timeout = providerSyncLimits().pageTimeoutMs,
+): Promise<unknown> {
   signal.throwIfAborted();
   const response = await transport(url, {
     headers: { Accept: "application/json", ...headers }, redirect: "error",
@@ -76,9 +85,11 @@ export function companyBoardAdapter(board: CompanyBoard, transport = fetch, env 
   if (!endpoint || (board.provider === "recruitee" && !/^[a-z0-9-]{1,63}$/i.test(board.slug))) return null;
 
   const recruiteeToken = env[`RECRUITEE_CAREERS_TOKEN_${board.id.replaceAll("-", "_").toUpperCase()}`];
+  const limits = providerSyncLimits(env);
   let snapshot: unknown;
   return {
     source: `company:${board.id}`,
+    ...limits,
     async check(signal, cursor) {
       const url = new URL(endpoint);
       const offset = Number(cursor ?? 0);
@@ -86,7 +97,7 @@ export function companyBoardAdapter(board: CompanyBoard, transport = fetch, env 
       if (board.provider === "smartrecruiters") url.searchParams.set("offset", String(offset));
       const paged = ["lever", "smartrecruiters"].includes(board.provider);
       const headers = board.provider === "recruitee" && recruiteeToken ? { "X-Careers-Sites-Token": recruiteeToken } : undefined;
-      if (paged || offset === 0) snapshot = await providerJson(url.href, signal, transport, headers);
+      if (paged || offset === 0) snapshot = await providerJson(url.href, signal, transport, headers, limits.pageTimeoutMs);
       const data = snapshot;
       const items = list(board.provider === "lever" ? data :
         row(data)[board.provider === "smartrecruiters" ? "content" : board.provider === "recruitee" ? "offers" : "jobs"]);
@@ -103,7 +114,7 @@ export function companyBoardAdapter(board: CompanyBoard, transport = fetch, env 
             if (!/^[a-z0-9-]+$/i.test(postingId)) return job;
             try {
               const details = row(await providerJson(
-                `https://api.smartrecruiters.com/v1/companies/${slug}/postings/${postingId}`, signal, transport,
+                `https://api.smartrecruiters.com/v1/companies/${slug}/postings/${postingId}`, signal, transport, undefined, limits.pageTimeoutMs,
               ));
               return { ...job, ...details };
             } catch {

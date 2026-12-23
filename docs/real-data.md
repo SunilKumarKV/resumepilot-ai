@@ -39,8 +39,14 @@ removes the registry entry while retaining listing history.
 
 Provider requests use a 15-second timeout by default. Set
 `JOB_PROVIDER_TIMEOUT_MS` to a positive integer in milliseconds to override it,
-up to 60 seconds. The sync runner currently imposes a two-second page-attempt
-deadline, which can cancel requests earlier. SmartRecruiters requests
+up to 60 seconds. The same limit applies to each provider page attempt.
+`JOB_SYNC_DEADLINE_MS` controls the overall provider fetch deadline. It defaults
+to 600,000 ms (10 minutes) and is capped at 1,800,000 ms (30 minutes).
+Provider retries accept Retry-After up to twice the page budget and at most
+30 seconds, subject to the overall deadline. Fixture syncs retain their
+two-second page and retry limits and 15-second overall deadline. The transaction
+keeps its advisory lock through persistence, with 30 seconds added to the
+fetch deadline for database work. SmartRecruiters requests
 100 listings per page and loads up to four posting details at a time. When
 detail requests fail, listings with a usable title and application link can
 still be imported from the list response.

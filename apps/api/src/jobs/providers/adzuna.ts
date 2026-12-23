@@ -1,20 +1,22 @@
 import type { JobSourceAdapter, SourceListing } from "../source-adapter.js";
-import { externalListing, providerJson } from "./public-boards.js";
+import { externalListing, providerJson, providerSyncLimits } from "./public-boards.js";
 
 export function adzunaAdapter(env = process.env, transport = fetch): JobSourceAdapter | null {
   const { ADZUNA_APP_ID: id, ADZUNA_APP_KEY: key, ADZUNA_COUNTRY: country } = env;
   if (env.ENABLE_ADZUNA_SYNC !== "true" || !id || !key || !country ||
       !/^(gb|us|at|au|be|br|ca|ch|de|es|fr|in|it|mx|nl|nz|pl|sg|za)$/.test(country) ||
       (env.NODE_ENV === "production" && env.ADZUNA_LICENSE_CONFIRMED !== "true")) return null;
+  const limits = providerSyncLimits(env);
   return {
     source: `Adzuna:${country}`,
+    ...limits,
     async check(signal, cursor) {
       const page = Number(cursor ?? 1);
       const url = new URL(`https://api.adzuna.com/v1/api/jobs/${country}/search/${page}`);
       url.search = new URLSearchParams({ app_id: id, app_key: key, results_per_page: "50" }).toString();
       if (env.ADZUNA_KEYWORDS) url.searchParams.set("what", env.ADZUNA_KEYWORDS);
       if (env.ADZUNA_LOCATION) url.searchParams.set("where", env.ADZUNA_LOCATION);
-      const data = await providerJson(url.href, signal, transport) as {
+      const data = await providerJson(url.href, signal, transport, undefined, limits.pageTimeoutMs) as {
         count?: number;
         results?: { id: unknown; title: unknown; description: unknown; created: unknown; redirect_url: unknown;
           company?: { display_name?: string }; location?: { display_name?: string }; contract_time?: string; contract_type?: string }[];
