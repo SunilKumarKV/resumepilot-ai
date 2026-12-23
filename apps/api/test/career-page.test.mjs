@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { careerPageAdapter } from "../dist/jobs/providers/career-page.js";
+
+const board = { id: "example", enabled: true, provider: "career_page", slug: "https://company.example/jobs",
+  displayName: "Example", permissionBasis: "company_permission", permissionNote: "Approved fixture." };
+const env = { ENABLE_CAREER_PAGE_SYNC: "true", PUBLIC_SITE_URL: "https://resumepilot.example/contact" };
+const signal = new AbortController().signal;
+
+test("career pages are opt-in and respect robots before reading a posting", async () => {
+  assert.equal(careerPageAdapter(board, {}), null);
+  assert.equal(careerPageAdapter({ ...board, permissionNote: "" }, env), null);
+  let calls = 0;
+  const adapter = careerPageAdapter(board, env, async (url, _signal, headers) => {
+    calls++;
+    assert.equal(url.pathname, "/robots.txt");
+    assert.match(headers["User-Agent"], /ResumePilotBot\/1.0/);
+    return { url, status: 200, body: "User-agent: ResumePilotBot\nDisallow: /jobs\n" };
+  });
+  assert.deepEqual((await adapter.check(signal)).errors, [{ code: "robots_denied" }]);
+  assert.equal(calls, 1);
+});
+
+test("reads only JSON-LD, handles arrays and graphs, and closes expired postings", async () => {
+  const posting = { "@type": "JobPosting", title: "Engineer", url: "/jobs/42", description: "Required skills: SQL",
+    jobLocation: { address: { addressLocality: "Pune" } }, validThrough: "2026-01-01" };
+  const adapter = careerPageAdapter(board, env, async (url) => ({
+    url,
+    status: url.pathname === "/robots.txt" ? 404 : 200,
+    body: `<h1>Ignored</h1><script type="application/ld+json">${JSON.stringify([
+      { "@graph": [posting, { ...posting, url: "/jobs/43", validThrough: "2028-01-01" }] },
+    ])}</script>`,
+  }), () => new Date("2027-01-01"));
+  const result = await adapter.check(signal);
+  assert.equal(result.complete, true);
+  assert.equal(result.listings[0].status, "closed");
+  assert.equal(result.listings[1].listing.location, "Pune");
+  assert.deepEqual(result.listings[1].listing.requiredSkills, ["SQL"]);
+});
