@@ -25,3 +25,14 @@ Provider references
 ## Adzuna
 
 Configure `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, and `ADZUNA_COUNTRY`, then set `ENABLE_ADZUNA_SYNC=true`. The search API documents India as `in`. Optional `ADZUNA_KEYWORDS` and `ADZUNA_LOCATION` constrain the feed. Production requires `ADZUNA_LICENSE_CONFIRMED=true`. Use the same sync command and set its schedule according to the account's licensed limits. On termination, stop the sync and remove Adzuna material as required by the agreement. [API specification](https://developer.adzuna.com/swagger/spec/test2.json) · [Terms](https://developer.adzuna.com/docs/terms_of_service)
+
+Recruitee documents a February 10, 2027 deadline for adding a board-specific Careers API token. Configure `RECRUITEE_CAREERS_TOKEN_<REGISTRY_ID>` with the registry UUID in uppercase and hyphens replaced by underscores. [Token documentation](https://docs.recruitee.com/reference/authentication-1)
+
+Greenhouse's documented ten-second quota is for Harvest. This integration uses the public Job Board API and loads each Greenhouse board once per run. [Harvest rate limits](https://docs.greenhouse.io/harvest.html#rate-limiting) · [Job Board API](https://docs.greenhouse.io/job-board.html)
+
+To remove imported rows for a disabled board, identify its records with
+`SELECT id, title FROM campus_jobs WHERE provider = 'company:<registry UUID>' AND cell_id IS NULL;`.
+Before deletion, review references in applications, notifications, saved report
+snapshots, and backups under the applicable agreement. An operator can delete
+the scoped rows after that review. The admin Remove action closes listings and
+removes the registry entry while retaining listing history.

@@ -18,6 +18,9 @@ for (const [provider, payload] of Object.entries(jobs)) {
     const adapter = companyBoardAdapter({ ...board, provider }, async (url, options) => {
       assert.equal(new URL(url).protocol, "https:");
       assert.equal(options.redirect, "error");
+      if (provider === "smartrecruiters" && new URL(url).pathname.endsWith("/42")) {
+        return Response.json({ applyUrl: "https://jobs.example.test/42", jobAd: { sections: { jobDescription: { text: "Build tools" } } } });
+      }
       return Response.json(payload);
     }, env);
     assert.equal(adapter.source, "company:registry");
@@ -25,7 +28,7 @@ for (const [provider, payload] of Object.entries(jobs)) {
     assert.equal(result.complete, true);
     assert.equal(result.listings[0].listing.title, "Engineer");
     assert.equal(result.listings[0].listing.company, "Example");
-    assert.equal(result.nextCursor, provider === "smartrecruiters" ? "100" : undefined);
+    assert.equal(result.nextCursor, provider === "smartrecruiters" ? "5" : undefined);
   });
 }
 

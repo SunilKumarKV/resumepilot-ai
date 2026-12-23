@@ -44,7 +44,7 @@ export async function providerJson(url: string, signal: AbortSignal, transport: 
   const response = await transport(url, {
     headers: { Accept: "application/json", ...headers }, redirect: "error",
     signal: AbortSignal.any([signal, AbortSignal.timeout(1_800)]),
-  });
+  }).catch(() => { throw new SourceUnavailable(200); });
   if (response.status === 429 || response.status >= 500) {
     const hint = response.headers.get("retry-after");
     const wait = hint ? (/^\d+$/.test(hint) ? Number(hint) * 1000 : Date.parse(hint) - Date.now()) : 10_000;
@@ -62,12 +62,14 @@ export function companyBoardAdapter(board: CompanyBoard, transport = fetch, env 
     greenhouse: `https://boards-api.greenhouse.io/v1/boards/${slug}/jobs?content=true`,
     lever: `https://api.lever.co/v0/postings/${slug}?mode=json&limit=100`,
     ashby: `https://api.ashbyhq.com/posting-api/job-board/${slug}`,
-    smartrecruiters: `https://api.smartrecruiters.com/v1/companies/${slug}/postings?limit=100`,
+    smartrecruiters: `https://api.smartrecruiters.com/v1/companies/${slug}/postings?limit=5`,
     recruitee: `https://${slug}.recruitee.com/api/offers/`,
   };
   const endpoint = endpoints[board.provider];
   if (!endpoint || (board.provider === "recruitee" && !/^[a-z0-9-]{1,63}$/i.test(board.slug))) return null;
 
+  const recruiteeToken = env[`RECRUITEE_CAREERS_TOKEN_${board.id.replaceAll("-", "_").toUpperCase()}`];
+  let snapshot: unknown;
   return {
     source: `company:${board.id}`,
     async check(signal, cursor) {
@@ -75,14 +77,27 @@ export function companyBoardAdapter(board: CompanyBoard, transport = fetch, env 
       const offset = Number(cursor ?? 0);
       if (board.provider === "lever") url.searchParams.set("skip", String(offset));
       if (board.provider === "smartrecruiters") url.searchParams.set("offset", String(offset));
-      const data = await providerJson(url.href, signal, transport);
+      const paged = ["lever", "smartrecruiters"].includes(board.provider);
+      const headers = board.provider === "recruitee" && recruiteeToken ? { "X-Careers-Sites-Token": recruiteeToken } : undefined;
+      if (paged || offset === 0) snapshot = await providerJson(url.href, signal, transport, headers);
+      const data = snapshot;
       const items = list(board.provider === "lever" ? data :
         row(data)[board.provider === "smartrecruiters" ? "content" : board.provider === "recruitee" ? "offers" : "jobs"]);
       const start = ["lever", "smartrecruiters"].includes(board.provider) ? 0 : offset;
       const listings: SourceListing[] = [];
       const errors: { code: string }[] = [];
       for (const item of items.slice(start, start + 100)) {
-        const job = row(item);
+        let job = row(item);
+        if (board.provider === "smartrecruiters") {
+          const postingId = str(job.id);
+          if (!/^[a-z0-9-]+$/i.test(postingId)) {
+            errors.push({ code: "invalid_listing" });
+            continue;
+          }
+          job = { ...job, ...row(await providerJson(
+            `https://api.smartrecruiters.com/v1/companies/${slug}/postings/${postingId}`, signal, transport,
+          )) };
+        }
         if ((board.provider === "ashby" && job.isListed !== true) ||
             (board.provider === "greenhouse" && job.internal_job_id === null)) continue;
         const categories = row(job.categories);
@@ -96,14 +111,12 @@ export function companyBoardAdapter(board: CompanyBoard, transport = fetch, env 
             workMode: job.workplaceType ?? (job.isRemote === true || location.remote === true ? "Remote" : undefined),
             employmentType: job.employmentType ?? categories.commitment ?? job.employment_type ?? row(job.typeOfEmployment).label,
             description: board.provider === "smartrecruiters" ? plain(row(reader.jobDescription).text) || "Read the full posting on the company site." : description,
-            applicationUrl: job.applyUrl ?? job.careers_apply_url ?? job.absolute_url ?? job.hostedUrl ?? job.careers_url ??
-              (board.provider === "smartrecruiters" && typeof job.id === "string"
-                ? `https://jobs.smartrecruiters.com/${slug}/${encodeURIComponent(job.id)}` : undefined),
+            applicationUrl: job.applyUrl ?? job.careers_apply_url ?? job.absolute_url ?? job.hostedUrl ?? job.careers_url,
             postingDate: job.publishedAt ?? job.releasedDate ?? job.published_at ?? job.first_published,
           }));
         } catch { errors.push({ code: "invalid_listing" }); }
       }
-      const next = offset + 100;
+      const next = offset + (board.provider === "smartrecruiters" ? 5 : 100);
       const more = board.provider === "lever" ? items.length === 100 :
         board.provider === "smartrecruiters" ? Number(row(data).totalFound) > next : items.length > next;
       return { listings, errors, complete: errors.length === 0, nextCursor: more ? String(next) : undefined };
