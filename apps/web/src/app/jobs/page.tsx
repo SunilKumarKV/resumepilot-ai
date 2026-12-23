@@ -7,6 +7,7 @@ import { apiOrigin } from "../../../api-origin";
 import { RetryPanel } from "../../components/retry-panel";
 import { AccountLayout } from "../../components/account-layout";
 import { JobsWorkspace } from "./jobs-workspace";
+import { SuggestCompany } from "./suggest-company";
 import { SavedExternalJobs, type ExternalJob } from "./saved-external-jobs";
 import type { Job, JobListing } from "./job-form";
 
@@ -59,6 +60,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       </section>
       <Link href="/compare" className="mb-5 inline-block font-semibold text-link underline underline-offset-4">Compare a resume and job</Link>
       <SavedExternalJobs initial={externalJobs} />
+      <SuggestCompany />
       <JobsWorkspace key={initialJob?.id} initialJobs={saved} samples={samples} initialJob={initialJob} initialSample={sample} />
     </AccountLayout>
   );

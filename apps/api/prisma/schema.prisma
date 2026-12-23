@@ -40,6 +40,7 @@ model User {
   resumes      Resume[]
   jobs         JobDescription[]
   savedExternalJobs SavedExternalJob[]
+  companySuggestions CompanySuggestion[]
   savedAnalyses SavedAnalysis[]
   applications  Application[]
   profile      CareerProfile?
@@ -892,4 +893,24 @@ model SavedExternalJob {
 
   @@index([userId, createdAt])
   @@map("saved_external_jobs")
+}
+
+enum CompanySuggestionStatus {
+  pending
+  approved
+  rejected
+}
+
+model CompanySuggestion {
+  id          String                  @id @default(uuid()) @db.Uuid
+  url         String                  @db.VarChar(2048)
+  host        String                  @unique @db.VarChar(253)
+  displayName String                  @map("display_name") @db.VarChar(120)
+  submittedBy String                  @map("submitted_by") @db.Uuid
+  status      CompanySuggestionStatus @default(pending)
+  createdAt   DateTime                @default(now()) @map("created_at")
+  submitter   User                    @relation(fields: [submittedBy], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@map("company_suggestions")
 }

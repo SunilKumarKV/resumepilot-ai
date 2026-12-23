@@ -11,6 +11,7 @@ import { Operations } from "./operations.js";
 import { RequestMetrics } from "./request-metrics.js";
 
 import { PlatformAdminGuard } from "./platform-admin.guard.js";
+import { AdminCompanySuggestionsController } from "../jobs/company-suggestions.js";
 import { JobSourceCompaniesController } from "./job-source-companies.js";
 export { PlatformAdminGuard } from "./platform-admin.guard.js";
 
@@ -91,7 +92,7 @@ class FeedbackController {
 
 @Module({
   imports: [AccountsModule, DatabaseModule],
-  controllers: [AdminController, FeedbackController, JobSourceCompaniesController],
+  controllers: [AdminController, FeedbackController, JobSourceCompaniesController, AdminCompanySuggestionsController],
   providers: [Operations, PlatformAdminGuard, RequestMetrics],
   exports: [RequestMetrics],
 })
