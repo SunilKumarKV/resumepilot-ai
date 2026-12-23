@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/button";
 import { inputClass } from "../../components/form-feedback";
 
-export type Company = { id: string; provider: string; slug: string; displayName: string; enabled: boolean; lastSyncStatus: string | null; lastSyncAt: string | null };
+export type Company = { id: string; provider: string; slug: string; displayName: string; enabled: boolean; lastSyncStatus: string | null; lastSyncAt: string | null; permissionBasis: string | null; permissionNote: string };
 const endpoint = "/api/admin/job-source-companies";
 const providers = ["greenhouse", "lever", "ashby", "smartrecruiters", "recruitee"];
 
@@ -62,7 +62,19 @@ export function JobSourceCompanies({ initial }: { initial: Company[] | null }) {
       <p className="wrap-anywhere"><strong>{company.displayName}</strong> · {company.provider}/{company.slug}</p>
       <p>{company.enabled ? "Enabled" : "Disabled"} · {company.lastSyncStatus ?? "Awaiting first sync"} {company.lastSyncAt && <time dateTime={company.lastSyncAt}>{company.lastSyncAt}</time>}</p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" disabled={busy} onClick={() => void change("PATCH", `/${company.id}`, { enabled: !company.enabled })}>{company.enabled ? "Disable" : "Enable"}</Button>
+        {company.enabled ? <Button variant="secondary" disabled={busy} onClick={() => void change("PATCH", `/${company.id}`, { enabled: false })}>Disable</Button> :
+          <form className="grid gap-2" onSubmit={(event) => {
+            event.preventDefault();
+            void change("PATCH", `/${company.id}`, { ...Object.fromEntries(new FormData(event.currentTarget)), enabled: true });
+          }}>
+            <label>Permission basis<select className={inputClass} name="permissionBasis" required defaultValue={company.permissionBasis ?? ""}>
+              <option value="">Choose a basis</option><option value="company_permission">Company permission</option>
+              <option value="partner_program">Partner program</option><option value="terms_reviewed">Terms reviewed</option>
+            </select></label>
+            <label>Permission note<textarea name="permissionNote" className={inputClass} required maxLength={2000} defaultValue={company.permissionNote} /></label>
+            <Button type="submit" disabled={busy}>Enable</Button>
+          </form>}
+        {company.enabled && <p className="wrap-anywhere">{company.permissionBasis} · {company.permissionNote}</p>}
         <Button variant="danger" disabled={busy} onClick={() => {
           if (window.confirm(`Remove ${company.displayName} and close its live listings?`)) void change("DELETE", `/${company.id}`);
         }}>Remove</Button>

@@ -856,7 +856,15 @@ model BillingInvoice {
   @@map("billing_invoices")
 }
 
+enum JobSourcePermissionBasis {
+  company_permission
+  partner_program
+  terms_reviewed
+}
+
 model JobSourceCompany {
+  permissionBasis JobSourcePermissionBasis? @map("permission_basis")
+  permissionNote String @default("") @map("permission_note")
   id             String    @id @default(uuid()) @db.Uuid
   provider       String    @db.VarChar(32)
   slug           String    @db.VarChar(80)

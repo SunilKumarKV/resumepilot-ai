@@ -22,8 +22,10 @@ test("disabling and removing close only that company's published imported listin
   const controller = new JobSourceCompaniesController({ $transaction: (action) => action(tx) });
   const close = { where: { provider: "company:board", status: "published", cellId: null }, data: { status: "closed" } };
   await controller.toggle("board", { enabled: false });
-  await controller.toggle("board", { enabled: true });
+  assert.throws(() => controller.toggle("board", { enabled: true }), { status: 400 });
+  const decision = { permissionBasis: "company_permission", permissionNote: "Company approved this board." };
+  await controller.toggle("board", { enabled: true, ...decision });
   await controller.remove("board");
   assert.deepEqual(calls, [close, { where: { id: "board" }, data: { enabled: false } },
-    { where: { id: "board" }, data: { enabled: true } }, close, { where: { id: "board" } }]);
+    { where: { id: "board" }, data: { enabled: true, ...decision } }, close, { where: { id: "board" } }]);
 });

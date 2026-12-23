@@ -8,6 +8,11 @@ import { SessionGuard, type SessionRequest } from "../accounts/session.service.j
 import { DatabaseService } from "../database/database.module.js";
 import { PlatformAdminGuard } from "./platform-admin.guard.js";
 
+const permission = z.object({
+  permissionBasis: z.enum(["company_permission", "partner_program", "terms_reviewed"]),
+  permissionNote: z.string().trim().min(1).max(2000),
+});
+
 const companyInput = z.object({
   provider: z.enum(["greenhouse", "lever", "ashby", "smartrecruiters", "recruitee"]),
   slug: z.string().trim().min(1).max(80).regex(/^[a-z0-9][a-z0-9_-]*$/i),
@@ -46,9 +51,11 @@ export class JobSourceCompaniesController {
   @Patch(":id")
   @UseGuards(OriginGuard)
   toggle(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
-    const parsed = z.object({ enabled: z.boolean() }).strict().safeParse(body);
+    const parsed = permission.partial().extend({ enabled: z.boolean() }).strict().safeParse(body);
     if (!parsed.success) throw new BadRequestException("Supply an enabled status.");
-    return this.change(id, parsed.data.enabled);
+    const decision = permission.safeParse({ permissionBasis: parsed.data.permissionBasis, permissionNote: parsed.data.permissionNote });
+    if (parsed.data.enabled && !decision.success) throw new BadRequestException("Record a permission basis and note before enabling.");
+    return this.change(id, parsed.data.enabled, decision.data);
   }
 
   @Delete(":id")
@@ -57,7 +64,7 @@ export class JobSourceCompaniesController {
     return this.change(id, null);
   }
 
-  private change(id: string, enabled: boolean | null) {
+  private change(id: string, enabled: boolean | null, decision?: z.infer<typeof permission>) {
     return this.db.$transaction(async (tx) => {
       const [lock] = await tx.$queryRaw<{ id: string }[]>
         `SELECT id FROM job_source_companies WHERE id = ${id}::uuid FOR UPDATE`;
@@ -69,7 +76,7 @@ export class JobSourceCompaniesController {
         await tx.jobSourceCompany.delete({ where: { id } });
         return { removed: true };
       }
-      return tx.jobSourceCompany.update({ where: { id }, data: { enabled } });
+      return tx.jobSourceCompany.update({ where: { id }, data: { enabled, ...decision } });
     });
   }
 }
