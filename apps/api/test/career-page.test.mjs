@@ -56,3 +56,16 @@ test("complete board snapshots close omitted jobs while partial snapshots leave 
   await syncJobSource(db, { ...adapter, check: async () => ({ listings: [], complete: false, errors: [{ code: "blocked" }] }) });
   assert.equal(writes.length, 1);
 });
+
+test("ignores commented and non-JSON-LD markup and reports invalid JSON-LD as incomplete", async () => {
+  const html = '<!-- <script type="application/ld+json">{"@type":"JobPosting","title":"Ignored"}</script> -->' +
+    '<script data-note="type=application/ld+json">{"@type":"JobPosting","title":"Ignored"}</script>' +
+    '<script type="application/ld+json">{ invalid }</script>';
+  const adapter = careerPageAdapter(board, env, async (url) => ({
+    url, status: url.pathname === "/robots.txt" ? 404 : 200, body: html,
+  }));
+  const result = await adapter.check(signal);
+  assert.equal(result.complete, false);
+  assert.deepEqual(result.listings, []);
+  assert.deepEqual(result.errors, [{ code: "invalid_json_ld" }]);
+});

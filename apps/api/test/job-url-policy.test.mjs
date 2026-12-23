@@ -18,3 +18,30 @@ test("requires HTTPS, ordinary ports and public DNS addresses", async () => {
   }
   assert.equal((await assertAllowedJobUrl("https://notlinkedin.com", publicDns)).address.family, 4);
 });
+
+test("redirects revalidate destinations, pin the DNS answer, and stop after three hops", async () => {
+  const { fetchJobPage } = await import("../dist/jobs/url-policy.js");
+  const abort = new AbortController();
+  const checked = [];
+  const dns = async (host) => {
+    checked.push(host);
+    return [{ family: 4, address: host === "private.example" ? "127.0.0.1" : "93.184.216.34" }];
+  };
+  const visited = [];
+  const read = async (url, address) => {
+    visited.push(url.href);
+    assert.equal(address.address, "93.184.216.34");
+    return { status: 302, body: "", location: "/repeat" };
+  };
+  await assert.rejects(fetchJobPage("https://public.example/jobs", abort.signal, {}, undefined, read, dns), /redirect limit/);
+  assert.equal(visited.length, 4);
+  for (const target of ["https://jobs.linkedin.com/posting", "https://private.example/jobs"]) {
+    let requests = 0;
+    await assert.rejects(fetchJobPage("https://public.example/jobs", abort.signal, {}, undefined, async () => {
+      requests++;
+      return { status: 302, body: "", location: target };
+    }, dns));
+    assert.equal(requests, 1);
+  }
+  assert.equal(checked.includes("jobs.linkedin.com"), false);
+});

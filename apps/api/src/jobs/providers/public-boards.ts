@@ -1,5 +1,6 @@
 import { fakeJobDraft, verifyJobDraft } from "../job-analysis.js";
 import type { JobSourceAdapter, SourceListing } from "../source-adapter.js";
+import { validateJobUrl } from "../url-policy.js";
 import { SourceUnavailable } from "../sync-source.js";
 
 type Row = Record<string, unknown>;
@@ -57,6 +58,7 @@ export async function providerJson(
   timeout = providerSyncLimits().pageTimeoutMs,
 ): Promise<unknown> {
   signal.throwIfAborted();
+  validateJobUrl(url);
   const response = await transport(url, {
     headers: { Accept: "application/json", ...headers }, redirect: "error",
     signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),

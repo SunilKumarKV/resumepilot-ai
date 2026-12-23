@@ -2,7 +2,7 @@ import { lookup } from "node:dns/promises";
 import { request } from "node:https";
 import { BlockList, isIP } from "node:net";
 
-const denied = ["linkedin.com", "lnkd.in", "naukri.com", "naukrigulf.com", "indeed.com", "glassdoor.com", "ambitionbox.com"];
+const denied = ["linkedin.com", "linkedin.cn", "lnkd.in", "naukri.com", "naukrigulf.com", "indeed.com", "indeed.jobs", "glassdoor.com", "ambitionbox.com"];
 const countryBrands = /(?:^|\.)(?:indeed|glassdoor)\.(?:[a-z]{2,3}|(?:co|com|org|net)\.[a-z]{2})$/;
 const restricted = new BlockList();
 for (const [address, prefix] of [
@@ -29,7 +29,7 @@ export function validateJobUrl(input: string | URL) {
   const url = new URL(input);
   const host = hostname(url);
   if (url.protocol !== "https:" || url.username || url.password || url.port ||
-      !host.includes(".") || host.endsWith(".localhost") || isIP(host.replace(/^\[|\]$/g, "")) || isDeniedHost(url)) {
+      host.length > 253 || !host.includes(".") || host.endsWith(".localhost") || isIP(host.replace(/^\[|\]$/g, "")) || isDeniedHost(url)) {
     throw new Error("Job URL is not allowed.");
   }
   url.hostname = host;
@@ -49,40 +49,46 @@ export async function assertAllowedJobUrl(input: string | URL, resolve = lookup)
 }
 
 export async function fetchJobPage(input: string | URL, signal: AbortSignal, headers: Record<string, string> = {},
-  allowHop: (url: URL) => boolean = () => true) {
+  allowHop: (url: URL) => boolean = () => true, read = readJobResponse, resolve = lookup) {
   let next = input;
   for (let count = 0; count <= 3; count++) {
     signal.throwIfAborted();
-    const { url, address } = await assertAllowedJobUrl(validateJobUrl(next));
-    if (!allowHop(url)) throw new Error("Job URL is outside the allowed host.");
-    const result = await new Promise<{ status: number; location?: string; body: string }>((resolve, reject) => {
-      const req = request(url, { signal, headers, agent: false, family: address.family,
-        // Pin the validated address while preserving the original TLS hostname.
-        lookup: (_host, _options, callback) => callback(null, address.address, address.family),
-      }, (res) => {
-        const status = res.statusCode ?? 0;
-        if ([301, 302, 303, 307, 308].includes(status)) {
-          resolve({ status, location: res.headers.location, body: "" });
-          res.destroy();
-          return;
-        }
-        const chunks: Buffer[] = [];
-        let bytes = 0;
-        res.on("data", (chunk: Buffer) => {
-          bytes += chunk.length;
-          if (bytes > 1_048_576) {
-            reject(new Error("Job page exceeds the size limit."));
-            res.destroy();
-          } else chunks.push(chunk);
-        });
-        res.on("error", reject);
-        res.on("end", () => resolve({ status, body: Buffer.concat(chunks).toString("utf8") }));
-      });
-      req.on("error", reject);
-      req.end();
-    });
+    const target = validateJobUrl(next);
+    if (!allowHop(target)) throw new Error("Job URL is outside the allowed host.");
+    const { url, address } = await assertAllowedJobUrl(target, resolve);
+    signal.throwIfAborted();
+    const result = await read(url, address, signal, headers);
     if (!result.location) return { ...result, url };
     next = new URL(result.location, url);
   }
   throw new Error("Job URL exceeded the redirect limit.");
+}
+
+function readJobResponse(url: URL, address: { address: string; family: number }, signal: AbortSignal, headers: Record<string, string>) {
+  return new Promise<{ status: number; location?: string; body: string }>((resolve, reject) => {
+    const req = request(url, { signal, headers, agent: false, family: address.family,
+      // Pin the validated address while preserving the original TLS hostname.
+      lookup: (_host, _options, callback) => callback(null, address.address, address.family),
+    }, (res) => {
+      const status = res.statusCode ?? 0;
+      if ([301, 302, 303, 307, 308].includes(status)) {
+        resolve({ status, location: res.headers.location, body: "" });
+        res.destroy();
+        return;
+      }
+      const chunks: Buffer[] = [];
+      let bytes = 0;
+      res.on("data", (chunk: Buffer) => {
+        bytes += chunk.length;
+        if (bytes > 1_048_576) {
+          reject(new Error("Job page exceeds the size limit."));
+          res.destroy();
+        } else chunks.push(chunk);
+      });
+      res.on("error", reject);
+      res.on("end", () => resolve({ status, body: Buffer.concat(chunks).toString("utf8") }));
+    });
+    req.on("error", reject);
+    req.end();
+  });
 }

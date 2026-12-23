@@ -87,9 +87,9 @@ export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter,
 
     const companyId = /^company:([0-9a-f-]{36})$/i.exec(provider)?.[1];
     if (companyId) {
-      const [company] = await tx.$queryRaw<{ enabled: boolean }[]>
-        `SELECT enabled FROM job_source_companies WHERE id = ${companyId}::uuid FOR UPDATE`;
-      if (!company?.enabled) return { outcome: "disabled", checked: 0, errors: [] };
+      const [company] = await tx.$queryRaw<{ enabled: boolean; slug: string }[]>
+        `SELECT enabled, slug FROM job_source_companies WHERE id = ${companyId}::uuid FOR UPDATE`;
+      if (!company?.enabled || (adapter.registrySlug !== undefined && adapter.registrySlug !== company.slug)) return { outcome: "disabled", checked: 0, errors: [] };
     }
 
     const today = utcDay(now);

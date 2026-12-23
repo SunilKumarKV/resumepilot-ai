@@ -44,6 +44,9 @@ importers:
       nodemailer:
         specifier: ^10.6.7
         version: 10.6.7
+      parse5:
+        specifier: 8.1.1
+        version: 8.1.1
       pdfjs-dist:
         specifier: 6.5.438
         version: 6.5.438
