@@ -855,3 +855,26 @@ model BillingInvoice {
   @@index([issuedAt, id])
   @@map("billing_invoices")
 }
+
+enum JobSourcePermissionBasis {
+  company_permission
+  partner_program
+  terms_reviewed
+}
+
+model JobSourceCompany {
+  permissionBasis JobSourcePermissionBasis? @map("permission_basis")
+  permissionNote String @default("") @map("permission_note")
+  id             String    @id @default(uuid()) @db.Uuid
+  provider       String    @db.VarChar(32)
+  slug           String    @db.VarChar(80)
+  displayName    String    @map("display_name") @db.VarChar(120)
+  enabled        Boolean   @default(false)
+  lastSyncStatus String?   @map("last_sync_status") @db.VarChar(32)
+  lastSyncAt     DateTime? @map("last_sync_at")
+  createdBy      String    @map("created_by") @db.Uuid
+  notes          String    @default("") @db.VarChar(500)
+
+  @@unique([provider, slug])
+  @@map("job_source_companies")
+}

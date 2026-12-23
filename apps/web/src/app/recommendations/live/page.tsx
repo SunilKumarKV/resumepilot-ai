@@ -69,6 +69,7 @@ export default async function LiveRecommendationsPage({ searchParams }: {
         {data.matches.length > 0 && <ul className="space-y-3">
           {data.matches.map((job) => <li key={job.id} className="mt-3 rounded-xl border border-border p-4">
             <h2 data-shared-source={`job:campus:${job.id}`} className="font-semibold">{job.title} · {job.score}% match</h2>
+            {job.source.startsWith("Adzuna:") && <a className={`${linkClass} inline-flex min-h-[23px] min-w-[116px] items-center`} href="https://www.adzuna.co.uk/" target="_blank" rel="noopener noreferrer">Adzuna</a>}
             <p>{job.source}{job.company ? ` · ${job.company}` : ""}{job.postingDate ? ` · Posted ${job.postingDate.slice(0, 10)}` : ""}</p>
             <p>Matched requirements: {job.strongestMatches.join(", ") || "None evidenced"}</p>
             {job.priorityGap && <p>Top gap: {job.priorityGap.requirement} · {job.priorityGap.reason} {job.priorityGap.nextStep}</p>}

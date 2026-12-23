@@ -12,9 +12,9 @@ export class SourceUnavailable extends Error {
 const identifier = z.string().trim().min(1).max(200).refine((value) => !/\p{Cc}/u.test(value));
 const sourceName = identifier.pipe(z.string().max(120));
 
-async function checkPage(adapter: JobSourceAdapter, cursor: string | undefined, deadline: AbortSignal): Promise<SourceBatch> {
+async function checkPage(adapter: JobSourceAdapter, cursor: string | undefined, deadline: AbortSignal, pageTimeoutMs: number, retryWaitCapMs: number): Promise<SourceBatch> {
   for (let attempt = 0; ; attempt++) {
-    const signal = AbortSignal.any([deadline, AbortSignal.timeout(2_000)]);
+    const signal = AbortSignal.any([deadline, AbortSignal.timeout(pageTimeoutMs)]);
     try {
       signal.throwIfAborted();
       return await new Promise<SourceBatch>((resolve, reject) => {
@@ -26,7 +26,7 @@ async function checkPage(adapter: JobSourceAdapter, cursor: string | undefined, 
     } catch (error) {
       if (attempt >= 2 || (!(error instanceof SourceUnavailable) && !signal.aborted)) throw error;
       const wait = error instanceof SourceUnavailable ? error.retryAfterMs : 0;
-      if (!Number.isFinite(wait) || wait > 2_000) throw error;
+      if (!Number.isFinite(wait) || wait > retryWaitCapMs) throw error;
       await delay(Math.max(100 * (attempt + 1), wait), undefined, { signal: deadline });
     }
   }
@@ -34,6 +34,11 @@ async function checkPage(adapter: JobSourceAdapter, cursor: string | undefined, 
 
 export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter, now = new Date()) {
   const provider = sourceName.parse(adapter.source);
+  const pageTimeoutMs = adapter.pageTimeoutMs ?? 2_000;
+  const syncDeadlineMs = adapter.syncDeadlineMs ?? 15_000;
+  const retryWaitCapMs = adapter.pageTimeoutMs === undefined ? 2_000 : Math.min(30_000, pageTimeoutMs * 2);
+  // Keep the transaction-scoped advisory lock through fetching and persistence.
+  const transactionTimeoutMs = syncDeadlineMs + 30_000;
   return db.$transaction(async (tx) => {
     const [lock] = await tx.$queryRaw<{ locked: boolean }[]>
       `SELECT pg_try_advisory_xact_lock(hashtextextended(${`job-source:${provider}`}, 0)) AS locked`;
@@ -43,11 +48,11 @@ export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter,
     const seenCursors = new Set<string>();
     const listings = new Map<string, { status: "open" | "closed"; job: z.output<typeof campusJobInput> | null }>();
     let cursor: string | undefined;
-    const deadline = AbortSignal.timeout(15_000);
+    const deadline = AbortSignal.timeout(syncDeadlineMs);
 
     for (let page = 0; page < 20; page++) {
       let batch: SourceBatch;
-      try { batch = await checkPage(adapter, cursor, deadline); }
+      try { batch = await checkPage(adapter, cursor, deadline, pageTimeoutMs, retryWaitCapMs); }
       catch (error) {
         errors.add(error instanceof SourceUnavailable ? "source_unavailable" : "request_failed");
         break;
@@ -80,6 +85,13 @@ export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter,
       cursor = batch.nextCursor;
     }
 
+    const companyId = /^company:([0-9a-f-]{36})$/i.exec(provider)?.[1];
+    if (companyId) {
+      const [company] = await tx.$queryRaw<{ enabled: boolean }[]>
+        `SELECT enabled FROM job_source_companies WHERE id = ${companyId}::uuid FOR UPDATE`;
+      if (!company?.enabled) return { outcome: "disabled", checked: 0, errors: [] };
+    }
+
     const today = utcDay(now);
     for (const [externalId, { status, job }] of listings) {
       if (!job) {
@@ -104,6 +116,9 @@ export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter,
     const outcome = errors.size === 0 ? "complete" : listings.size ? "partial" : "failed";
     const result = { outcome, checked: listings.size, errors: [...errors] };
     await tx.jobSyncRun.create({ data: { provider, ...result, completedAt: now } });
+    if (companyId) {
+      await tx.jobSourceCompany.update({ where: { id: companyId }, data: { lastSyncStatus: outcome, lastSyncAt: now } });
+    }
     return result;
-  }, { timeout: 45_000 });
+  }, { timeout: transactionTimeoutMs });
 }
