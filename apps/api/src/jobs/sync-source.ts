@@ -80,6 +80,13 @@ export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter,
       cursor = batch.nextCursor;
     }
 
+    const companyId = /^company:([0-9a-f-]{36})$/i.exec(provider)?.[1];
+    if (companyId) {
+      const [company] = await tx.$queryRaw<{ enabled: boolean }[]>
+        `SELECT enabled FROM job_source_companies WHERE id = ${companyId}::uuid FOR UPDATE`;
+      if (!company?.enabled) return { outcome: "disabled", checked: 0, errors: [] };
+    }
+
     const today = utcDay(now);
     for (const [externalId, { status, job }] of listings) {
       if (!job) {
@@ -104,6 +111,9 @@ export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter,
     const outcome = errors.size === 0 ? "complete" : listings.size ? "partial" : "failed";
     const result = { outcome, checked: listings.size, errors: [...errors] };
     await tx.jobSyncRun.create({ data: { provider, ...result, completedAt: now } });
+    if (companyId) {
+      await tx.jobSourceCompany.update({ where: { id: companyId }, data: { lastSyncStatus: outcome, lastSyncAt: now } });
+    }
     return result;
   }, { timeout: 45_000 });
 }

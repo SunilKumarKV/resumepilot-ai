@@ -1,25 +1,18 @@
 import {
-  type CanActivate, type ExecutionContext, Body, Controller, Get, Header, HttpCode, Inject,
-  Injectable, Module, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards, applyDecorators, SetMetadata,
+  Body, Controller, Get, Header, HttpCode, Inject,
+  Module, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards, applyDecorators, SetMetadata,
 } from "@nestjs/common";
 import { AccountsModule } from "../accounts/accounts.module.js";
 import { RateLimit } from "../accounts/attempt-limit.js";
 import { OriginGuard } from "../accounts/origin.guard.js";
 import { SessionGuard, type SessionRequest } from "../accounts/session.service.js";
-import { DatabaseModule, DatabaseService } from "../database/database.module.js";
-import { Operations, requirePlatformAdmin } from "./operations.js";
+import { DatabaseModule } from "../database/database.module.js";
+import { Operations } from "./operations.js";
 import { RequestMetrics } from "./request-metrics.js";
 
-@Injectable()
-export class PlatformAdminGuard implements CanActivate {
-  constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
-
-  async canActivate(context: ExecutionContext) {
-    const { candidate } = context.switchToHttp().getRequest<SessionRequest>();
-    await requirePlatformAdmin(this.db, candidate.id);
-    return true;
-  }
-}
+import { PlatformAdminGuard } from "./platform-admin.guard.js";
+import { JobSourceCompaniesController } from "./job-source-companies.js";
+export { PlatformAdminGuard } from "./platform-admin.guard.js";
 
 const privateRoute = () => applyDecorators(Header("Cache-Control", "private, no-store"));
 const adminOnly = "platformAdminOnly";
@@ -98,7 +91,7 @@ class FeedbackController {
 
 @Module({
   imports: [AccountsModule, DatabaseModule],
-  controllers: [AdminController, FeedbackController],
+  controllers: [AdminController, FeedbackController, JobSourceCompaniesController],
   providers: [Operations, PlatformAdminGuard, RequestMetrics],
   exports: [RequestMetrics],
 })

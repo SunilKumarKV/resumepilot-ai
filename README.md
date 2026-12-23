@@ -905,3 +905,11 @@ one suggestion, publish a version, and approve Interview practice. Refresh
 to reopen the steps and answers. The fake-provider evaluation tests
 grounded valid recipes and rejected unsupported recipes, plus the approval
 boundary and review-to-save flow. It also runs within the API suite in CI.
+
+### Company job source registry
+
+Platform administrators can register a company board in **Platform operations → Company job boards**. Enter the board slug from the provider's documentation. New entries start disabled. Enabling a board makes it eligible for a future authorized sync integration. Disabling or removing a board closes its imported listings and retains their records for existing applications.
+
+Company sync integrations use `company:<registry UUID>` as the existing source key. The sync will only persist results for a registered, enabled board. The registry requires the `20261222100000_job_source_companies` migration and has no new environment variables.
+
+The public board APIs document access to published customer listings. The registry ships without live adapters while third-party ingestion, retention, and republication rights are unconfirmed for this catalog.
