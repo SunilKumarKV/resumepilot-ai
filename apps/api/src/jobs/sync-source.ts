@@ -32,7 +32,8 @@ async function checkPage(adapter: JobSourceAdapter, cursor: string | undefined, 
   }
 }
 
-export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter, now = new Date()) {
+export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter, now = new Date(),
+  options: { minimumIntervalMs?: number } = {}) {
   const provider = sourceName.parse(adapter.source);
   const pageTimeoutMs = adapter.pageTimeoutMs ?? 2_000;
   const syncDeadlineMs = adapter.syncDeadlineMs ?? 15_000;
@@ -43,6 +44,15 @@ export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter,
     const [lock] = await tx.$queryRaw<{ locked: boolean }[]>
       `SELECT pg_try_advisory_xact_lock(hashtextextended(${`job-source:${provider}`}, 0)) AS locked`;
     if (!lock?.locked) return { outcome: "busy", checked: 0, errors: [] };
+
+    if (options.minimumIntervalMs) {
+      const latest = await tx.jobSyncRun.findFirst({
+        where: { provider }, orderBy: { completedAt: "desc" }, select: { completedAt: true },
+      });
+      if (latest && latest.completedAt.getTime() > now.getTime() - options.minimumIntervalMs) {
+        return { outcome: "skipped", checked: 0, errors: [] };
+      }
+    }
 
     const errors = new Set<string>();
     const seenCursors = new Set<string>();

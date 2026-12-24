@@ -14,6 +14,7 @@
     "db:vector": "prisma db execute --file prisma/vector-index.sql",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
+    "jobs:sync-all": "node --env-file-if-exists=../../.env dist/jobs/run-all-syncs.js",
     "jobs:sync-company-boards": "node --env-file-if-exists=../../.env dist/jobs/sync-company-boards.js",
     "jobs:sync-fixture": "node --env-file-if-exists=../../.env dist/jobs/sync-fixture.js",
     "ai:evaluate": "node --env-file-if-exists=../../.env dist/analysis/evaluation/run.js",

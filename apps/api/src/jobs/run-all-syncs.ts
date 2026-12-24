@@ -1,0 +1,56 @@
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../generated/prisma/client.js";
+import { adzunaAdapter } from "./providers/adzuna.js";
+import { careerPageAdapter } from "./providers/career-page.js";
+import { companyBoardAdapter } from "./providers/public-boards.js";
+import type { JobSourceAdapter } from "./source-adapter.js";
+import { syncJobSource } from "./sync-source.js";
+
+export function minimumSyncIntervalMs(env = process.env) {
+  const minutes = Number(env.JOB_SYNC_MIN_INTERVAL_MINUTES);
+  return (Number.isSafeInteger(minutes) && minutes > 0 ? Math.max(15, Math.min(minutes, 525_600)) : 360) * 60_000;
+}
+
+export async function runAllSyncs(db: PrismaClient, env = process.env, log = console.log) {
+  let failed = false;
+  const minimumIntervalMs = minimumSyncIntervalMs(env);
+  async function run(source: string, makeAdapter: () => JobSourceAdapter | null) {
+    try {
+      const adapter = makeAdapter();
+      const result = adapter ? await syncJobSource(db, adapter, new Date(), { minimumIntervalMs }) :
+        { outcome: "skipped", checked: 0 };
+      log(JSON.stringify({ source, outcome: result.outcome, checked: result.checked }));
+      if (result.outcome === "failed" || result.outcome === "partial") failed = true;
+    } catch {
+      failed = true;
+      log(JSON.stringify({ source, outcome: "failed", checked: 0 }));
+    }
+  }
+
+  const adzuna = adzunaAdapter(env);
+  if (adzuna) await run(adzuna.source, () => adzuna);
+  if (env.ENABLE_COMPANY_BOARD_SYNC !== "true" && env.ENABLE_CAREER_PAGE_SYNC !== "true") return failed;
+
+  const companies = await db.jobSourceCompany.findMany({ where: { enabled: true }, orderBy: { id: "asc" } });
+  for (const company of companies.filter(({ provider }) => provider !== "career_page")) {
+    await run(`company:${company.id}`, () => companyBoardAdapter(company, undefined, env));
+  }
+  for (const company of companies.filter(({ provider }) => provider === "career_page")) {
+    await run(`company:${company.id}`, () => careerPageAdapter(company, env));
+  }
+  return failed;
+}
+
+if (import.meta.main && ["ENABLE_ADZUNA_SYNC", "ENABLE_COMPANY_BOARD_SYNC", "ENABLE_CAREER_PAGE_SYNC"]
+  .some((key) => process.env[key] === "true")) {
+  if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required.");
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+  try {
+    if (await runAllSyncs(db)) process.exitCode = 1;
+  } catch {
+    console.error(JSON.stringify({ source: "scheduler", outcome: "failed", checked: 0 }));
+    process.exitCode = 1;
+  } finally {
+    await db.$disconnect();
+  }
+}
