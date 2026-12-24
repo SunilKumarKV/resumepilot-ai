@@ -39,7 +39,7 @@ export function SavedExternalJobs({ initial }: { initial: ExternalJob[] | null }
     finally { setBusy(false); }
   }
 
-  return <section aria-labelledby="saved-external-title" className="mt-6 space-y-3">
+  return <section id="save-job-link" aria-labelledby="saved-external-title" className="mt-6 space-y-3">
     <h2 id="saved-external-title" className="text-xl font-semibold">Saved job links</h2>
     <form className="grid max-w-lg gap-2" onSubmit={(event) => void save(event)}>
       <label>Job link<input className={inputClass} name="url" type="url" required maxLength={2048} /></label>

@@ -6,6 +6,7 @@ import { AccountLayout } from "../../../components/account-layout";
 import { linkClass } from "../../../components/form-feedback";
 import { LiveFilters, readFilters } from "../live-filters";
 import { LiveSearchForm } from "../live-search-form";
+import { LiveJobsEmpty, LiveJobsFreshness, type LiveSyncStatus } from "../live-job-status";
 import { LiveJobCard } from "../live-job-card";
 import { SavedSearches } from "../saved-searches";
 import { placementRequest } from "../placement-api";
@@ -30,13 +31,15 @@ export default async function PlacementPage({ searchParams }: { searchParams: Pr
   if (cursor) params.set("after", cursor);
   if (!hybrid) params.set("sort", "newest");
   if (page > 1) params.set("page", String(page));
-  const [memberships, listings, searches] = await Promise.all([
+  const [memberships, listings, searches, syncStatus] = await Promise.all([
     placementRequest("/placement/memberships"), placementRequest(`/live-jobs${hybrid ? "/hybrid" : ""}?${params}`), placementRequest("/saved-job-searches"),
+    placementRequest("/live-jobs/status"),
   ]);
   if (!memberships?.ok || (!listings?.ok && listings?.status !== 400)) return (
     <AccountLayout title="Placement Cell"><RetryPanel message="Placement information could not be loaded." /></AccountLayout>
   );
   const cells: Membership[] = await memberships.json();
+  const sync: LiveSyncStatus | undefined = syncStatus?.ok ? await syncStatus.json() : undefined;
   const { listings: jobs, next, nextPage, mode }: { listings: CampusJob[]; next: string | null; nextPage?: number | null; mode?: string } = listings.ok ? await listings.json() : { listings: [], next: null };
 
   return (
@@ -51,13 +54,14 @@ export default async function PlacementPage({ searchParams }: { searchParams: Pr
         </ul>
       ) : <EmptyState message="Ask your placement coordinator for an invitation to join your campus." action={{ label: "Open Live Jobs", href: "#live-jobs" }} />}
       <h2 id="live-jobs" className="mt-6 text-xl font-semibold">Live Jobs</h2>
+      <LiveJobsFreshness sync={sync} />
       <LiveSearchForm key={first}><LiveFilters filters={filters} hybrid={hybrid} /></LiveSearchForm>
       <Link className={`${linkClass} mt-3 inline-block`} href="/recommendations/live">Live recommendations</Link>
       {hybrid && listings.ok && <p role="status" className="mt-2 text-sm text-ink-muted">
         {mode === "hybrid" ? "Showing keyword and semantic results." : "Showing keyword results while semantic search is unavailable."}
       </p>}
       {!listings.ok && <p role="alert">Check the filter values and try again.</p>}
-      {listings.ok && !jobs.length && <EmptyState message="No live jobs are available for these filters." action={{ label: "Paste a job description", href: "/jobs" }} />}
+      {listings.ok && !jobs.length && <LiveJobsEmpty filtered={Object.values(filters).some(Boolean)} />}
       {searches?.ok ? <SavedSearches initial={await searches.json()} filters={filters} />
         : <RetryPanel message="Saved searches could not be loaded." />}
       <ul data-live-search={requestSearch.toString()} className="mt-3 space-y-3">

@@ -110,6 +110,16 @@ export class CampusJobsController {
     return { ...keyword, mode: "keyword", nextPage: null };
   }
 
+  @Get("live-jobs/status")
+  @Header("Cache-Control", "private, no-store")
+  async status() {
+    const latest = await this.db.jobSyncRun.findFirst({
+      where: { outcome: "complete", OR: [{ provider: { startsWith: "company:" } }, { provider: { startsWith: "Adzuna:" } }] },
+      orderBy: { completedAt: "desc" }, select: { completedAt: true },
+    });
+    return { lastSuccessfulSyncAt: latest?.completedAt ?? null, checkedAt: new Date() };
+  }
+
   @Get("live-jobs/:id")
   @Header("Cache-Control", "private, no-store")
   async listing(@Req() request: SessionRequest, @Param("id") id: string) {

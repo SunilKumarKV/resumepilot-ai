@@ -9,6 +9,7 @@ import { RetryPanel } from "../../../components/retry-panel";
 import { LiveFilters, readFilters } from "../../placement/live-filters";
 import { placementRequest } from "../../placement/placement-api";
 import { AdzunaAttribution, JobPostingLinks, jobFreshness, providerLabel, type JobAlternate, type JobOrigin } from "../../placement/live-job-source";
+import { LiveJobsEmpty, LiveJobsFreshness, type LiveSyncStatus } from "../../placement/live-job-status";
 import type { CareerProfile } from "../../profile/profile-form";
 
 export const metadata: Metadata = { title: "Live recommendations" };
@@ -30,12 +31,15 @@ export default async function LiveRecommendationsPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const query = await searchParams;
-  const options = await placementRequest("/live-recommendations/options");
+  const [options, syncStatus] = await Promise.all([
+    placementRequest("/live-recommendations/options"), placementRequest("/live-jobs/status"),
+  ]);
   if (!options?.ok) return <AccountLayout title="Live recommendations">
     <RetryPanel message="Recommendation options could not be loaded." />
   </AccountLayout>;
 
   const { resumes, profile, showPracticeJobs }: Options = await options.json();
+  const sync: LiveSyncStatus | undefined = syncStatus?.ok ? await syncStatus.json() : undefined;
   const filters = {
     roles: profile.targetRoles.join("; "),
     location: profile.preferredLocations.join("; "),
@@ -52,6 +56,7 @@ export default async function LiveRecommendationsPage({ searchParams }: {
 
   return (
     <AccountLayout title="Live recommendations" wide>
+      <LiveJobsFreshness sync={sync} />
       <p className="text-sm text-ink-muted">Your saved preferences fill the initial search. Changes here apply only to this search.</p>
       {showPracticeJobs && <Link href="/recommendations?practice=true" className={linkClass}>Practice recommendations</Link>}
       {!resumes.length && <EmptyState message="No reviewed resume is available." action={{ label: "Review a resume", href: "/resumes" }} />}
@@ -73,7 +78,7 @@ export default async function LiveRecommendationsPage({ searchParams }: {
         <p role="alert" className="mt-4">Choose an available reviewed resume and check your filters.</p> :
         <RetryPanel message="Live recommendations could not be loaded." />)}
       {data && <section className="mt-5" aria-label="Ranked live jobs">
-        {!data.eligibleCount ? <EmptyState message="No eligible live jobs match these filters." action={{ label: "Browse Live Jobs", href: "/placement#live-jobs" }} /> :
+        {!data.eligibleCount ? <LiveJobsEmpty filtered={Object.values(filters).some(Boolean)} /> :
           !data.scorableCount ? <EmptyState message="Eligible listings do not provide enough requirements to calculate a match." action={{ label: "Browse Live Jobs", href: "/placement#live-jobs" }} /> :
             <p>{data.scorableCount} scorable of {data.eligibleCount} eligible listings</p>}
         {data.matches.length > 0 && <ul className="space-y-3">
