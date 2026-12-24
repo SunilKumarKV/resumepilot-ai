@@ -44,3 +44,21 @@ test("scheduled syncs report counts and record interval skips", async () => {
   assert.equal(skipped.outcome, "skipped");
   assert.equal(runs.length, 2);
 });
+
+test("sync health exposes only a successful timestamp and visible open count", async () => {
+  const { JobSyncController } = await import("../dist/admin/job-sync.controller.js");
+  const stamp = new Date("2026-06-01");
+  const controller = new JobSyncController({
+    jobSyncRun: { findFirst: async ({ select, where }) => {
+      assert.deepEqual(select, { completedAt: true });
+      assert.equal(where.outcome, "complete");
+      return { completedAt: stamp };
+    } },
+    campusJob: { count: async ({ where }) => {
+      assert.equal(where.status, "published");
+      assert.equal(where.duplicateOfId, null);
+      return 7;
+    } },
+  });
+  assert.deepEqual(await controller.health(), { jobs: { lastSuccessfulSyncAt: stamp, openListings: 7 } });
+});

@@ -4,6 +4,7 @@ import {
 import { z } from "zod";
 import { OriginGuard } from "../accounts/origin.guard.js";
 import { SessionGuard } from "../accounts/session.service.js";
+import { utcDay } from "../placement/access.js";
 import { RateLimit } from "../accounts/attempt-limit.js";
 import { validate } from "../accounts/validation.js";
 import { DatabaseService } from "../database/database.module.js";
@@ -56,6 +57,27 @@ export class JobSyncController {
         error: lastError?.errors.at(-1) ?? null,
       };
     }));
+  }
+
+  @Get("health")
+  @Header("Cache-Control", "private, no-store")
+  async health() {
+    const [success, openListings] = await Promise.all([
+      this.db.jobSyncRun.findFirst({
+        where: { outcome: "complete", OR: [{ provider: { startsWith: "company:" } }, { provider: { startsWith: "Adzuna:" } }] },
+        orderBy: { completedAt: "desc" }, select: { completedAt: true },
+      }),
+      this.db.campusJob.count({
+        where: {
+          cellId: null, status: "published", duplicateOfId: null,
+          AND: [
+            { OR: [{ provider: { startsWith: "company:" } }, { provider: { startsWith: "Adzuna:" } }] },
+            { OR: [{ closingDate: null }, { closingDate: { gte: utcDay() } }] },
+          ],
+        },
+      }),
+    ]);
+    return { jobs: { lastSuccessfulSyncAt: success?.completedAt ?? null, openListings } };
   }
 
   @Post(":source")

@@ -21,6 +21,7 @@ test("only a complete snapshot closes omitted listings, including at the page ca
     assert.equal(writes.some(({ where }) => where.externalId?.notIn), mode === "complete");
     if (mode === "cap") {
       assert.equal(calls, 20);
+      assert.equal(result.outcome, "partial");
       assert.ok(result.errors.includes("pagination_limit"));
     }
   }

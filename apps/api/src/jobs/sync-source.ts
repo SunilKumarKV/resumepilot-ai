@@ -150,7 +150,8 @@ export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter,
       if (options.collectCounts) counts.closed += missing.count;
     }
 
-    const outcome = errors.size === 0 ? "complete" : listings.size ? "partial" : "failed";
+    const outcome = errors.size === 0 ? "complete" :
+      listings.size || (adapter.closeMissing && errors.has("pagination_limit")) ? "partial" : "failed";
     const completedAt = options.collectCounts ? new Date() : now;
     const result = { outcome, checked: listings.size, errors: [...errors], ...(options.collectCounts ? counts : {}) };
     await tx.jobSyncRun.create({ data: { provider, ...result, completedAt } });
