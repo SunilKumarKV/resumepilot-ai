@@ -12,6 +12,7 @@ import { RequestMetrics } from "./request-metrics.js";
 
 import { PlatformAdminGuard } from "./platform-admin.guard.js";
 import { AdminCompanySuggestionsController } from "../jobs/company-suggestions.js";
+import { JobSyncController } from "./job-sync.controller.js";
 import { JobSourceCompaniesController } from "./job-source-companies.js";
 export { PlatformAdminGuard } from "./platform-admin.guard.js";
 
@@ -92,7 +93,7 @@ class FeedbackController {
 
 @Module({
   imports: [AccountsModule, DatabaseModule],
-  controllers: [AdminController, FeedbackController, JobSourceCompaniesController, AdminCompanySuggestionsController],
+  controllers: [AdminController, FeedbackController, JobSourceCompaniesController, AdminCompanySuggestionsController, JobSyncController],
   providers: [Operations, PlatformAdminGuard, RequestMetrics],
   exports: [RequestMetrics],
 })

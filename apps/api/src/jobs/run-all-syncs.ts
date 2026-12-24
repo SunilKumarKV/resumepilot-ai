@@ -1,0 +1,83 @@
+import { reconcileProviderDuplicates } from "./provider-deduplication.js";
+import { pruneClosedProviderJobs } from "./closed-job-retention.js";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../generated/prisma/client.js";
+import { adzunaAdapter } from "./providers/adzuna.js";
+import { careerPageAdapter } from "./providers/career-page.js";
+import { companyBoardAdapter } from "./providers/public-boards.js";
+import type { JobSourceAdapter } from "./source-adapter.js";
+import { auditSyncFailure, emptySyncCounts } from "./sync-observability.js";
+import { syncJobSource } from "./sync-source.js";
+
+export function minimumSyncIntervalMs(env = process.env) {
+  const minutes = Number(env.JOB_SYNC_MIN_INTERVAL_MINUTES);
+  return (Number.isSafeInteger(minutes) && minutes > 0 ? Math.max(15, Math.min(minutes, 525_600)) : 360) * 60_000;
+}
+
+export async function runConfiguredJobSource(db: PrismaClient, source: string, makeAdapter: () => JobSourceAdapter | null,
+  minimumIntervalMs: number, log = console.log, force = false) {
+  try {
+    const adapter = makeAdapter();
+    const result = adapter ? await syncJobSource(db, { ...adapter, closeMissing: true }, new Date(), {
+      minimumIntervalMs, collectCounts: true, force,
+    }) : { outcome: "skipped", checked: 0 };
+    const outcome = ["busy", "disabled"].includes(result.outcome) ? "skipped" : result.outcome;
+    log(JSON.stringify({ ...emptySyncCounts(), ...result, errors: undefined, source, outcome }));
+    return result.outcome === "failed" || result.outcome === "partial";
+  } catch {
+    try {
+      await db.$transaction(async (tx) => {
+        const [lock] = await tx.$queryRaw<{ locked: boolean }[]>
+          `SELECT pg_try_advisory_xact_lock(hashtextextended(${`job-source:${source}`}, 0)) AS locked`;
+        if (!lock?.locked) return;
+        await tx.jobSyncRun.create({ data: { provider: source, outcome: "failed", checked: 0, errors: ["sync_failed"] } });
+        await auditSyncFailure(tx, source);
+      });
+    } catch { /* A database outage cannot be written to that database. */ }
+    log(JSON.stringify({ source, outcome: "failed", checked: 0, ...emptySyncCounts() }));
+    return true;
+  }
+}
+
+export async function runAllSyncs(db: PrismaClient, env = process.env, log = console.log) {
+  let failed = false;
+  const minimumIntervalMs = minimumSyncIntervalMs(env);
+  async function run(source: string, adapter: () => JobSourceAdapter | null) {
+    if (await runConfiguredJobSource(db, source, adapter, minimumIntervalMs, log)) failed = true;
+  }
+
+  const adzuna = adzunaAdapter(env);
+  if (adzuna) await run(adzuna.source, () => adzuna);
+  if (env.ENABLE_COMPANY_BOARD_SYNC !== "true" && env.ENABLE_CAREER_PAGE_SYNC !== "true") {
+    if (adzuna) {
+      await reconcileProviderDuplicates(db);
+      await pruneClosedProviderJobs(db, new Date(), env);
+    }
+    return failed;
+  }
+
+  const companies = await db.jobSourceCompany.findMany({ where: { enabled: true }, orderBy: { id: "asc" } });
+  for (const company of companies.filter(({ provider }) => provider !== "career_page")) {
+    await run(`company:${company.id}`, () => companyBoardAdapter(company, undefined, env));
+  }
+  for (const company of companies.filter(({ provider }) => provider === "career_page")) {
+    await run(`company:${company.id}`, () => careerPageAdapter(company, env));
+  }
+  await reconcileProviderDuplicates(db);
+  await pruneClosedProviderJobs(db, new Date(), env);
+  return failed;
+}
+
+if (import.meta.main && ["ENABLE_ADZUNA_SYNC", "ENABLE_COMPANY_BOARD_SYNC", "ENABLE_CAREER_PAGE_SYNC"]
+  .some((key) => process.env[key] === "true")) {
+  if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required.");
+  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+  try {
+    if (await runAllSyncs(db)) process.exitCode = 1;
+  } catch {
+    console.error(JSON.stringify({ source: "scheduler", outcome: "failed", checked: 0 }));
+    process.exitCode = 1;
+  } finally {
+    await db.$disconnect();
+  }
+}

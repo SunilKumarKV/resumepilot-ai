@@ -17,7 +17,15 @@ import { SemanticSearch } from "../semantic/search.js";
 
 const campusFields = {
   ...detailFields, status: true, workMode: true, employmentType: true, applicationUrl: true,
-  postingDate: true, closingDate: true, provider: true, cell: { select: { id: true, name: true } } } as const;
+  postingDate: true, closingDate: true, provider: true,
+  cell: { select: { id: true, name: true } } } as const;
+const liveCampusFields = {
+  ...campusFields,
+  alternates: {
+    where: { status: "published" as const, cellId: null, applicationUrl: { not: null } },
+    select: { provider: true, applicationUrl: true }, orderBy: { id: "asc" as const }, take: 10,
+  },
+} as const;
 const statusInput = z.strictObject({ status: z.enum(["published", "closed", "archived"]) });
 const pageInput = liveFilters.extend({ after: z.uuid().optional() });
 const missingJob = () => new NotFoundException("Campus listing not found.");
@@ -32,8 +40,8 @@ export class CampusJobsController {
   @Header("Cache-Control", "private, no-store")
   list(@Req() request: SessionRequest) {
     return this.db.campusJob.findMany({
-      where: campusJobWhere(request.candidate.id), orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-      select: campusFields,
+      where: { ...campusJobWhere(request.candidate.id), duplicateOfId: null }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      select: liveCampusFields,
     });
   }
 
@@ -49,7 +57,7 @@ export class CampusJobsController {
     const size = 12;
     const rows = await this.db.campusJob.findMany({
       where: { ...scope, ...(after && { id: { gt: after } }) },
-      orderBy: { id: "asc" }, take: size + 1, select: campusFields,
+      orderBy: { id: "asc" }, take: size + 1, select: liveCampusFields,
     });
     return { listings: rows.slice(0, size), next: rows.length > size ? rows[size - 1].id : null };
   }
@@ -67,7 +75,7 @@ export class CampusJobsController {
       const rows = await this.semantic.rank(tx, userId, filters, size + 1, ((page ?? 1) - 1) * size, vector);
       if (!rows) return null;
       const ids = rows.slice(0, size).map(({ id }) => id);
-      const listings = await tx.campusJob.findMany({ where: { id: { in: ids } }, select: campusFields });
+      const listings = await tx.campusJob.findMany({ where: { id: { in: ids } }, select: liveCampusFields });
       const byId = new Map(listings.map((job) => [job.id, job]));
       return { mode: "hybrid", listings: ids.flatMap((id) => byId.get(id) ?? []), next: null,
         nextPage: rows.length > size && (page ?? 1) < 999 ? (page ?? 1) + 1 : null };
@@ -82,7 +90,7 @@ export class CampusJobsController {
   async listing(@Req() request: SessionRequest, @Param("id") id: string) {
     if (!z.uuid().safeParse(id).success) throw missingJob();
     const job = await this.db.campusJob.findUnique({
-      where: { id, ...campusJobWhere(request.candidate.id) }, select: campusFields,
+      where: { id, ...campusJobWhere(request.candidate.id) }, select: liveCampusFields,
     });
     if (!job) throw missingJob();
     return job;

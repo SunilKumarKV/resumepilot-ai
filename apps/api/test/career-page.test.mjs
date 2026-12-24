@@ -43,7 +43,7 @@ test("complete board snapshots close omitted jobs while partial snapshots leave 
   const writes = [];
   const db = { $transaction: (action) => action({
     $queryRaw: async () => [{ locked: true }],
-    campusJob: { updateMany: async (query) => writes.push(query) },
+    campusJob: { count: async () => 0, updateMany: async (query) => writes.push(query) },
     jobSyncRun: { create: async () => ({}) },
   }) };
   const adapter = { source: "Fixture career page", closeMissing: true, check: async () => ({

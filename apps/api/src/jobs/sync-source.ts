@@ -2,6 +2,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { utcDay } from "../placement/access.js";
+import { auditSyncFailure, emptySyncCounts } from "./sync-observability.js";
 import { campusJobInput } from "./job-input.js";
 import type { JobSourceAdapter, SourceBatch } from "./source-adapter.js";
 
@@ -11,6 +12,15 @@ export class SourceUnavailable extends Error {
 
 const identifier = z.string().trim().min(1).max(200).refine((value) => !/\p{Cc}/u.test(value));
 const sourceName = identifier.pipe(z.string().max(120));
+
+export function massCloseLimits(env = process.env) {
+  const ratio = Number(env.JOB_MASS_CLOSE_RATIO);
+  const minOpen = Number(env.JOB_MASS_CLOSE_MIN_OPEN);
+  return {
+    ratio: ratio >= 0.1 && ratio <= 1 ? ratio : 0.5,
+    minOpen: Number.isSafeInteger(minOpen) && minOpen > 0 ? minOpen : 10,
+  };
+}
 
 async function checkPage(adapter: JobSourceAdapter, cursor: string | undefined, deadline: AbortSignal, pageTimeoutMs: number, retryWaitCapMs: number): Promise<SourceBatch> {
   for (let attempt = 0; ; attempt++) {
@@ -32,7 +42,8 @@ async function checkPage(adapter: JobSourceAdapter, cursor: string | undefined, 
   }
 }
 
-export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter, now = new Date()) {
+export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter, now = new Date(),
+  options: { minimumIntervalMs?: number; collectCounts?: boolean; force?: boolean } = {}) {
   const provider = sourceName.parse(adapter.source);
   const pageTimeoutMs = adapter.pageTimeoutMs ?? 2_000;
   const syncDeadlineMs = adapter.syncDeadlineMs ?? 15_000;
@@ -43,6 +54,25 @@ export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter,
     const [lock] = await tx.$queryRaw<{ locked: boolean }[]>
       `SELECT pg_try_advisory_xact_lock(hashtextextended(${`job-source:${provider}`}, 0)) AS locked`;
     if (!lock?.locked) return { outcome: "busy", checked: 0, errors: [] };
+
+    const counts = emptySyncCounts();
+    const companyId = /^company:([0-9a-f-]{36})$/i.exec(provider)?.[1];
+    if (options.minimumIntervalMs) {
+      const latest = await tx.jobSyncRun.findFirst({
+        where: { provider, outcome: { not: "skipped" } }, orderBy: { completedAt: "desc" }, select: { completedAt: true },
+      });
+      const lastCompany = options.collectCounts && companyId ? await tx.jobSourceCompany.findUnique({
+        where: { id: companyId }, select: { lastSyncAt: true },
+      }) : null;
+      const previous = Math.max(latest?.completedAt.getTime() ?? 0, lastCompany?.lastSyncAt?.getTime() ?? 0);
+      if (previous > now.getTime() - options.minimumIntervalMs) {
+        const skipped = { outcome: "skipped", checked: 0, errors: [] };
+        if (options.collectCounts) {
+          await tx.jobSyncRun.create({ data: { provider, ...skipped, completedAt: new Date() } });
+        }
+        return skipped;
+      }
+    }
 
     const errors = new Set<string>();
     const seenCursors = new Set<string>();
@@ -85,7 +115,6 @@ export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter,
       cursor = batch.nextCursor;
     }
 
-    const companyId = /^company:([0-9a-f-]{36})$/i.exec(provider)?.[1];
     if (companyId) {
       const [company] = await tx.$queryRaw<{ enabled: boolean; slug: string }[]>
         `SELECT enabled, slug FROM job_source_companies WHERE id = ${companyId}::uuid FOR UPDATE`;
@@ -93,39 +122,65 @@ export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter,
     }
 
     const today = utcDay(now);
+    const publishedWhere = { provider, status: "published" as const };
+    const missingWhere = { ...publishedWhere, externalId: { notIn: [...listings.keys()] } };
+    if (adapter.closeMissing && errors.size === 0 && !options.force) {
+      const { ratio, minOpen } = massCloseLimits();
+      const published = await tx.campusJob.count({ where: publishedWhere });
+      if (published >= minOpen) {
+        const missing = await tx.campusJob.count({
+          where: { ...missingWhere, OR: [{ closingDate: null }, { closingDate: { gte: today } }] },
+        });
+        if (missing / published > ratio) errors.add("mass_close_blocked");
+      }
+    }
+
     for (const [externalId, { status, job }] of listings) {
       if (!job) {
-        await tx.campusJob.updateMany({
-          where: { provider, externalId }, data: { status: "closed", lastCheckedAt: now },
+        const closed = await tx.campusJob.updateMany({
+          where: { provider, externalId, ...(options.collectCounts ? { status: "published" as const } : {}) }, data: { status: "closed", lastCheckedAt: now },
         });
+        if (options.collectCounts) counts.closed += closed.count;
         continue;
       }
       const fields = { ...job, workMode: job.workMode ?? null, employmentType: job.employmentType ?? null,
         postingDate: job.postingDate ?? null, closingDate: job.closingDate ?? null,
         applicationUrl: job.applicationUrl ?? null, lastCheckedAt: now,
         status: status === "closed" || (job.closingDate && job.closingDate < today) ? "closed" as const : "published" as const };
+      if (options.collectCounts) {
+        const previous = await tx.campusJob.findUnique({
+          where: { provider_externalId: { provider, externalId } }, select: { status: true },
+        });
+        if (fields.status === "published") counts[previous?.status === "published" ? "updated" : "opened"]++;
+        else if (previous?.status === "published") counts.closed++;
+      }
       await tx.campusJob.upsert({
         where: { provider_externalId: { provider, externalId } },
         create: { provider, externalId, ...fields }, update: fields,
       });
     }
-    await tx.campusJob.updateMany({
+    const expired = await tx.campusJob.updateMany({
       where: { provider, status: "published", closingDate: { lt: today } }, data: { status: "closed" },
     });
 
+    if (options.collectCounts) counts.closed += expired.count;
     if (adapter.closeMissing && errors.size === 0) {
-      await tx.campusJob.updateMany({
-        where: { provider, status: "published", externalId: { notIn: [...listings.keys()] } },
+      const missing = await tx.campusJob.updateMany({
+        where: missingWhere,
         data: { status: "closed", lastCheckedAt: now },
       });
+      if (options.collectCounts) counts.closed += missing.count;
     }
 
-    const outcome = errors.size === 0 ? "complete" : listings.size ? "partial" : "failed";
-    const result = { outcome, checked: listings.size, errors: [...errors] };
-    await tx.jobSyncRun.create({ data: { provider, ...result, completedAt: now } });
+    const outcome = errors.size === 0 ? "complete" :
+      listings.size || (adapter.closeMissing && (errors.has("pagination_limit") || errors.has("mass_close_blocked"))) ? "partial" : "failed";
+    const completedAt = options.collectCounts ? new Date() : now;
+    const result = { outcome, checked: listings.size, errors: [...errors], ...(options.collectCounts ? counts : {}) };
+    await tx.jobSyncRun.create({ data: { provider, ...result, completedAt } });
     if (companyId) {
-      await tx.jobSourceCompany.update({ where: { id: companyId }, data: { lastSyncStatus: outcome, lastSyncAt: now } });
+      await tx.jobSourceCompany.update({ where: { id: companyId }, data: { lastSyncStatus: outcome, lastSyncAt: completedAt } });
     }
+    if (options.collectCounts && outcome === "failed") await auditSyncFailure(tx, provider);
     return result;
   }, { timeout: transactionTimeoutMs });
 }

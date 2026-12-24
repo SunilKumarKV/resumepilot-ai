@@ -4,6 +4,7 @@ import { RetryPanel } from "../../components/retry-panel";
 import { dashboardRequest } from "../dashboard/history-api";
 import { AdminWorkspace } from "./workspace";
 import { CompanySuggestionsQueue, type CompanySuggestion } from "./company-suggestions-queue";
+import { JobSyncStatus, type JobSyncItem } from "./job-sync-status";
 import { JobSourceCompanies, type Company } from "./job-source-companies";
 
 export const metadata: Metadata = {
@@ -13,13 +14,14 @@ export const metadata: Metadata = {
 
 export default async function AdminPage() {
   const access = await dashboardRequest("/admin/access");
-  const [boards, queue] = access?.ok ? await Promise.all([
-    dashboardRequest("/admin/job-source-companies"), dashboardRequest("/admin/company-suggestions"),
-  ]) : [null, null];
+  const [boards, queue, sync] = access?.ok ? await Promise.all([
+    dashboardRequest("/admin/job-source-companies"), dashboardRequest("/admin/company-suggestions"), dashboardRequest("/admin/job-sync"),
+  ]) : [null, null, null];
+  const syncItems = sync?.ok ? await sync.json() as JobSyncItem[] : null;
   const suggestions = queue?.ok ? await queue.json() as CompanySuggestion[] : null;
   const companies = boards?.ok ? await boards.json() as Company[] : null;
   return <AccountLayout title="Platform operations" description="Account administration and service metrics." wide>
     {access?.status === 403 ? <p>Platform administrator access is required.</p>
-      : access?.ok ? <><AdminWorkspace /><JobSourceCompanies key={companies?.map(({ id }) => id).join(",")} initial={companies} /><CompanySuggestionsQueue initial={suggestions} /></> : <RetryPanel message="Platform access could not be checked." />}
+      : access?.ok ? <><AdminWorkspace /><JobSourceCompanies key={companies?.map(({ id }) => id).join(",")} initial={companies} /><CompanySuggestionsQueue initial={suggestions} /><JobSyncStatus initial={syncItems} /></> : <RetryPanel message="Platform access could not be checked." />}
   </AccountLayout>;
 }

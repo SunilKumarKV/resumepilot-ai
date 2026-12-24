@@ -89,3 +89,58 @@ the link without opening it. The candidate can follow it from their Jobs page.
 
 - [Robots Exclusion Protocol](https://www.rfc-editor.org/rfc/rfc9309)
 - [schema.org JobPosting](https://schema.org/JobPosting)
+
+## Scheduled sync
+
+The Render cron service uses the API Dockerfile and runs every six hours UTC.
+The API and cron share the resumepilot-job-sync environment group. All three
+source flags default to false. Render serializes runs of a single cron job.
+PostgreSQL's per-source advisory lock also prevents overlapping cron, manual,
+or worker runs from polling the same source concurrently.
+
+On another host, schedule the following command from the built repository.
+
+    pnpm --filter @resumepilot/api jobs:sync-all
+
+Use the cron expression 0 */6 * * * with the deployment environment. A GitHub
+Actions deployment workflow can use that same schedule and deploy-time
+credentials. CI tests use synthetic fixtures with real source flags disabled.
+
+[Render cron documentation](https://render.com/docs/cronjobs)
+
+### Intervals and lifecycle
+
+The unified command polls Adzuna first, then company boards, then career pages.
+One source failure does not stop the remaining source attempts. The
+JOB_SYNC_MIN_INTERVAL_MINUTES default is 360 and the minimum is 15.
+Run-now requests use the same source lock and interval. Platform admins can
+explicitly bypass the interval and mass-close guard for a single request. The dashboard reports the
+last attempt and the most recent result. Updated counts represent refreshed
+open listings. Three consecutive failed attempts create an operations audit entry.
+
+A complete snapshot closes previously imported listings missing from the same
+source. Partial results and runs with more pages at the 20-page boundary leave
+omitted listings open. If at least JOB_MASS_CLOSE_MIN_OPEN listings (default
+10, positive integer) were published before the sync, and more than
+JOB_MASS_CLOSE_RATIO (default 0.5, accepted range 0.1–1) would close because they
+were omitted, the run is marked partial and admin sync status shows
+`mass_close_blocked`. Returned listings are still upserted. Explicit provider
+closures and past closing dates still apply. Closed or expired jobs leave live discovery. Recorded
+applications and reports remain readable. JOB_CLOSED_RETENTION_DAYS defaults
+to 90. Cleanup only considers closed provider imports past the retention
+window without application, notification, saved-link, saved-search, career-goal,
+workflow, report, or duplicate references.
+
+### Cross-source duplicates
+
+Deduplication groups exact normalized company, title, and location values and
+checks application host and path plus non-tracking query fields. Available
+posting dates must be within two days. A distinct Adzuna redirect can match
+one unambiguous company posting when the dates and location also support it.
+Company boards and career pages take precedence over Adzuna. Secondary rows
+remain available as alternate links on the primary and are excluded from live
+discovery. Different companies and ambiguous matches stay separate.
+
+Platform admins can read /admin/job-sync/health for jobs.lastSuccessfulSyncAt
+and jobs.openListings. Opening a live provider requires the applicable
+permissions and source flags. The tests use synthetic responses.

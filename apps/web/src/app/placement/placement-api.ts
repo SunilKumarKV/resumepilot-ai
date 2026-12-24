@@ -6,7 +6,7 @@ import type { CampusFields, Job } from "../jobs/job-form";
 
 export type Cell = { id: string; name: string };
 export type Membership = { cell: Cell; role: "student" | "coordinator" };
-export type CampusJob = Job & CampusFields & { cell: Cell | null; provider?: string | null; status: "draft" | "published" | "closed" | "archived" };
+export type CampusJob = Job & CampusFields & { cell: Cell | null; provider?: string | null; alternates?: { provider: string | null; applicationUrl: string | null }[]; status: "draft" | "published" | "closed" | "archived" };
 
 export async function placementRequest(path: string) {
   const jar = await cookies();

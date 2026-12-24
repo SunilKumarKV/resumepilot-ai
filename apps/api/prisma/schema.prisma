@@ -296,6 +296,9 @@ model JobSyncRun {
   provider    String   @db.VarChar(120)
   outcome     String   @db.VarChar(16)
   checked     Int
+  opened      Int      @default(0)
+  updated     Int      @default(0)
+  closed      Int      @default(0)
   errors      String[]
   completedAt DateTime @default(now()) @map("completed_at")
 
@@ -385,6 +388,11 @@ model CampusJob {
   externalId             String? @map("external_id") @db.VarChar(200)
   lastCheckedAt          DateTime? @map("last_checked_at")
 
+  duplicateOfId String? @map("duplicate_of_id") @db.Uuid
+  duplicateOf CampusJob? @relation("ProviderJobDuplicates", fields: [duplicateOfId], references: [id], onDelete: SetNull)
+  alternates CampusJob[] @relation("ProviderJobDuplicates")
+
+  @@index([duplicateOfId])
   @@unique([provider, externalId])
   @@index([cellId, status, updatedAt])
   applications Application[]
