@@ -1,3 +1,4 @@
+import { pruneClosedProviderJobs } from "./closed-job-retention.js";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client.js";
 import { adzunaAdapter } from "./providers/adzuna.js";
@@ -17,7 +18,7 @@ export async function runAllSyncs(db: PrismaClient, env = process.env, log = con
   async function run(source: string, makeAdapter: () => JobSourceAdapter | null) {
     try {
       const adapter = makeAdapter();
-      const result = adapter ? await syncJobSource(db, adapter, new Date(), { minimumIntervalMs }) :
+      const result = adapter ? await syncJobSource(db, { ...adapter, closeMissing: true }, new Date(), { minimumIntervalMs }) :
         { outcome: "skipped", checked: 0 };
       log(JSON.stringify({ source, outcome: result.outcome, checked: result.checked }));
       if (result.outcome === "failed" || result.outcome === "partial") failed = true;
@@ -29,7 +30,10 @@ export async function runAllSyncs(db: PrismaClient, env = process.env, log = con
 
   const adzuna = adzunaAdapter(env);
   if (adzuna) await run(adzuna.source, () => adzuna);
-  if (env.ENABLE_COMPANY_BOARD_SYNC !== "true" && env.ENABLE_CAREER_PAGE_SYNC !== "true") return failed;
+  if (env.ENABLE_COMPANY_BOARD_SYNC !== "true" && env.ENABLE_CAREER_PAGE_SYNC !== "true") {
+    if (adzuna) await pruneClosedProviderJobs(db, new Date(), env);
+    return failed;
+  }
 
   const companies = await db.jobSourceCompany.findMany({ where: { enabled: true }, orderBy: { id: "asc" } });
   for (const company of companies.filter(({ provider }) => provider !== "career_page")) {
@@ -38,6 +42,7 @@ export async function runAllSyncs(db: PrismaClient, env = process.env, log = con
   for (const company of companies.filter(({ provider }) => provider === "career_page")) {
     await run(`company:${company.id}`, () => careerPageAdapter(company, env));
   }
+  await pruneClosedProviderJobs(db, new Date(), env);
   return failed;
 }
 
