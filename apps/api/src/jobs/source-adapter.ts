@@ -19,6 +19,8 @@ export type SourceBatch = {
 /** A server-side adapter for a feed approved for ingestion and republication. */
 export interface JobSourceAdapter {
   readonly source: string;
+  readonly registrySlug?: string;
+  readonly closeMissing?: boolean;
   readonly pageTimeoutMs?: number;
   readonly syncDeadlineMs?: number;
   check(signal: AbortSignal, cursor?: string): Promise<SourceBatch>;

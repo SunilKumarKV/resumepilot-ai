@@ -19,6 +19,8 @@ const policies = {
   resend: [20, 3, 900],
   account: [40, 12, 60],
   feedback: [30, 5, 900],
+  companySuggestion: [20, 5, 3600],
+  savedExternalJob: [120, 60, 60],
   upload: [60, 30, 60],
   ai: [120, 40, 60],
 } as const;

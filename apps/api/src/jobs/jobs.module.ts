@@ -17,6 +17,9 @@ import { validate } from "../accounts/validation.js";
 import { DatabaseModule, DatabaseService } from "../database/database.module.js";
 import { privateJobInput } from "./job-input.js";
 
+import { CompanySuggestionsController } from "./company-suggestions.js";
+import { SavedExternalJobsController } from "./saved-external-jobs.js";
+
 const uuid = z.uuid();
 const listingFields = { id: true, title: true, company: true, location: true, minimumExperienceYears: true } as const;
 const privateListing = { ...listingFields, practice: true } as const;
@@ -170,6 +173,6 @@ class JobCatalogController {
 @Module({
   imports: [UploadScanModule, AccountsModule, DatabaseModule, AnalysisModule],
   providers: [UploadLimitInterceptor],
-  controllers: [JobsController, JobCatalogController],
+  controllers: [JobsController, JobCatalogController, SavedExternalJobsController, CompanySuggestionsController],
 })
 export class JobsModule {}

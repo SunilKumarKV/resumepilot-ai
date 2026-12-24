@@ -50,3 +50,42 @@ fetch deadline for database work. SmartRecruiters requests
 100 listings per page and loads up to four posting details at a time. When
 detail requests fail, listings with a usable title and application link can
 still be imported from the list response.
+
+## Career-page sources and saved links
+
+In **Platform operations → Company job boards**, choose `career_page` and enter
+the exact HTTPS listing or career-page URL. Record the permission basis and
+note, then enable the board. Changing a page URL requires disabling the board
+first and recording a new permission decision. Use the same disable and purge
+process described above. A successful full scan closes postings absent from
+that URL. A blocked, failed, or incomplete read leaves earlier postings open.
+
+Set `ENABLE_CAREER_PAGE_SYNC=true` to activate these sources. It defaults to
+`false`. Set `PUBLIC_SITE_URL` to the public HTTPS site origin used as contact
+information in the `ResumePilotBot/1.0` user agent. Run
+`pnpm --filter @resumepilot/api jobs:sync-company-boards` after building the API.
+The reader makes one page request per registry entry per run, subject to a
+15-second budget and a 1 MiB cap per response. It follows up to three redirects
+on the same origin and applies the URL and robots rules to each destination.
+The reader checks `robots.txt` first and caches the rules for the run. A 404
+or 410 means no rules were published. Other failures block the page read.
+
+The reader extracts only schema.org JobPosting JSON-LD, including entries in
+arrays and `@graph`. It stores a short excerpt and explicitly evidenced skills.
+Job links and page requests use HTTPS. The transport validates all DNS answers
+and pins a public IP for the connection while retaining TLS hostname verification.
+LinkedIn, Naukri, Indeed, Glassdoor, AmbitionBox, and their known aliases,
+country variants and subdomains are blocked for job-page ingestion. This keeps
+those sources outside the project's permitted ingestion scope.
+
+Candidates can submit a career-page suggestion from **Jobs**. The queue accepts
+one suggestion per normalized host. Approval in **Platform operations** creates
+a disabled board. The administrator must record a permission basis and note
+before enabling it. Submission does not retrieve the page.
+
+Saved external jobs are private links and user-entered fields. This applies to
+links from the denied platforms and all other websites. The server stores
+the link without opening it. The candidate can follow it from their Jobs page.
+
+- [Robots Exclusion Protocol](https://www.rfc-editor.org/rfc/rfc9309)
+- [schema.org JobPosting](https://schema.org/JobPosting)

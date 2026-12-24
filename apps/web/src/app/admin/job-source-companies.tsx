@@ -6,7 +6,7 @@ import { inputClass } from "../../components/form-feedback";
 
 export type Company = { id: string; provider: string; slug: string; displayName: string; enabled: boolean; lastSyncStatus: string | null; lastSyncAt: string | null; permissionBasis: string | null; permissionNote: string };
 const endpoint = "/api/admin/job-source-companies";
-const providers = ["greenhouse", "lever", "ashby", "smartrecruiters", "recruitee"];
+const providers = ["greenhouse", "lever", "ashby", "smartrecruiters", "recruitee", "career_page"];
 
 export function JobSourceCompanies({ initial }: { initial: Company[] | null }) {
   const [companies, setCompanies] = useState(initial);
@@ -50,7 +50,7 @@ export function JobSourceCompanies({ initial }: { initial: Company[] | null }) {
     <h2 id="company-boards" className="text-xl font-semibold">Company job boards</h2>
     <form className="grid max-w-xl gap-3" onSubmit={(event) => void add(event)}>
       <label>Provider<select className={inputClass} name="provider">{providers.map((provider) => <option key={provider}>{provider}</option>)}</select></label>
-      <label>Board slug<input className={inputClass} name="slug" required pattern="[A-Za-z0-9][A-Za-z0-9_\x2d]*" maxLength={80} /></label>
+      <label>Board slug or career-page URL<input className={inputClass} name="slug" required maxLength={2048} /></label>
       <label>Company name<input className={inputClass} name="displayName" required maxLength={120} /></label>
       <label>Notes<textarea className={inputClass} name="notes" maxLength={500} /></label>
       <Button type="submit" disabled={busy}>Add disabled board</Button>
@@ -62,6 +62,13 @@ export function JobSourceCompanies({ initial }: { initial: Company[] | null }) {
       <p className="wrap-anywhere"><strong>{company.displayName}</strong> · {company.provider}/{company.slug}</p>
       <p>{company.enabled ? "Enabled" : "Disabled"} · {company.lastSyncStatus ?? "Awaiting first sync"} {company.lastSyncAt && <time dateTime={company.lastSyncAt}>{company.lastSyncAt}</time>}</p>
       <div className="flex flex-wrap gap-2">
+        {company.provider === "career_page" && !company.enabled && <form className="grid gap-2" onSubmit={(event) => {
+          event.preventDefault();
+          void change("PATCH", `/${company.id}/url`, Object.fromEntries(new FormData(event.currentTarget)));
+        }}>
+          <label>Career-page URL<input className={inputClass} name="url" type="url" required maxLength={2048} defaultValue={company.slug} /></label>
+          <Button type="submit" variant="secondary" disabled={busy}>Update URL</Button>
+        </form>}
         {company.enabled ? <Button variant="secondary" disabled={busy} onClick={() => void change("PATCH", `/${company.id}`, { enabled: false })}>Disable</Button> :
           <form className="grid gap-2" onSubmit={(event) => {
             event.preventDefault();
