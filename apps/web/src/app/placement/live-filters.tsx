@@ -1,6 +1,6 @@
 import { buttonClass, inputClass } from "../../components/form-feedback";
 
-export const filterKeys = ["q", "roles", "location", "workMode", "employmentType", "experience", "postedSince"] as const;
+export const filterKeys = ["q", "roles", "location", "workMode", "employmentType", "experience", "postedSince", "postedWithin", "company", "source"] as const;
 export type Filters = Partial<Record<typeof filterKeys[number], string>>;
 
 export function readFilters(query: Record<string, string | string[] | undefined>): Filters {
@@ -11,7 +11,7 @@ export function LiveFilters({ filters, roles = false, hybrid }: { filters: Filte
   const inputs = [
     ["q", "Search title, company, or skills"],
     ...(roles ? [["roles", "Preferred roles"]] : []),
-    ["location", "Location"], ["workMode", "Work mode"], ["employmentType", "Employment type"],
+    ["location", "Location"], ["company", "Company"], ["workMode", "Work mode"], ["employmentType", "Employment type"],
   ] as const;
   return (
     <fieldset className="mt-3 grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-2">
@@ -28,6 +28,20 @@ export function LiveFilters({ filters, roles = false, hybrid }: { filters: Filte
       </label>
       <label className="text-sm font-medium">Posted on or after
         <input type="date" name="postedSince" className={inputClass} defaultValue={filters.postedSince} />
+      </label>
+      <label className="text-sm font-medium">Posted within
+        <select name="postedWithin" className={inputClass} defaultValue={filters.postedWithin ?? ""}>
+          <option value="">Any date</option><option value="24h">24 hours (UTC date)</option>
+          <option value="7d">7 days</option><option value="30d">30 days</option>
+        </select>
+      </label>
+      <label className="text-sm font-medium">Source
+        <select name="source" className={inputClass} defaultValue={filters.source ?? ""}>
+          <option value="">All sources</option><option value="provider">Synced providers</option><option value="campus">Campus</option>
+          <option value="adzuna">Adzuna</option><option value="greenhouse">Greenhouse</option><option value="lever">Lever</option>
+          <option value="ashby">Ashby</option><option value="smartrecruiters">SmartRecruiters</option>
+          <option value="recruitee">Recruitee</option><option value="career_page">Company career pages</option>
+        </select>
       </label>
       <p className="text-sm text-ink-muted sm:col-span-2">Use semicolons to search for any of several values within a filter.</p>
       {hybrid !== undefined && <label className="flex items-start gap-2 text-sm sm:col-span-2">

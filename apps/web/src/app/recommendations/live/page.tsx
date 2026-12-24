@@ -45,7 +45,8 @@ export default async function LiveRecommendationsPage({ searchParams }: {
   };
   const resumeId = typeof query.resumeId === "string" ? query.resumeId : "";
   const page = typeof query.page === "string" ? query.page : "1";
-  const params = { ...filters, resumeId };
+  const sort = query.sort === "newest" ? "newest" : "match";
+  const params = { ...filters, resumeId, sort };
   const result = resumeId ? await placementRequest(`/live-recommendations?${new URLSearchParams({ ...params, page })}`) : undefined;
   const data: Results | undefined = result?.ok ? await result.json() : undefined;
 
@@ -59,6 +60,11 @@ export default async function LiveRecommendationsPage({ searchParams }: {
           <select name="resumeId" required className={inputClass} defaultValue={resumeId}>
             <option value="">Choose a resume</option>
             {resumes.map(({ id, fileName }) => <option key={id} value={id}>{fileName}</option>)}
+          </select>
+        </label>
+        <label className="font-medium">Sort results
+          <select name="sort" className={inputClass} defaultValue={sort}>
+            <option value="match">Best match</option><option value="newest">Newest</option>
           </select>
         </label>
         <LiveFilters filters={filters} roles />

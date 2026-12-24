@@ -15,6 +15,8 @@ import { detailFields } from "../jobs/jobs.module.js";
 import { asCoordinator, campusJobWhere, placementId, utcDay } from "./access.js";
 
 import { RateLimit } from "../accounts/attempt-limit.js";
+import { effectiveProfile, jobFields, ownedResume } from "../matching/comparison.js";
+import { scoreMatch } from "../matching/score.js";
 import { SemanticSearch } from "../semantic/search.js";
 
 const campusFields = {
@@ -23,7 +25,12 @@ const campusFields = {
   cell: { select: { id: true, name: true } } } as const;
 const liveCampusFields = () => ({ ...campusFields, alternates: liveAlternates() });
 const statusInput = z.strictObject({ status: z.enum(["published", "closed", "archived"]) });
+const page = z.string().regex(/^[1-9]\d{0,3}$/).transform(Number);
+const limit = z.string().regex(/^(?:[1-9]|[1-4]\d|50)$/).transform(Number);
 const pageInput = liveFilters.extend({ after: z.uuid().optional() });
+const discoveryInput = pageInput.extend({
+  page: page.optional(), limit: limit.optional(), sort: z.enum(["newest", "match"]).optional(), resumeId: z.uuid().optional(),
+}).refine(({ sort, resumeId }) => sort !== "match" || Boolean(resumeId));
 const missingJob = () => new NotFoundException("Campus listing not found.");
 
 @Controller()
@@ -44,8 +51,30 @@ export class CampusJobsController {
   @Get("live-jobs")
   @Header("Cache-Control", "private, no-store")
   async discover(@Req() request: SessionRequest, @Query() query: unknown) {
-    const { after, ...filters } = validate(pageInput, query);
-    return this.keyword(request.candidate.id, filters, after);
+    const { after, page, limit, sort, resumeId, ...filters } = validate(discoveryInput, query);
+    if (after || (page === undefined && limit === undefined && sort === undefined)) return this.keyword(request.candidate.id, filters, after);
+    const userId = request.candidate.id;
+    const where = await filteredCampusJobs(this.db, userId, filters);
+    const orderBy = [{ postingDate: { sort: "desc" as const, nulls: "last" as const } }, { id: "asc" as const }];
+    const currentPage = page ?? 1;
+    const size = limit ?? 12;
+    const start = (currentPage - 1) * size;
+    let rows;
+    if (sort === "match" && resumeId) {
+      const resume = await ownedResume(this.db, resumeId, userId);
+      if (!resume || resume.archivedAt || resume.builderDraft) throw new NotFoundException("Reviewed resume not found.");
+      const { profile } = effectiveProfile(resume.analysis);
+      const candidates = await this.db.campusJob.findMany({ where, orderBy, select: { id: true, ...jobFields } });
+      const ids = candidates.map((job) => ({ id: job.id, score: scoreMatch(profile, job).unroundedScore ?? -1 }))
+        .sort((left, right) => right.score - left.score).slice(start, start + size + 1).map(({ id }) => id);
+      const details = await this.db.campusJob.findMany({ where: { ...where, id: { in: ids } }, select: liveCampusFields() });
+      const byId = new Map(details.map((job) => [job.id, job]));
+      rows = ids.flatMap((id) => byId.get(id) ?? []);
+    } else {
+      rows = await this.db.campusJob.findMany({ where, orderBy, skip: start, take: size + 1, select: liveCampusFields() });
+    }
+    return { listings: await presentLiveJobs(this.db, rows.slice(0, size)), next: null,
+      nextPage: rows.length > size && currentPage < 9999 ? currentPage + 1 : null };
   }
 
   private async keyword(userId: string, filters: LiveFilters, after?: string) {

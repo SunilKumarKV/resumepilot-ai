@@ -16,6 +16,7 @@ const preferences = {
 } as const;
 const querySchema = liveFilters.extend({
   resumeId: z.uuid(),
+  sort: z.enum(["newest", "match"]).optional(),
   page: z.string().regex(/^[1-9]\d{0,4}$/).transform(Number).optional(),
 });
 const pageSize = 12;
@@ -44,7 +45,7 @@ export class LiveRecommendationsController {
   @Get()
   @Header("Cache-Control", "private, no-store")
   async list(@Req() request: SessionRequest, @Query() query: unknown) {
-    const { resumeId, page = 1, ...filters } = validate(querySchema, query);
+    const { resumeId, page = 1, sort = "match", ...filters } = validate(querySchema, query);
     const userId = request.candidate.id;
     return this.db.$transaction(async (db) => {
       const resume = await ownedResume(db, resumeId, userId);
@@ -61,7 +62,7 @@ export class LiveRecommendationsController {
         db.careerProfile.findUniqueOrThrow({ where: { userId }, select: preferences }),
       ]);
       const ranked = scoreListings(profile, listings).sort((a, b) =>
-        b.unroundedScore - a.unroundedScore ||
+        (sort === "match" ? b.unroundedScore - a.unroundedScore : 0) ||
         (b.listing.postingDate?.getTime() ?? -Infinity) - (a.listing.postingDate?.getTime() ?? -Infinity) ||
         a.id.localeCompare(b.id),
       );

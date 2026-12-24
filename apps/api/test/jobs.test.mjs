@@ -317,3 +317,34 @@ test("production hides previously seeded practice jobs, copies and fixture impor
     await database.campusJob.delete({ where: { id: synthetic.id } });
   }
 });
+
+test("live discovery validates filters and paginates newest eligible matches", async (t) => {
+  const { database, request, candidate } = await startApp(t);
+  const cookie = await candidate();
+  const company = `Harbor ${randomUUID()}`.slice(0, 42);
+  const fields = { company, provider: "Adzuna:gb", description: "Fixture", location: "New York",
+    employmentType: "Full-time", workMode: "Hybrid", status: "published" };
+  const today = new Date(new Date().toISOString().slice(0, 10));
+  const yesterday = new Date(+today - 86_400_000);
+  const newer = await database.campusJob.create({ data: { ...fields, title: "Newer", postingDate: today, externalId: randomUUID() } });
+  const older = await database.campusJob.create({ data: { ...fields, title: "Older", postingDate: yesterday, externalId: randomUUID() } });
+  await database.campusJob.createMany({ data: [
+    { ...fields, title: "Closed", status: "closed", postingDate: today, externalId: randomUUID() },
+    { ...fields, title: "Duplicate", duplicateOfId: newer.id, postingDate: today, externalId: randomUUID() },
+    { ...fields, title: "Other work mode", workMode: "Remote", postingDate: today, externalId: randomUUID() },
+  ] });
+  t.after(() => database.campusJob.deleteMany({ where: { company } }));
+  const filters = new URLSearchParams({ company: company.toLowerCase(), location: "York", workMode: "Hybrid",
+    employmentType: "Full-time", source: "adzuna", postedWithin: "7d", limit: "1" });
+  const first = await request(`/live-jobs?${filters}`, { cookie });
+  assert.equal(first.status, 200);
+  const result = await first.json();
+  assert.deepEqual(result.listings.map(({ id }) => id), [newer.id]);
+  assert.equal(result.nextPage, 2);
+  const second = await (await request(`/live-jobs?${filters}&page=2`, { cookie })).json();
+  assert.deepEqual(second.listings.map(({ id }) => id), [older.id]);
+  assert.equal(second.nextPage, null);
+  for (const invalid of ["limit=51", "postedWithin=year", "source=invalid", "sort=match", "page=-1", "extra=1"]) {
+    assert.equal((await request(`/live-jobs?${invalid}`, { cookie })).status, 400, invalid);
+  }
+});

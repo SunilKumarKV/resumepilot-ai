@@ -25,10 +25,11 @@ export default async function PlacementPage({ searchParams }: { searchParams: Pr
   const params = new URLSearchParams(filters);
   const cursor = typeof query.after === "string" ? query.after : undefined;
   const hybrid = query.mode === "hybrid";
-  const page = hybrid && typeof query.page === "string" && /^[1-9]\d{0,2}$/.test(query.page) ? Number(query.page) : 1;
+  const page = typeof query.page === "string" && /^[1-9]\d{0,3}$/.test(query.page) ? Number(query.page) : 1;
   const first = new URLSearchParams({ ...filters, ...(hybrid && { mode: "hybrid" }) }).toString();
   if (cursor) params.set("after", cursor);
-  if (hybrid && page > 1) params.set("page", String(page));
+  if (!hybrid) params.set("sort", "newest");
+  if (page > 1) params.set("page", String(page));
   const [memberships, listings, searches] = await Promise.all([
     placementRequest("/placement/memberships"), placementRequest(`/live-jobs${hybrid ? "/hybrid" : ""}?${params}`), placementRequest("/saved-job-searches"),
   ]);
@@ -67,7 +68,7 @@ export default async function PlacementPage({ searchParams }: { searchParams: Pr
       <nav aria-label="Live jobs pages" className="mt-3 flex gap-4">
         {(cursor || page > 1) && <Link className={linkClass} href={`/placement?${first}#live-jobs`}>First page</Link>}
         {next && <Link className={linkClass} href={`/placement?${new URLSearchParams({ ...filters, ...(hybrid && { mode: "hybrid" }), after: next })}#live-jobs`}>Next page</Link>}
-        {nextPage && <Link className={linkClass} href={`/placement?${new URLSearchParams({ ...filters, mode: "hybrid", page: String(nextPage) })}#live-jobs`}>Next page</Link>}
+        {nextPage && <Link className={linkClass} href={`/placement?${new URLSearchParams({ ...filters, ...(hybrid && { mode: "hybrid" }), page: String(nextPage) })}#live-jobs`}>Next page</Link>}
       </nav>
     </AccountLayout>
   );
