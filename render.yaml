@@ -10,6 +10,7 @@ services:
     healthCheckPath: /ready
     preDeployCommand: pnpm --filter @resumepilot/api db:deploy
     envVars:
+      - fromGroup: resumepilot-job-sync
       - key: AI_PROVIDER
         value: fake
       - key: WEB_ORIGIN
@@ -18,6 +19,33 @@ services:
         fromDatabase:
           name: resumepilot-staging-db
           property: connectionString
+
+  - type: cron
+    name: resumepilot-staging-job-sync
+    runtime: docker
+    region: oregon
+    plan: starter
+    schedule: "0 */6 * * *"
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    dockerCommand: pnpm --filter @resumepilot/api jobs:sync-all
+    autoDeployTrigger: 'off'
+    envVars:
+      - fromGroup: resumepilot-job-sync
+      - key: DATABASE_URL
+        fromDatabase:
+          name: resumepilot-staging-db
+          property: connectionString
+
+envVarGroups:
+  - name: resumepilot-job-sync
+    envVars:
+      - key: ENABLE_COMPANY_BOARD_SYNC
+        value: "false"
+      - key: ENABLE_ADZUNA_SYNC
+        value: "false"
+      - key: ENABLE_CAREER_PAGE_SYNC
+        value: "false"
 
 databases:
   - name: resumepilot-staging-db

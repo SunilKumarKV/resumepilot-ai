@@ -19,3 +19,14 @@ test("minimum interval is checked after taking the source lock, before calling t
   assert.equal((await syncJobSource(db, adapter, new Date(), { minimumIntervalMs: 900_000 })).outcome, "skipped");
   assert.deepEqual(calls, ["lock", "latest"]);
 });
+
+test("an overlapping sync that cannot acquire the advisory lock never polls", async () => {
+  const db = { $transaction: (callback) => callback({
+    $queryRaw: async (sql, key) => {
+      assert.match(sql.join(""), /pg_try_advisory_xact_lock/);
+      assert.equal(key, "job-source:safe-source");
+      return [{ locked: false }];
+    },
+  }) };
+  assert.equal((await syncJobSource(db, { source: "safe-source", check: () => assert.fail("Provider was called") })).outcome, "busy");
+});

@@ -89,3 +89,21 @@ the link without opening it. The candidate can follow it from their Jobs page.
 
 - [Robots Exclusion Protocol](https://www.rfc-editor.org/rfc/rfc9309)
 - [schema.org JobPosting](https://schema.org/JobPosting)
+
+## Scheduled sync
+
+The Render cron service uses the API Dockerfile and runs every six hours UTC.
+The API and cron share the resumepilot-job-sync environment group. All three
+source flags default to false. Render serializes runs of a single cron job.
+PostgreSQL's per-source advisory lock also prevents overlapping cron, manual,
+or worker runs from polling the same source concurrently.
+
+On another host, schedule the following command from the built repository.
+
+    pnpm --filter @resumepilot/api jobs:sync-all
+
+Use the cron expression 0 */6 * * * with the deployment environment. A GitHub
+Actions deployment workflow can use that same schedule and deploy-time
+credentials. CI tests use synthetic fixtures with real source flags disabled.
+
+[Render cron documentation](https://render.com/docs/cronjobs)
