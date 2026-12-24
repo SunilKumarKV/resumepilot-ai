@@ -279,3 +279,41 @@ test("manual save and document preview remain available with AI disabled", async
   assert.equal((await request("/jobs/extract-document", { method: "POST", cookie: owner, body: data })).status, 200);
   assert.equal((await request("/jobs", { method: "POST", cookie: owner, body: posting })).status, 201);
 });
+
+test("production hides previously seeded practice jobs, copies and fixture imports from discovery and direct access", async (t) => {
+  const { database, request, candidate } = await startApp(t, "fake");
+  await seedJobCatalog(database);
+  const cookie = await candidate();
+  const [practice] = await database.catalogJob.findMany({ take: 1 });
+  const copy = await request(`/job-catalog/${practice.id}/copy`, { method: "POST", cookie });
+  assert.equal(copy.status, 201);
+  const { id: privateCopyId } = await copy.json();
+  const synthetic = await database.campusJob.create({ data: {
+    title: "Synthetic discovery fixture", description: "Fixture", status: "published",
+    provider: "Synthetic feed", externalId: randomUUID(), requiredSkills: [], preferredSkills: [],
+  } });
+  const previous = { NODE_ENV: process.env.NODE_ENV, SHOW_PRACTICE_JOBS: process.env.SHOW_PRACTICE_JOBS };
+  process.env.NODE_ENV = "production";
+  delete process.env.SHOW_PRACTICE_JOBS;
+  try {
+    await seedJobCatalog({ $transaction() { assert.fail("Production cannot seed the practice catalog"); } });
+    for (const path of [`/job-catalog/${practice.id}`, `/jobs/${privateCopyId}`, `/live-jobs/${synthetic.id}`]) {
+      assert.equal((await request(path, { cookie })).status, 404, path);
+    }
+    assert.equal((await request(`/job-catalog/${practice.id}/copy`, { cookie, method: "POST" })).status, 404);
+    assert.deepEqual(await (await request("/job-catalog", { cookie })).json(), []);
+    assert.ok(!(await (await request("/jobs", { cookie })).json()).some(({ id }) => id === privateCopyId));
+    assert.ok(!(await (await request("/campus-jobs", { cookie })).json()).some(({ id }) => id === synthetic.id));
+    assert.deepEqual((await (await request("/live-jobs?q=Synthetic%20discovery%20fixture", { cookie })).json()).listings, []);
+    process.env.SHOW_PRACTICE_JOBS = "true";
+    const restored = await request(`/job-catalog/${practice.id}`, { cookie });
+    assert.equal(restored.status, 200);
+    assert.equal((await restored.json()).sourceKind, "practice");
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    await database.campusJob.delete({ where: { id: synthetic.id } });
+  }
+});

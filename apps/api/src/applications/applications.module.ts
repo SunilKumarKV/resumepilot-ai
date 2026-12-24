@@ -1,3 +1,4 @@
+import { showPracticeJobs } from "../jobs/job-source-kind.js";
 import {
   BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, HttpCode, Inject,
   Module, NotFoundException, Param, Patch, Post, Req, UseGuards,
@@ -128,8 +129,8 @@ class ApplicationsController {
             where: { id: jobId, ...campusJobWhere(userId) }, select: { ...jobFields, provider: true, cell: { select: { name: true } } },
           }) : null;
           const job = jobSource === "campus" ? campus
-            : jobSource === "sample" ? await transaction.catalogJob.findUnique({ where: { id: jobId }, select: jobFields })
-              : await transaction.jobDescription.findUnique({ where: { id: jobId, userId }, select: { ...jobFields, practice: true } });
+            : jobSource === "sample" ? (showPracticeJobs() ? await transaction.catalogJob.findUnique({ where: { id: jobId }, select: jobFields }) : null)
+              : await transaction.jobDescription.findUnique({ where: { id: jobId, userId, ...(!showPracticeJobs() && { practice: false }) }, select: { ...jobFields, practice: true } });
           if (!job) throw new NotFoundException("Job not found.");
           const sample = jobSource === "sample" || ("practice" in job && job.practice === true);
           const campusName = campus?.cell?.name ?? null;

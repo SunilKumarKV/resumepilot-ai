@@ -1,3 +1,4 @@
+import { withLiveSourceKind } from "../jobs/job-source-kind.js";
 import {
   BadRequestException, Body, Controller, Get, Header, Inject, NotFoundException, Param, Patch, Post, Put, Query, Req, UseGuards,
 } from "@nestjs/common";
@@ -42,7 +43,7 @@ export class CampusJobsController {
     return this.db.campusJob.findMany({
       where: { ...campusJobWhere(request.candidate.id), duplicateOfId: null }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
       select: liveCampusFields,
-    });
+    }).then((jobs) => jobs.map(withLiveSourceKind));
   }
 
   @Get("live-jobs")
@@ -59,7 +60,7 @@ export class CampusJobsController {
       where: { ...scope, ...(after && { id: { gt: after } }) },
       orderBy: { id: "asc" }, take: size + 1, select: liveCampusFields,
     });
-    return { listings: rows.slice(0, size), next: rows.length > size ? rows[size - 1].id : null };
+    return { listings: rows.slice(0, size).map(withLiveSourceKind), next: rows.length > size ? rows[size - 1].id : null };
   }
 
   @Get("live-jobs/hybrid")
@@ -76,7 +77,7 @@ export class CampusJobsController {
       if (!rows) return null;
       const ids = rows.slice(0, size).map(({ id }) => id);
       const listings = await tx.campusJob.findMany({ where: { id: { in: ids } }, select: liveCampusFields });
-      const byId = new Map(listings.map((job) => [job.id, job]));
+      const byId = new Map(listings.map((job) => [job.id, withLiveSourceKind(job)]));
       return { mode: "hybrid", listings: ids.flatMap((id) => byId.get(id) ?? []), next: null,
         nextPage: rows.length > size && (page ?? 1) < 999 ? (page ?? 1) + 1 : null };
     });
@@ -93,7 +94,7 @@ export class CampusJobsController {
       where: { id, ...campusJobWhere(request.candidate.id) }, select: liveCampusFields,
     });
     if (!job) throw missingJob();
-    return job;
+    return withLiveSourceKind(job);
   }
 
   @Get("placement/cells/:cellId/jobs")
@@ -105,7 +106,7 @@ export class CampusJobsController {
       });
       return tx.campusJob.findMany({
         where: { cellId }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], select: campusFields,
-      });
+      }).then((jobs) => jobs.map(withLiveSourceKind));
     });
   }
 
@@ -115,7 +116,7 @@ export class CampusJobsController {
   create(@Req() request: SessionRequest, @Param("cellId") cellId: string, @Body() body: unknown) {
     return asCoordinator(this.db, cellId, request.candidate.id, (tx) => tx.campusJob.create({
       data: { ...validate(campusJobInput, body), cellId }, select: campusFields,
-    }));
+    }).then(withLiveSourceKind));
   }
 
   @Put("placement/cells/:cellId/jobs/:id")
@@ -127,7 +128,7 @@ export class CampusJobsController {
         where: { id: placementId(id), cellId }, data: validate(campusJobInput, body), select: campusFields,
       });
       if (!job) throw missingJob();
-      return job;
+      return withLiveSourceKind(job);
     });
   }
 
@@ -147,7 +148,7 @@ export class CampusJobsController {
         where, data: { status }, select: campusFields,
       });
       if (!job) throw missingJob();
-      return job;
+      return withLiveSourceKind(job);
     });
   }
 }

@@ -1,3 +1,4 @@
+import { showPracticeJobs } from "../jobs/job-source-kind.js";
 import { UploadScan, UploadScanModule } from "../resumes/document-scanner.js";
 import {
   Body, Controller, Delete, Get, Header, HttpCode, Inject, Module,
@@ -81,7 +82,7 @@ class JobsController {
   @Header("Cache-Control", "private, no-store")
   list(@Req() request: SessionRequest) {
     return this.db.jobDescription.findMany({
-      where: { userId: request.candidate.id },
+      where: { userId: request.candidate.id, ...(!showPracticeJobs() && { practice: false }) },
       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
       select: privateListing,
     });
@@ -91,7 +92,7 @@ class JobsController {
   @Header("Cache-Control", "private, no-store")
   async detail(@Req() request: SessionRequest, @Param("id") id: string) {
     const job = await this.db.jobDescription.findUnique({
-      where: { id: parseId(id), userId: request.candidate.id },
+      where: { id: parseId(id), userId: request.candidate.id, ...(!showPracticeJobs() && { practice: false }) },
       select: privateDetail,
     });
     if (!job) throw new NotFoundException("Job description not found.");
@@ -131,7 +132,7 @@ class JobsController {
   @Header("Cache-Control", "private, no-store")
   async remove(@Req() request: SessionRequest, @Param("id") id: string) {
     const { count } = await this.db.jobDescription.deleteMany({
-      where: { id: parseId(id), userId: request.candidate.id },
+      where: { id: parseId(id), userId: request.candidate.id, ...(!showPracticeJobs() && { practice: false }) },
     });
     if (!count) throw new NotFoundException("Job description not found.");
   }
@@ -145,22 +146,25 @@ class JobCatalogController {
   @Get()
   @Header("Cache-Control", "private, no-store")
   async list() {
+    if (!showPracticeJobs()) return [];
     const jobs = await this.db.catalogJob.findMany({ orderBy: { title: "asc" }, select: listingFields });
-    return jobs.map((job) => ({ ...job, sample: true }));
+    return jobs.map((job) => ({ ...job, sample: true, sourceKind: "practice" as const }));
   }
 
   @Get(":id")
   @Header("Cache-Control", "private, no-store")
   async detail(@Param("id") id: string) {
+    if (!showPracticeJobs()) throw new NotFoundException("Sample job not found.");
     const job = await this.db.catalogJob.findUnique({ where: { id: parseId(id) }, select: detailFields });
     if (!job) throw new NotFoundException("Sample job not found.");
-    return { ...job, sample: true };
+    return { ...job, sample: true, sourceKind: "practice" as const };
   }
 
   @Post(":id/copy")
   @UseGuards(OriginGuard)
   @Header("Cache-Control", "private, no-store")
   async copy(@Req() request: SessionRequest, @Param("id") id: string) {
+    if (!showPracticeJobs()) throw new NotFoundException("Sample job not found.");
     const source = await this.db.catalogJob.findUnique({ where: { id: parseId(id) }, select: contentFields });
     if (!source) throw new NotFoundException("Sample job not found.");
     return this.db.jobDescription.create({
