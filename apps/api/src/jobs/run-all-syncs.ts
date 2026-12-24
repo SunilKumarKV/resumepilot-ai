@@ -1,3 +1,4 @@
+import { reconcileProviderDuplicates } from "./provider-deduplication.js";
 import { pruneClosedProviderJobs } from "./closed-job-retention.js";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client.js";
@@ -31,7 +32,10 @@ export async function runAllSyncs(db: PrismaClient, env = process.env, log = con
   const adzuna = adzunaAdapter(env);
   if (adzuna) await run(adzuna.source, () => adzuna);
   if (env.ENABLE_COMPANY_BOARD_SYNC !== "true" && env.ENABLE_CAREER_PAGE_SYNC !== "true") {
-    if (adzuna) await pruneClosedProviderJobs(db, new Date(), env);
+    if (adzuna) {
+      await reconcileProviderDuplicates(db);
+      await pruneClosedProviderJobs(db, new Date(), env);
+    }
     return failed;
   }
 
@@ -42,6 +46,7 @@ export async function runAllSyncs(db: PrismaClient, env = process.env, log = con
   for (const company of companies.filter(({ provider }) => provider === "career_page")) {
     await run(`company:${company.id}`, () => careerPageAdapter(company, env));
   }
+  await reconcileProviderDuplicates(db);
   await pruneClosedProviderJobs(db, new Date(), env);
   return failed;
 }

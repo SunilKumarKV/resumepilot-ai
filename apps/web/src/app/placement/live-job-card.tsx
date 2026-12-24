@@ -28,6 +28,13 @@ export function LiveJobCard({ job }: { job: CampusJob }) {
       <Link className={linkClass} href={`/compare/workspace?jobId=${id}`}>Compare alongside other jobs</Link>
       {applicationUrl && <a className={linkClass} href={applicationUrl} target="_blank" rel="noopener noreferrer">{companyBoard ? `View full posting on ${company || "the company site"}` : "Apply on source"}</a>}
     </div>
+    {!!job.alternates?.length && <ul aria-label="Alternate posting links" className="space-y-1">
+      {job.alternates.map(({ applicationUrl, provider: source }, index) => applicationUrl && <li key={`${applicationUrl}-${index}`}>
+        <a className={linkClass} href={applicationUrl} target="_blank" rel="noopener noreferrer">
+          {source?.startsWith("Adzuna:") ? "Adzuna" : "Alternate company posting"}
+        </a>
+      </li>)}
+    </ul>}
     <TrackApplication jobId={id} jobSource="campus" />
   </>;
 }

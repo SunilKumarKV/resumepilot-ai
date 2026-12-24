@@ -385,6 +385,11 @@ model CampusJob {
   externalId             String? @map("external_id") @db.VarChar(200)
   lastCheckedAt          DateTime? @map("last_checked_at")
 
+  duplicateOfId String? @map("duplicate_of_id") @db.Uuid
+  duplicateOf CampusJob? @relation("ProviderJobDuplicates", fields: [duplicateOfId], references: [id], onDelete: SetNull)
+  alternates CampusJob[] @relation("ProviderJobDuplicates")
+
+  @@index([duplicateOfId])
   @@unique([provider, externalId])
   @@index([cellId, status, updatedAt])
   applications Application[]

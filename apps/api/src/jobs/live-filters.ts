@@ -55,5 +55,5 @@ export async function filteredCampusJobs(db: Prisma.TransactionClient, userId: s
   if (experience === "unspecified") and.push({ minimumExperienceYears: null });
   if (postedSince) and.push({ postingDate: { gte: new Date(`${postedSince}T00:00:00Z`) } });
   const visible = campusJobWhere(userId, now);
-  return { ...visible, AND: [...visible.AND, ...and] };
+  return { ...visible, duplicateOfId: null, AND: [...visible.AND, ...and] };
 }
