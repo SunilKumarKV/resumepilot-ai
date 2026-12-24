@@ -70,6 +70,7 @@ async function currentListings(db: Prisma.TransactionClient, userId: string, app
     return { ...application, liveListing: {
       id: job.id, availability: open ? "open" : "closed",
       closingDate: job.closingDate, applicationUrl: open ? job.applicationUrl : null,
+      ...(open ? {} : { sourceUrl: job.applicationUrl }),
     } };
   });
 }

@@ -113,7 +113,7 @@ class JobsController {
   @UseGuards(OriginGuard)
   @Header("Cache-Control", "private, no-store")
   async update(@Req() request: SessionRequest, @Param("id") id: string, @Body() body: unknown) {
-    const where = { id: parseId(id), userId: request.candidate.id };
+    const where = { id: parseId(id), userId: request.candidate.id, ...(!showPracticeJobs() && { practice: false }) };
     if (!await this.db.jobDescription.findUnique({ where, select: { id: true } })) {
       throw new NotFoundException("Job description not found.");
     }

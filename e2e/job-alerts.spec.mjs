@@ -130,7 +130,8 @@ test("saves a live search, receives a match, and tracks an exact resume without 
     await expect(page.getByText("Offer Received 1")).toBeVisible();
     await sync("closed");
     await page.reload();
-    await expect(page.getByText("Listing closed")).toBeVisible();
+    await expect(page.getByText("No longer listed")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open original posting" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Apply on source" })).toHaveCount(0);
     await page.getByText("Interview and outcome", { exact: true }).click();
     await page.getByRole("button", { name: "Load application history" }).click();

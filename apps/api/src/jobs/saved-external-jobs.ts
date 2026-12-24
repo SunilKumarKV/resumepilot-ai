@@ -4,6 +4,7 @@ import { RateLimit } from "../accounts/attempt-limit.js";
 import { OriginGuard } from "../accounts/origin.guard.js";
 import { SessionGuard, type SessionRequest } from "../accounts/session.service.js";
 import { validate } from "../accounts/validation.js";
+import { liveJobAudience, utcDay } from "../placement/access.js";
 import { DatabaseService } from "../database/database.module.js";
 
 const savedInput = z.object({
@@ -24,10 +25,22 @@ export class SavedExternalJobsController {
   @Get()
   @Header("Cache-Control", "private, no-store")
   @RateLimit("savedExternalJob")
-  list(@Req() request: SessionRequest) {
-    return this.db.savedExternalJob.findMany({
-      where: { userId: request.candidate.id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  async list(@Req() request: SessionRequest) {
+    const userId = request.candidate.id;
+    const saved = await this.db.savedExternalJob.findMany({
+      where: { userId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
+    if (!saved.length) return saved;
+    const known = await this.db.campusJob.findMany({
+      where: { ...liveJobAudience(userId), status: { in: ["published", "closed", "archived"] },
+        applicationUrl: { in: saved.map(({ url }) => url) } },
+      select: { applicationUrl: true, status: true, closingDate: true },
+    });
+    const today = utcDay();
+    const open = new Set(known.filter((job) => job.status === "published" &&
+      (!job.closingDate || job.closingDate >= today)).map(({ applicationUrl }) => applicationUrl));
+    const closed = new Set(known.map(({ applicationUrl }) => applicationUrl).filter((url) => !open.has(url)));
+    return saved.map((job) => closed.has(job.url) ? { ...job, availability: "closed" as const } : job);
   }
 
   @Post()
