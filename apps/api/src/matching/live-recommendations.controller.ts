@@ -1,4 +1,5 @@
-import { liveSourceKind } from "../jobs/job-source-kind.js";
+import { showPracticeJobs } from "../jobs/job-source-kind.js";
+import { liveAlternates, presentLiveJobs } from "../jobs/present-live-jobs.js";
 import { Controller, Get, Header, Inject, NotFoundException, Query, Req, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 import { SessionGuard } from "../accounts/session.service.js";
@@ -37,7 +38,7 @@ export class LiveRecommendationsController {
       }),
       this.db.careerProfile.findUniqueOrThrow({ where: { userId }, select: preferences }),
     ]);
-    return { resumes, profile };
+    return { resumes, profile, showPracticeJobs: showPracticeJobs() };
   }
 
   @Get()
@@ -54,7 +55,7 @@ export class LiveRecommendationsController {
           where,
           select: {
             id: true, company: true, location: true, workMode: true, employmentType: true,
-            postingDate: true, applicationUrl: true, provider: true, cell: { select: { name: true } }, ...jobFields,
+            postingDate: true, closingDate: true, lastCheckedAt: true, applicationUrl: true, provider: true, alternates: liveAlternates(), cell: { select: { name: true } }, ...jobFields,
           },
         })),
         db.careerProfile.findUniqueOrThrow({ where: { userId }, select: preferences }),
@@ -64,12 +65,18 @@ export class LiveRecommendationsController {
         (b.listing.postingDate?.getTime() ?? -Infinity) - (a.listing.postingDate?.getTime() ?? -Infinity) ||
         a.id.localeCompare(b.id),
       );
-      const matches = ranked.slice((page - 1) * pageSize, page * pageSize).map(({ listing, ...match }) => {
+      const selected = ranked.slice((page - 1) * pageSize, page * pageSize);
+      const presented = await presentLiveJobs(db, selected.map(({ listing }) => listing));
+      const matches = selected.map(({ ...match }, index) => {
+        const listing = presented[index];
         const exact = (value: string | null, choices: string[]) =>
           value ? choices.some((choice) => choice.toLowerCase() === value.toLowerCase()) : false;
         const role = saved.targetRoles.find((choice) => listing.title.toLowerCase().includes(choice.toLowerCase()));
         return {
-          ...match, sourceKind: liveSourceKind(listing), source: listing.cell?.name ?? (listing.provider?.startsWith("company:") ? listing.company ?? "Company job board" : listing.provider ?? "Live listing"), postingDate: listing.postingDate, applicationUrl: listing.applicationUrl,
+          ...match, listing: undefined, sourceKind: listing.sourceKind, provider: listing.provider, providerKind: listing.providerKind,
+          company: listing.company, location: listing.location, workMode: listing.workMode, employmentType: listing.employmentType,
+          lastCheckedAt: listing.lastCheckedAt, closingDate: listing.closingDate, requiredSkills: listing.requiredSkills,
+          preferredSkills: listing.preferredSkills, alternates: listing.alternates, source: listing.cell?.name ?? (listing.provider?.startsWith("company:") ? listing.company ?? "Company job board" : listing.provider ?? "Live listing"), postingDate: listing.postingDate, applicationUrl: listing.applicationUrl,
           matchingPreferences: [
             ...(role ? [role] : []),
             ...(exact(listing.location, saved.preferredLocations) ? [listing.location] : []),

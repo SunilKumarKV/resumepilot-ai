@@ -115,7 +115,7 @@ export function Recommendations({ resumes }: { resumes: ResumeOption[] }) {
               <article aria-label={match.title}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs font-semibold uppercase text-link">Sample listing</p>
+                    <p className="text-xs font-semibold uppercase text-link">Practice job</p>
                     <h2 data-shared-source={`job:sample:${match.id}`} className="mt-1 text-xl font-semibold">{match.title}</h2>
                     {match.company && <p className="text-sm text-ink-muted">{match.company}</p>}
                   </div>

@@ -1,3 +1,4 @@
+import { liveAlternates, presentLiveJobs } from "../jobs/present-live-jobs.js";
 import { withLiveSourceKind } from "../jobs/job-source-kind.js";
 import {
   BadRequestException, Body, Controller, Get, Header, Inject, NotFoundException, Param, Patch, Post, Put, Query, Req, UseGuards,
@@ -18,15 +19,9 @@ import { SemanticSearch } from "../semantic/search.js";
 
 const campusFields = {
   ...detailFields, status: true, workMode: true, employmentType: true, applicationUrl: true,
-  postingDate: true, closingDate: true, provider: true,
+  postingDate: true, closingDate: true, provider: true, lastCheckedAt: true,
   cell: { select: { id: true, name: true } } } as const;
-const liveCampusFields = {
-  ...campusFields,
-  alternates: {
-    where: { status: "published" as const, cellId: null, applicationUrl: { not: null } },
-    select: { provider: true, applicationUrl: true }, orderBy: { id: "asc" as const }, take: 10,
-  },
-} as const;
+const liveCampusFields = () => ({ ...campusFields, alternates: liveAlternates() });
 const statusInput = z.strictObject({ status: z.enum(["published", "closed", "archived"]) });
 const pageInput = liveFilters.extend({ after: z.uuid().optional() });
 const missingJob = () => new NotFoundException("Campus listing not found.");
@@ -42,8 +37,8 @@ export class CampusJobsController {
   list(@Req() request: SessionRequest) {
     return this.db.campusJob.findMany({
       where: { ...campusJobWhere(request.candidate.id), duplicateOfId: null }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-      select: liveCampusFields,
-    }).then((jobs) => jobs.map(withLiveSourceKind));
+      select: liveCampusFields(),
+    }).then((jobs) => presentLiveJobs(this.db, jobs));
   }
 
   @Get("live-jobs")
@@ -58,9 +53,9 @@ export class CampusJobsController {
     const size = 12;
     const rows = await this.db.campusJob.findMany({
       where: { ...scope, ...(after && { id: { gt: after } }) },
-      orderBy: { id: "asc" }, take: size + 1, select: liveCampusFields,
+      orderBy: { id: "asc" }, take: size + 1, select: liveCampusFields(),
     });
-    return { listings: rows.slice(0, size).map(withLiveSourceKind), next: rows.length > size ? rows[size - 1].id : null };
+    return { listings: await presentLiveJobs(this.db, rows.slice(0, size)), next: rows.length > size ? rows[size - 1].id : null };
   }
 
   @Get("live-jobs/hybrid")
@@ -76,8 +71,8 @@ export class CampusJobsController {
       const rows = await this.semantic.rank(tx, userId, filters, size + 1, ((page ?? 1) - 1) * size, vector);
       if (!rows) return null;
       const ids = rows.slice(0, size).map(({ id }) => id);
-      const listings = await tx.campusJob.findMany({ where: { id: { in: ids } }, select: liveCampusFields });
-      const byId = new Map(listings.map((job) => [job.id, withLiveSourceKind(job)]));
+      const listings = await tx.campusJob.findMany({ where: { id: { in: ids } }, select: liveCampusFields() });
+      const byId = new Map((await presentLiveJobs(tx, listings)).map((job) => [job.id, job]));
       return { mode: "hybrid", listings: ids.flatMap((id) => byId.get(id) ?? []), next: null,
         nextPage: rows.length > size && (page ?? 1) < 999 ? (page ?? 1) + 1 : null };
     });
@@ -91,10 +86,11 @@ export class CampusJobsController {
   async listing(@Req() request: SessionRequest, @Param("id") id: string) {
     if (!z.uuid().safeParse(id).success) throw missingJob();
     const job = await this.db.campusJob.findUnique({
-      where: { id, ...campusJobWhere(request.candidate.id) }, select: liveCampusFields,
+      where: { id, ...campusJobWhere(request.candidate.id) }, select: liveCampusFields(),
     });
     if (!job) throw missingJob();
-    return withLiveSourceKind(job);
+    const [listing] = await presentLiveJobs(this.db, [job]);
+    return listing;
   }
 
   @Get("placement/cells/:cellId/jobs")
