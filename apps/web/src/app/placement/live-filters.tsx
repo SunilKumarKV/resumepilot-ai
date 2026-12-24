@@ -14,9 +14,9 @@ export function LiveFilters({ filters, roles = false, hybrid }: { filters: Filte
     ["location", "Location"], ["company", "Company"], ["workMode", "Work mode"], ["employmentType", "Employment type"],
   ] as const;
   return (
-    <fieldset className="mt-3 grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-2">
+    <fieldset className="mt-3 grid min-w-0 gap-3 rounded-xl border border-border p-4 sm:grid-cols-2">
       <legend className="px-1 font-semibold">Search filters</legend>
-      {inputs.map(([key, label]) => <label key={key} className="text-sm font-medium">
+      {inputs.map(([key, label]) => <label key={key} className="min-w-0 text-sm font-medium">
         {label}
         <input name={key} maxLength={800} className={inputClass} defaultValue={filters[key as keyof Filters]} />
       </label>)}

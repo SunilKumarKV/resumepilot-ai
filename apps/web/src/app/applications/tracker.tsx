@@ -1,5 +1,6 @@
 "use client";
 
+import { AdzunaAttribution } from "../placement/live-job-source";
 import { Badge } from "../../components/ui/badge";
 
 import { transitionList } from "../../lib/workspace-transition";
@@ -245,6 +246,7 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
                     <p className="text-sm text-ink-muted">
                       {[item.company, item.sample ? "Practice job" : item.campusName ? `Campus · ${item.campusName}` : item.externalSource ?? "Private job description"].filter(Boolean).join(" · ")}
                     </p>
+                    <AdzunaAttribution provider={item.externalSource} />
                     {(item.campusName || item.externalSource) && <p className="mt-2 text-sm">
                       {item.liveListing?.availability === "closed" ? <Badge>No longer listed</Badge> :
                         item.liveListing ? "Listing open" : "Current listing unavailable"}

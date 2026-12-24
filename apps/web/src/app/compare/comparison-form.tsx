@@ -22,7 +22,9 @@ import { SemanticRelevance } from "./semantic-relevance";
 export type ResumeOption = { id: string; fileName: string; createdAt: string; sourceResumeId?: string | null };
 export type JobOption = { id: string; title: string; company: string | null; practice?: boolean };
 
-export type CampusJobOption = JobOption & { applicationUrl: string | null; cell: { id: string; name: string } | null; provider?: string | null };
+import { AdzunaAttribution, JobPostingLinks, providerLabel, type JobAlternate, type JobOrigin } from "../placement/live-job-source";
+
+export type CampusJobOption = JobOption & JobOrigin & { applicationUrl: string | null; cell: { id: string; name: string } | null; sourceKind?: "campus" | "provider" | "practice"; alternates?: JobAlternate[] };
 
 type Result = MatchResult & { comparisonToken: string };
 
@@ -101,7 +103,7 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
   }
 
   const [source, jobId] = jobChoice.split(":");
-  const applicationUrl = source === "campus" ? campusJobs.find(({ id }) => id === jobId)?.applicationUrl : null;
+  const selectedLive = source === "campus" ? campusJobs.find(({ id }) => id === jobId) : undefined;
 
   return (
     <>
@@ -131,7 +133,7 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
                 {samples.map((job) => <option value={`sample:${job.id}`} key={job.id}>{job.title}</option>)}
               </optgroup>}
               {campusJobs.length > 0 && <optgroup label="Live jobs">
-                {campusJobs.map(({ id, title, cell, provider }) => <option value={`campus:${id}`} key={id}>{title} · {cell?.name ?? provider}</option>)}
+                {campusJobs.map((job) => <option value={`campus:${job.id}`} key={job.id}>{job.title} · {job.sourceKind === "practice" ? "Practice job" : job.cell?.name ?? providerLabel(job)}</option>)}
               </optgroup>}
             </select>
             <FieldError name="compare-job" error={validation.fields["compare-job"]} />
@@ -151,9 +153,10 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
         </div>
       </form>
       {loading && <ProgressStages stages={compareStages} />}
-      {applicationUrl && <a href={applicationUrl} target="_blank" rel="noopener noreferrer" className={`${linkClass} mt-3 inline-block`}>
-        Apply on source
-      </a>}
+      {selectedLive && <div className="mt-3 flex flex-wrap items-center gap-x-3">
+        <AdzunaAttribution provider={selectedLive.provider} />
+        <JobPostingLinks {...selectedLive} />
+      </div>}
       {jobId && (source === "sample" || source === "private" || source === "campus") && (
         <TrackApplication key={jobChoice} jobId={jobId} jobSource={source} />
       )}

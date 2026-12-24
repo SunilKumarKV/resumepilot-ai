@@ -73,7 +73,7 @@ test("saves a live search, receives a match, and tracks an exact resume without 
 
     await page.getByRole("link", { name: "Job alerts", exact: true }).click();
     await page.getByRole("link", { name: title }).click();
-    await expect(page.getByText(/Synthetic feed ·/)).toBeVisible();
+    await expect(page.getByText(/Practice job ·/)).toBeVisible();
 
     const buffer = await readFile(new URL("../apps/api/test/fixtures/resume-text.pdf", import.meta.url));
     const uploaded = await page.request.post("/api/resumes", { headers, multipart: {

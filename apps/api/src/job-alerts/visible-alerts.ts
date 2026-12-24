@@ -1,3 +1,4 @@
+import { withLiveSourceKind } from "../jobs/job-source-kind.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { campusJobWhere, utcDay } from "../placement/access.js";
 
@@ -24,6 +25,6 @@ export async function visibleJobAlerts(tx: Prisma.TransactionClient, userId: str
   return rows.flatMap(({ eventKey, ...row }) => {
     const kind = eventKey === "new-match" ? "match" : "deadline";
     if (kind === "deadline" && eventKey !== `deadline:${row.job.closingDate?.toISOString().slice(0, 10)}`) return [];
-    return [{ ...row, kind }];
+    return [{ ...row, job: withLiveSourceKind(row.job), kind }];
   });
 }
