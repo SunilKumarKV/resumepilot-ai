@@ -40,6 +40,8 @@ const nextConfig: NextConfig = {
       "/admin/subscriptions",
       "/admin/subscriptions/events/:provider/:reference/retry",
       "/admin/access",
+      "/admin/job-sync",
+      "/admin/job-sync/:source",
       "/company-suggestions",
       "/admin/company-suggestions",
       "/admin/company-suggestions/:id",

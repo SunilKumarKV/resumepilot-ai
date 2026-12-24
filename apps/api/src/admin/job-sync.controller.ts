@@ -1,0 +1,75 @@
+import {
+  Body, ConflictException, Controller, Get, Header, HttpCode, Inject, Param, Post, SetMetadata, UseGuards,
+} from "@nestjs/common";
+import { z } from "zod";
+import { OriginGuard } from "../accounts/origin.guard.js";
+import { SessionGuard } from "../accounts/session.service.js";
+import { RateLimit } from "../accounts/attempt-limit.js";
+import { validate } from "../accounts/validation.js";
+import { DatabaseService } from "../database/database.module.js";
+import { adzunaAdapter } from "../jobs/providers/adzuna.js";
+import { careerPageAdapter } from "../jobs/providers/career-page.js";
+import { companyBoardAdapter } from "../jobs/providers/public-boards.js";
+import { reconcileProviderDuplicates } from "../jobs/provider-deduplication.js";
+import { minimumSyncIntervalMs, runConfiguredJobSource } from "../jobs/run-all-syncs.js";
+import { PlatformAdminGuard } from "./platform-admin.guard.js";
+
+@Controller("admin/job-sync")
+@UseGuards(SessionGuard, PlatformAdminGuard)
+@SetMetadata("platformAdminOnly", true)
+export class JobSyncController {
+  constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
+
+  private async sources() {
+    const adzuna = adzunaAdapter();
+    const country = process.env.ADZUNA_COUNTRY;
+    const adzunaSource = country && /^[a-z]{2}$/.test(country) ? `Adzuna:${country}` : "Adzuna";
+    const companies = await this.db.jobSourceCompany.findMany({ orderBy: [{ displayName: "asc" }, { id: "asc" }] });
+    return [
+      { source: adzuna?.source ?? adzunaSource, label: "Adzuna", enabled: !!adzuna, adapter: () => adzuna },
+      ...companies.map((company) => ({
+        source: `company:${company.id}`, label: company.displayName,
+        enabled: company.enabled && !!company.permissionBasis && !!company.permissionNote.trim() &&
+          (company.provider !== "career_page" || Boolean(process.env.PUBLIC_SITE_URL)) &&
+          process.env[company.provider === "career_page" ? "ENABLE_CAREER_PAGE_SYNC" : "ENABLE_COMPANY_BOARD_SYNC"] === "true",
+        adapter: () => company.provider === "career_page" ? careerPageAdapter(company) : companyBoardAdapter(company),
+      })),
+    ];
+  }
+
+  @Get()
+  @Header("Cache-Control", "private, no-store")
+  async status() {
+    const sources = await this.sources();
+    return Promise.all(sources.map(async ({ source, label, enabled }) => {
+      const [latest, attempted, lastError] = await Promise.all([
+        this.db.jobSyncRun.findFirst({ where: { provider: source }, orderBy: [{ completedAt: "desc" }, { id: "desc" }] }),
+        this.db.jobSyncRun.findFirst({ where: { provider: source, outcome: { not: "skipped" } }, orderBy: [{ completedAt: "desc" }, { id: "desc" }] }),
+        this.db.jobSyncRun.findFirst({
+          where: { provider: source, errors: { isEmpty: false } }, orderBy: [{ completedAt: "desc" }, { id: "desc" }],
+          select: { errors: true },
+        }),
+      ]);
+      return {
+        source, label, enabled, lastSyncAt: attempted?.completedAt ?? null, outcome: latest?.outcome ?? null,
+        opened: latest?.opened ?? 0, updated: latest?.updated ?? 0, closed: latest?.closed ?? 0,
+        error: lastError?.errors.at(-1) ?? null,
+      };
+    }));
+  }
+
+  @Post(":source")
+  @UseGuards(OriginGuard)
+  @RateLimit("account")
+  @HttpCode(202)
+  async run(@Param("source") source: string, @Body() body: unknown) {
+    const input = validate(z.object({ force: z.boolean().default(false) }).strict(), body);
+    const selected = (await this.sources()).find((entry) => entry.source === source && entry.enabled);
+    if (!selected) throw new ConflictException("This job source is disabled or unavailable.");
+    void runConfiguredJobSource(this.db, source, selected.adapter, input.force ? 0 : minimumSyncIntervalMs())
+      .then(() => reconcileProviderDuplicates(this.db)).catch(() => {
+        console.error(JSON.stringify({ source, outcome: "reconciliation_failed" }));
+      });
+    return { accepted: true };
+  }
+}

@@ -6,6 +6,7 @@ import { adzunaAdapter } from "./providers/adzuna.js";
 import { careerPageAdapter } from "./providers/career-page.js";
 import { companyBoardAdapter } from "./providers/public-boards.js";
 import type { JobSourceAdapter } from "./source-adapter.js";
+import { auditSyncFailure, emptySyncCounts } from "./sync-observability.js";
 import { syncJobSource } from "./sync-source.js";
 
 export function minimumSyncIntervalMs(env = process.env) {
@@ -13,20 +14,36 @@ export function minimumSyncIntervalMs(env = process.env) {
   return (Number.isSafeInteger(minutes) && minutes > 0 ? Math.max(15, Math.min(minutes, 525_600)) : 360) * 60_000;
 }
 
+export async function runConfiguredJobSource(db: PrismaClient, source: string, makeAdapter: () => JobSourceAdapter | null,
+  minimumIntervalMs: number, log = console.log) {
+  try {
+    const adapter = makeAdapter();
+    const result = adapter ? await syncJobSource(db, { ...adapter, closeMissing: true }, new Date(), {
+      minimumIntervalMs, collectCounts: true,
+    }) : { outcome: "skipped", checked: 0 };
+    const outcome = ["busy", "disabled"].includes(result.outcome) ? "skipped" : result.outcome;
+    log(JSON.stringify({ ...emptySyncCounts(), ...result, errors: undefined, source, outcome }));
+    return result.outcome === "failed" || result.outcome === "partial";
+  } catch {
+    try {
+      await db.$transaction(async (tx) => {
+        const [lock] = await tx.$queryRaw<{ locked: boolean }[]>
+          `SELECT pg_try_advisory_xact_lock(hashtextextended(${`job-source:${source}`}, 0)) AS locked`;
+        if (!lock?.locked) return;
+        await tx.jobSyncRun.create({ data: { provider: source, outcome: "failed", checked: 0, errors: ["sync_failed"] } });
+        await auditSyncFailure(tx, source);
+      });
+    } catch { /* A database outage cannot be written to that database. */ }
+    log(JSON.stringify({ source, outcome: "failed", checked: 0, ...emptySyncCounts() }));
+    return true;
+  }
+}
+
 export async function runAllSyncs(db: PrismaClient, env = process.env, log = console.log) {
   let failed = false;
   const minimumIntervalMs = minimumSyncIntervalMs(env);
-  async function run(source: string, makeAdapter: () => JobSourceAdapter | null) {
-    try {
-      const adapter = makeAdapter();
-      const result = adapter ? await syncJobSource(db, { ...adapter, closeMissing: true }, new Date(), { minimumIntervalMs }) :
-        { outcome: "skipped", checked: 0 };
-      log(JSON.stringify({ source, outcome: result.outcome, checked: result.checked }));
-      if (result.outcome === "failed" || result.outcome === "partial") failed = true;
-    } catch {
-      failed = true;
-      log(JSON.stringify({ source, outcome: "failed", checked: 0 }));
-    }
+  async function run(source: string, adapter: () => JobSourceAdapter | null) {
+    if (await runConfiguredJobSource(db, source, adapter, minimumIntervalMs, log)) failed = true;
   }
 
   const adzuna = adzunaAdapter(env);
