@@ -88,7 +88,7 @@ export class JobSyncController {
     const input = validate(z.object({ force: z.boolean().default(false) }).strict(), body);
     const selected = (await this.sources()).find((entry) => entry.source === source && entry.enabled);
     if (!selected) throw new ConflictException("This job source is disabled or unavailable.");
-    void runConfiguredJobSource(this.db, source, selected.adapter, input.force ? 0 : minimumSyncIntervalMs())
+    void runConfiguredJobSource(this.db, source, selected.adapter, input.force ? 0 : minimumSyncIntervalMs(), undefined, input.force)
       .then(() => reconcileProviderDuplicates(this.db)).catch(() => {
         console.error(JSON.stringify({ source, outcome: "reconciliation_failed" }));
       });

@@ -13,6 +13,15 @@ export class SourceUnavailable extends Error {
 const identifier = z.string().trim().min(1).max(200).refine((value) => !/\p{Cc}/u.test(value));
 const sourceName = identifier.pipe(z.string().max(120));
 
+export function massCloseLimits(env = process.env) {
+  const ratio = Number(env.JOB_MASS_CLOSE_RATIO);
+  const minOpen = Number(env.JOB_MASS_CLOSE_MIN_OPEN);
+  return {
+    ratio: ratio >= 0.1 && ratio <= 1 ? ratio : 0.5,
+    minOpen: Number.isSafeInteger(minOpen) && minOpen > 0 ? minOpen : 10,
+  };
+}
+
 async function checkPage(adapter: JobSourceAdapter, cursor: string | undefined, deadline: AbortSignal, pageTimeoutMs: number, retryWaitCapMs: number): Promise<SourceBatch> {
   for (let attempt = 0; ; attempt++) {
     const signal = AbortSignal.any([deadline, AbortSignal.timeout(pageTimeoutMs)]);
@@ -34,7 +43,7 @@ async function checkPage(adapter: JobSourceAdapter, cursor: string | undefined, 
 }
 
 export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter, now = new Date(),
-  options: { minimumIntervalMs?: number; collectCounts?: boolean } = {}) {
+  options: { minimumIntervalMs?: number; collectCounts?: boolean; force?: boolean } = {}) {
   const provider = sourceName.parse(adapter.source);
   const pageTimeoutMs = adapter.pageTimeoutMs ?? 2_000;
   const syncDeadlineMs = adapter.syncDeadlineMs ?? 15_000;
@@ -113,6 +122,19 @@ export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter,
     }
 
     const today = utcDay(now);
+    const publishedWhere = { provider, status: "published" as const };
+    const missingWhere = { ...publishedWhere, externalId: { notIn: [...listings.keys()] } };
+    if (adapter.closeMissing && errors.size === 0 && !options.force) {
+      const { ratio, minOpen } = massCloseLimits();
+      const published = await tx.campusJob.count({ where: publishedWhere });
+      if (published >= minOpen) {
+        const missing = await tx.campusJob.count({
+          where: { ...missingWhere, OR: [{ closingDate: null }, { closingDate: { gte: today } }] },
+        });
+        if (missing / published > ratio) errors.add("mass_close_blocked");
+      }
+    }
+
     for (const [externalId, { status, job }] of listings) {
       if (!job) {
         const closed = await tx.campusJob.updateMany({
@@ -144,14 +166,14 @@ export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter,
     if (options.collectCounts) counts.closed += expired.count;
     if (adapter.closeMissing && errors.size === 0) {
       const missing = await tx.campusJob.updateMany({
-        where: { provider, status: "published", externalId: { notIn: [...listings.keys()] } },
+        where: missingWhere,
         data: { status: "closed", lastCheckedAt: now },
       });
       if (options.collectCounts) counts.closed += missing.count;
     }
 
     const outcome = errors.size === 0 ? "complete" :
-      listings.size || (adapter.closeMissing && errors.has("pagination_limit")) ? "partial" : "failed";
+      listings.size || (adapter.closeMissing && (errors.has("pagination_limit") || errors.has("mass_close_blocked"))) ? "partial" : "failed";
     const completedAt = options.collectCounts ? new Date() : now;
     const result = { outcome, checked: listings.size, errors: [...errors], ...(options.collectCounts ? counts : {}) };
     await tx.jobSyncRun.create({ data: { provider, ...result, completedAt } });

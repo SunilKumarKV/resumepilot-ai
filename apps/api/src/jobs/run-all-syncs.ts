@@ -15,11 +15,11 @@ export function minimumSyncIntervalMs(env = process.env) {
 }
 
 export async function runConfiguredJobSource(db: PrismaClient, source: string, makeAdapter: () => JobSourceAdapter | null,
-  minimumIntervalMs: number, log = console.log) {
+  minimumIntervalMs: number, log = console.log, force = false) {
   try {
     const adapter = makeAdapter();
     const result = adapter ? await syncJobSource(db, { ...adapter, closeMissing: true }, new Date(), {
-      minimumIntervalMs, collectCounts: true,
+      minimumIntervalMs, collectCounts: true, force,
     }) : { outcome: "skipped", checked: 0 };
     const outcome = ["busy", "disabled"].includes(result.outcome) ? "skipped" : result.outcome;
     log(JSON.stringify({ ...emptySyncCounts(), ...result, errors: undefined, source, outcome }));

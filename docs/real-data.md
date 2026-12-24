@@ -114,13 +114,18 @@ The unified command polls Adzuna first, then company boards, then career pages.
 One source failure does not stop the remaining source attempts. The
 JOB_SYNC_MIN_INTERVAL_MINUTES default is 360 and the minimum is 15.
 Run-now requests use the same source lock and interval. Platform admins can
-explicitly bypass the interval for a single request. The dashboard reports the
+explicitly bypass the interval and mass-close guard for a single request. The dashboard reports the
 last attempt and the most recent result. Updated counts represent refreshed
 open listings. Three consecutive failed attempts create an operations audit entry.
 
 A complete snapshot closes previously imported listings missing from the same
 source. Partial results and runs with more pages at the 20-page boundary leave
-omitted listings open. Closed or expired jobs leave live discovery. Recorded
+omitted listings open. If at least JOB_MASS_CLOSE_MIN_OPEN listings (default
+10, positive integer) were published before the sync, and more than
+JOB_MASS_CLOSE_RATIO (default 0.5, accepted range 0.1–1) would close because they
+were omitted, the run is marked partial and admin sync status shows
+`mass_close_blocked`. Returned listings are still upserted. Explicit provider
+closures and past closing dates still apply. Closed or expired jobs leave live discovery. Recorded
 applications and reports remain readable. JOB_CLOSED_RETENTION_DAYS defaults
 to 90. Cleanup only considers closed provider imports past the retention
 window without application, notification, saved-link, saved-search, career-goal,

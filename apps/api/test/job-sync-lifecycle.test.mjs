@@ -9,7 +9,7 @@ test("only a complete snapshot closes omitted listings, including at the page ca
     const writes = [];
     const db = { $transaction: (action) => action({
       $queryRaw: async () => [{ locked: true }],
-      campusJob: { updateMany: async (query) => writes.push(query) },
+      campusJob: { count: async () => 0, updateMany: async (query) => writes.push(query) },
       jobSyncRun: { create: async () => ({}) },
     }) };
     const result = await syncJobSource(db, { source: "fixture", closeMissing: true,
