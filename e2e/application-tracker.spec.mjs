@@ -39,7 +39,7 @@ test("tracks a sample job, updates the resume and stage, and downloads the saved
   await page.getByRole("button", { name: "Junior Developer", exact: true }).click();
   await page.getByRole("button", { name: "Track application" }).click();
   await page.getByRole("link", { name: "Open Applications" }).click();
-  await expect(page.getByText(/Sample job · demo entry/)).toBeVisible();
+  await expect(page.getByText(/Practice job/)).toBeVisible();
   await page.getByRole("combobox", { name: "Resume version", exact: true }).selectOption(id);
   await expect(page.getByRole("status").filter({ hasText: "Application updated." })).toBeVisible();
   await page.getByRole("combobox", { name: "Stage", exact: true }).selectOption("interview");
