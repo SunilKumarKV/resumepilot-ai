@@ -1,3 +1,4 @@
+import { showPracticeJobs, syntheticJobSource } from "../jobs/job-source-kind.js";
 import { Inject, Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { DatabaseService } from "../database/database.module.js";
@@ -10,9 +11,10 @@ import { Embeddings } from "./embeddings.js";
 export const revision = Prisma.sql`encode(sha256(convert_to(jsonb_build_array(
   j.title, j.description, j.required_skills, j.preferred_skills, j.minimum_experience_years, j.experience_note
 )::text, 'UTF8')), 'hex')`;
-export const published = Prisma.sql`j.status = 'published'
+export const published = () => Prisma.sql`j.status = 'published'
   AND (j.closing_date IS NULL OR j.closing_date >= (now() AT TIME ZONE 'UTC')::date)
-  AND (j.cell_id IS NOT NULL OR j.provider IS NOT NULL)`;
+  AND (j.cell_id IS NOT NULL OR j.provider IS NOT NULL)
+  AND (${showPracticeJobs()} OR j.provider IS DISTINCT FROM ${syntheticJobSource})`;
 export const vectorLiteral = (values: number[]) => JSON.stringify(values);
 
 @Injectable()
@@ -36,7 +38,7 @@ export class JobIndex {
       INSERT INTO job_search.embeddings (job_id, revision, model)
       SELECT j.id, ${revision}, ${this.provider.version}
       FROM campus_jobs j LEFT JOIN job_search.embeddings e ON e.job_id = j.id
-      WHERE ${published} ${jobId ? Prisma.sql`AND j.id = ${jobId}::uuid` : Prisma.empty} AND (e.job_id IS NULL OR e.revision <> ${revision} OR e.model <> ${this.provider.version})
+      WHERE ${published()} ${jobId ? Prisma.sql`AND j.id = ${jobId}::uuid` : Prisma.empty} AND (e.job_id IS NULL OR e.revision <> ${revision} OR e.model <> ${this.provider.version})
       ORDER BY j.updated_at, j.id LIMIT ${limit}
       ON CONFLICT (job_id) DO UPDATE SET revision = EXCLUDED.revision, model = EXCLUDED.model,
         embedding = NULL, attempts = 0, next_attempt = now(), lease_until = NULL, lease_token = NULL, completed_at = NULL
@@ -51,7 +53,7 @@ export class JobIndex {
       WITH next_job AS (
         SELECT e.job_id FROM job_search.embeddings e JOIN campus_jobs j ON j.id = e.job_id
         WHERE e.model = ${model} ${jobId ? Prisma.sql`AND j.id = ${jobId}::uuid` : Prisma.empty} AND e.embedding IS NULL AND e.attempts < 3 AND e.revision = ${revision}
-          AND e.next_attempt <= now() AND (e.lease_until IS NULL OR e.lease_until <= now()) AND ${published}
+          AND e.next_attempt <= now() AND (e.lease_until IS NULL OR e.lease_until <= now()) AND ${published()}
         ORDER BY e.next_attempt, e.job_id FOR UPDATE OF e SKIP LOCKED LIMIT 1
       )
       UPDATE job_search.embeddings e SET attempts = e.attempts + 1,
@@ -65,7 +67,7 @@ export class JobIndex {
       SELECT j.title, left(j.description, 6000) AS description,
         j.required_skills AS "requiredSkills", j.preferred_skills AS "preferredSkills",
         j.minimum_experience_years AS "minimumExperienceYears", j.experience_note AS "experienceNote"
-      FROM campus_jobs j WHERE j.id = ${claim.id}::uuid AND ${revision} = ${claim.revision} AND ${published}`;
+      FROM campus_jobs j WHERE j.id = ${claim.id}::uuid AND ${revision} = ${claim.revision} AND ${published()}`;
     if (!job) return true;
     try {
       const facts = [job.title, job.requiredSkills.join(", "), job.preferredSkills.join(", "),
@@ -79,7 +81,7 @@ export class JobIndex {
           completed_at = now(), lease_until = NULL, lease_token = NULL
         FROM campus_jobs j WHERE e.job_id = j.id AND j.id = ${claim.id}::uuid AND e.model = ${model}
           AND e.lease_token = ${token}::uuid AND e.lease_until > now() AND e.revision = ${claim.revision}
-          AND e.revision = ${revision} AND ${published}`;
+          AND e.revision = ${revision} AND ${published()}`;
     } catch {
       await this.db.$executeRaw`
         UPDATE job_search.embeddings SET lease_until = NULL, lease_token = NULL,

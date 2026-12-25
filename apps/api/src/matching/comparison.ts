@@ -1,3 +1,4 @@
+import { showPracticeJobs } from "../jobs/job-source-kind.js";
 import { NotFoundException, UnprocessableEntityException } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -51,9 +52,10 @@ export async function comparisonJob(db: Prisma.TransactionClient, userId: string
       select: { ...select, provider: true, cell: { select: { name: true } } } });
     return job && { ...job, attribution: job.cell?.name ?? job.provider };
   }
+  if (jobSource === "sample" && !showPracticeJobs()) return null;
   const job = jobSource === "sample"
     ? await db.catalogJob.findUnique({ where: { id: jobId }, select })
-    : await db.jobDescription.findUnique({ where: { id: jobId, userId }, select: { ...select, practice: true, requirements: true } });
+    : await db.jobDescription.findUnique({ where: { id: jobId, userId, ...(!showPracticeJobs() && { practice: false }) }, select: { ...select, practice: true, requirements: true } });
   return job && { ...job, attribution: null };
 }
 

@@ -8,30 +8,38 @@ import { inputClass, linkClass } from "../../../components/form-feedback";
 import { RetryPanel } from "../../../components/retry-panel";
 import { LiveFilters, readFilters } from "../../placement/live-filters";
 import { placementRequest } from "../../placement/placement-api";
+import { AdzunaAttribution, JobPostingLinks, jobFreshness, providerLabel, type JobAlternate, type JobOrigin } from "../../placement/live-job-source";
+import { LiveJobsEmpty, LiveJobsFreshness, type LiveSyncStatus } from "../../placement/live-job-status";
 import type { CareerProfile } from "../../profile/profile-form";
 
 export const metadata: Metadata = { title: "Live recommendations" };
 
-type Options = { resumes: { id: string; fileName: string }[]; profile: CareerProfile };
+type Options = { resumes: { id: string; fileName: string }[]; profile: CareerProfile; showPracticeJobs: boolean };
 type Results = {
   eligibleCount: number; scorableCount: number; nextPage: number | null;
-  matches: {
+  matches: (JobOrigin & {
     id: string; title: string; company: string | null; source: string; postingDate: string | null;
+    sourceKind: "provider" | "campus" | "practice"; alternates?: JobAlternate[]; lastCheckedAt: string | null;
+    location: string | null; workMode: string | null; employmentType: string | null; closingDate: string | null;
+    requiredSkills: string[]; preferredSkills: string[];
     applicationUrl: string | null; score: number; strongestMatches: string[];
     matchingPreferences: string[]; priorityGap: { requirement: string; reason: string; nextStep: string } | null;
-  }[];
+  })[];
 };
 
 export default async function LiveRecommendationsPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const query = await searchParams;
-  const options = await placementRequest("/live-recommendations/options");
+  const [options, syncStatus] = await Promise.all([
+    placementRequest("/live-recommendations/options"), placementRequest("/live-jobs/status"),
+  ]);
   if (!options?.ok) return <AccountLayout title="Live recommendations">
     <RetryPanel message="Recommendation options could not be loaded." />
   </AccountLayout>;
 
-  const { resumes, profile }: Options = await options.json();
+  const { resumes, profile, showPracticeJobs }: Options = await options.json();
+  const sync: LiveSyncStatus | undefined = syncStatus?.ok ? await syncStatus.json() : undefined;
   const filters = {
     roles: profile.targetRoles.join("; "),
     location: profile.preferredLocations.join("; "),
@@ -41,14 +49,16 @@ export default async function LiveRecommendationsPage({ searchParams }: {
   };
   const resumeId = typeof query.resumeId === "string" ? query.resumeId : "";
   const page = typeof query.page === "string" ? query.page : "1";
-  const params = { ...filters, resumeId };
+  const sort = query.sort === "newest" ? "newest" : "match";
+  const params = { ...filters, resumeId, sort };
   const result = resumeId ? await placementRequest(`/live-recommendations?${new URLSearchParams({ ...params, page })}`) : undefined;
   const data: Results | undefined = result?.ok ? await result.json() : undefined;
 
   return (
     <AccountLayout title="Live recommendations" wide>
+      <LiveJobsFreshness sync={sync} />
       <p className="text-sm text-ink-muted">Your saved preferences fill the initial search. Changes here apply only to this search.</p>
-      <Link href="/recommendations" className={linkClass}>Practice recommendations</Link>
+      {showPracticeJobs && <Link href="/recommendations?practice=true" className={linkClass}>Practice recommendations</Link>}
       {!resumes.length && <EmptyState message="No reviewed resume is available." action={{ label: "Review a resume", href: "/resumes" }} />}
       {resumes.length > 0 && <form action="/recommendations/live" className="mt-4">
         <label className="font-medium">Reviewed resume
@@ -57,26 +67,38 @@ export default async function LiveRecommendationsPage({ searchParams }: {
             {resumes.map(({ id, fileName }) => <option key={id} value={id}>{fileName}</option>)}
           </select>
         </label>
+        <label className="font-medium">Sort results
+          <select name="sort" className={inputClass} defaultValue={sort}>
+            <option value="match">Best match</option><option value="newest">Newest</option>
+          </select>
+        </label>
         <LiveFilters filters={filters} roles />
       </form>}
       {resumeId && !data && (result && result.status < 500 ?
         <p role="alert" className="mt-4">Choose an available reviewed resume and check your filters.</p> :
         <RetryPanel message="Live recommendations could not be loaded." />)}
       {data && <section className="mt-5" aria-label="Ranked live jobs">
-        {!data.eligibleCount ? <EmptyState message="No eligible live jobs match these filters." action={{ label: "Browse Live Jobs", href: "/placement#live-jobs" }} /> :
+        {!data.eligibleCount ? <LiveJobsEmpty filtered={Object.values(filters).some(Boolean)} /> :
           !data.scorableCount ? <EmptyState message="Eligible listings do not provide enough requirements to calculate a match." action={{ label: "Browse Live Jobs", href: "/placement#live-jobs" }} /> :
             <p>{data.scorableCount} scorable of {data.eligibleCount} eligible listings</p>}
         {data.matches.length > 0 && <ul className="space-y-3">
           {data.matches.map((job) => <li key={job.id} className="mt-3 rounded-xl border border-border p-4">
             <h2 data-shared-source={`job:campus:${job.id}`} className="font-semibold">{job.title} · {job.score}% match</h2>
-            {job.source.startsWith("Adzuna:") && <a className={`${linkClass} inline-flex min-h-[23px] min-w-[116px] items-center`} href="https://www.adzuna.co.uk/" target="_blank" rel="noopener noreferrer">Adzuna</a>}
-            <p>{job.source}{job.company ? ` · ${job.company}` : ""}{job.postingDate ? ` · Posted ${job.postingDate.slice(0, 10)}` : ""}</p>
+            <AdzunaAttribution provider={job.provider} />
+            <p className="wrap-anywhere">{job.sourceKind === "practice" ? "Practice job" :
+              job.sourceKind === "provider" ? `via ${providerLabel(job)}` : job.source}
+              {job.company ? ` · ${job.company}` : ""}{job.postingDate ? ` · Posted ${job.postingDate.slice(0, 10)}` : ""}</p>
+            <p>{[job.location, job.workMode, job.employmentType].filter(Boolean).join(" · ")}</p>
+            {job.lastCheckedAt && <p><time dateTime={job.lastCheckedAt}>{jobFreshness(job.lastCheckedAt)}</time></p>}
+            {(job.requiredSkills.length > 0 || job.preferredSkills.length > 0) && <p className="wrap-anywhere">
+              Skills: {[...job.requiredSkills, ...job.preferredSkills].join(", ")}
+            </p>}
             <p>Matched requirements: {job.strongestMatches.join(", ") || "None evidenced"}</p>
             {job.priorityGap && <p>Top gap: {job.priorityGap.requirement} · {job.priorityGap.reason} {job.priorityGap.nextStep}</p>}
             <p>Matching saved preferences: {job.matchingPreferences.join(", ") || "None"}</p>
             <WorkspaceLink className={linkClass} sharedKey={`job:campus:${job.id}`} href={`/compare?${new URLSearchParams({ jobId: job.id, jobSource: "campus", resumeId })}`}>Compare {job.title}</WorkspaceLink>
             <Link className={`${linkClass} ml-3`} href={`/compare/workspace?${new URLSearchParams({ jobId: job.id, resumeId })}`}>Compare alongside other jobs</Link>
-            {job.applicationUrl && <a className={`${linkClass} ml-3`} href={job.applicationUrl} target="_blank" rel="noopener noreferrer">Apply on source</a>}
+            <JobPostingLinks {...job} />
             <TrackApplication jobId={job.id} jobSource="campus" />
           </li>)}
         </ul>}

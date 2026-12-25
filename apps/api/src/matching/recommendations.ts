@@ -46,7 +46,7 @@ export function scoreListings<T extends CatalogListing>(profile: EffectiveProfil
 }
 
 export function rankCatalog(profile: EffectiveProfile, catalog: CatalogListing[]) {
-  return scoreListings(profile, catalog).map(({ listing, ...match }) => ({ ...match, id: listing.id, sample: true as const })).sort((left, right) =>
+  return scoreListings(profile, catalog).map(({ listing, ...match }) => ({ ...match, id: listing.id, sample: true as const, sourceKind: "practice" as const })).sort((left, right) =>
     right.unroundedScore - left.unroundedScore || (left.id < right.id ? -1 : Number(left.id > right.id)),
   );
 }

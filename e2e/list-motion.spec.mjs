@@ -42,5 +42,5 @@ test("workspace lists use reflow and preserve filtering with reduced motion", as
   await page.getByLabel("Search title, company, or skills").fill("Synthetic nonmatching listing");
   await page.getByRole("button", { name: "Search live jobs" }).click();
   await expect(page).toHaveURL(/q=Synthetic\+nonmatching\+listing/);
-  await expect(page.getByText("No live jobs are available for these filters.")).toBeVisible();
+  await expect(page.getByText("No live jobs match these filters. Try broadening your search.")).toBeVisible();
 });

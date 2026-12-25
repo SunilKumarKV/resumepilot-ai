@@ -279,3 +279,72 @@ test("manual save and document preview remain available with AI disabled", async
   assert.equal((await request("/jobs/extract-document", { method: "POST", cookie: owner, body: data })).status, 200);
   assert.equal((await request("/jobs", { method: "POST", cookie: owner, body: posting })).status, 201);
 });
+
+test("production hides previously seeded practice jobs, copies and fixture imports from discovery and direct access", async (t) => {
+  const { database, request, candidate } = await startApp(t, "fake");
+  await seedJobCatalog(database);
+  const cookie = await candidate();
+  const [practice] = await database.catalogJob.findMany({ take: 1 });
+  const copy = await request(`/job-catalog/${practice.id}/copy`, { method: "POST", cookie });
+  assert.equal(copy.status, 201);
+  const { id: privateCopyId } = await copy.json();
+  const synthetic = await database.campusJob.create({ data: {
+    title: "Synthetic discovery fixture", description: "Fixture", status: "published",
+    provider: "Synthetic feed", externalId: randomUUID(), requiredSkills: [], preferredSkills: [],
+  } });
+  const previous = { NODE_ENV: process.env.NODE_ENV, SHOW_PRACTICE_JOBS: process.env.SHOW_PRACTICE_JOBS };
+  process.env.NODE_ENV = "production";
+  delete process.env.SHOW_PRACTICE_JOBS;
+  try {
+    await seedJobCatalog({ $transaction() { assert.fail("Production cannot seed the practice catalog"); } });
+    for (const path of [`/job-catalog/${practice.id}`, `/jobs/${privateCopyId}`, `/live-jobs/${synthetic.id}`]) {
+      assert.equal((await request(path, { cookie })).status, 404, path);
+    }
+    assert.equal((await request(`/job-catalog/${practice.id}/copy`, { cookie, method: "POST" })).status, 404);
+    assert.deepEqual(await (await request("/job-catalog", { cookie })).json(), []);
+    assert.ok(!(await (await request("/jobs", { cookie })).json()).some(({ id }) => id === privateCopyId));
+    assert.ok(!(await (await request("/campus-jobs", { cookie })).json()).some(({ id }) => id === synthetic.id));
+    assert.deepEqual((await (await request("/live-jobs?q=Synthetic%20discovery%20fixture", { cookie })).json()).listings, []);
+    process.env.SHOW_PRACTICE_JOBS = "true";
+    const restored = await request(`/job-catalog/${practice.id}`, { cookie });
+    assert.equal(restored.status, 200);
+    assert.equal((await restored.json()).sourceKind, "practice");
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    await database.campusJob.delete({ where: { id: synthetic.id } });
+  }
+});
+
+test("live discovery validates filters and paginates newest eligible matches", async (t) => {
+  const { database, request, candidate } = await startApp(t);
+  const cookie = await candidate();
+  const company = `Harbor ${randomUUID()}`.slice(0, 42);
+  const fields = { company, provider: "Adzuna:gb", description: "Fixture", location: "New York",
+    employmentType: "Full-time", workMode: "Hybrid", status: "published" };
+  const today = new Date(new Date().toISOString().slice(0, 10));
+  const yesterday = new Date(+today - 86_400_000);
+  const newer = await database.campusJob.create({ data: { ...fields, title: "Newer", postingDate: today, externalId: randomUUID() } });
+  const older = await database.campusJob.create({ data: { ...fields, title: "Older", postingDate: yesterday, externalId: randomUUID() } });
+  await database.campusJob.createMany({ data: [
+    { ...fields, title: "Closed", status: "closed", postingDate: today, externalId: randomUUID() },
+    { ...fields, title: "Duplicate", duplicateOfId: newer.id, postingDate: today, externalId: randomUUID() },
+    { ...fields, title: "Other work mode", workMode: "Remote", postingDate: today, externalId: randomUUID() },
+  ] });
+  t.after(() => database.campusJob.deleteMany({ where: { company } }));
+  const filters = new URLSearchParams({ company: company.toLowerCase(), location: "York", workMode: "Hybrid",
+    employmentType: "Full-time", source: "adzuna", postedWithin: "7d", limit: "1" });
+  const first = await request(`/live-jobs?${filters}`, { cookie });
+  assert.equal(first.status, 200);
+  const result = await first.json();
+  assert.deepEqual(result.listings.map(({ id }) => id), [newer.id]);
+  assert.equal(result.nextPage, 2);
+  const second = await (await request(`/live-jobs?${filters}&page=2`, { cookie })).json();
+  assert.deepEqual(second.listings.map(({ id }) => id), [older.id]);
+  assert.equal(second.nextPage, null);
+  for (const invalid of ["limit=51", "postedWithin=year", "source=invalid", "sort=match", "page=-1", "extra=1"]) {
+    assert.equal((await request(`/live-jobs?${invalid}`, { cookie })).status, 400, invalid);
+  }
+});

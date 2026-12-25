@@ -1,3 +1,5 @@
+import { showPracticeJobs } from "../jobs/job-source-kind.js";
+import { liveAlternates, presentLiveJobs } from "../jobs/present-live-jobs.js";
 import { Controller, Get, Header, Inject, NotFoundException, Query, Req, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 import { SessionGuard } from "../accounts/session.service.js";
@@ -14,6 +16,7 @@ const preferences = {
 } as const;
 const querySchema = liveFilters.extend({
   resumeId: z.uuid(),
+  sort: z.enum(["newest", "match"]).optional(),
   page: z.string().regex(/^[1-9]\d{0,4}$/).transform(Number).optional(),
 });
 const pageSize = 12;
@@ -36,13 +39,13 @@ export class LiveRecommendationsController {
       }),
       this.db.careerProfile.findUniqueOrThrow({ where: { userId }, select: preferences }),
     ]);
-    return { resumes, profile };
+    return { resumes, profile, showPracticeJobs: showPracticeJobs() };
   }
 
   @Get()
   @Header("Cache-Control", "private, no-store")
   async list(@Req() request: SessionRequest, @Query() query: unknown) {
-    const { resumeId, page = 1, ...filters } = validate(querySchema, query);
+    const { resumeId, page = 1, sort = "match", ...filters } = validate(querySchema, query);
     const userId = request.candidate.id;
     return this.db.$transaction(async (db) => {
       const resume = await ownedResume(db, resumeId, userId);
@@ -53,22 +56,28 @@ export class LiveRecommendationsController {
           where,
           select: {
             id: true, company: true, location: true, workMode: true, employmentType: true,
-            postingDate: true, applicationUrl: true, provider: true, cell: { select: { name: true } }, ...jobFields,
+            postingDate: true, closingDate: true, lastCheckedAt: true, applicationUrl: true, provider: true, alternates: liveAlternates(), cell: { select: { name: true } }, ...jobFields,
           },
         })),
         db.careerProfile.findUniqueOrThrow({ where: { userId }, select: preferences }),
       ]);
       const ranked = scoreListings(profile, listings).sort((a, b) =>
-        b.unroundedScore - a.unroundedScore ||
+        (sort === "match" ? b.unroundedScore - a.unroundedScore : 0) ||
         (b.listing.postingDate?.getTime() ?? -Infinity) - (a.listing.postingDate?.getTime() ?? -Infinity) ||
         a.id.localeCompare(b.id),
       );
-      const matches = ranked.slice((page - 1) * pageSize, page * pageSize).map(({ listing, ...match }) => {
+      const selected = ranked.slice((page - 1) * pageSize, page * pageSize);
+      const presented = await presentLiveJobs(db, selected.map(({ listing }) => listing));
+      const matches = selected.map(({ ...match }, index) => {
+        const listing = presented[index];
         const exact = (value: string | null, choices: string[]) =>
           value ? choices.some((choice) => choice.toLowerCase() === value.toLowerCase()) : false;
         const role = saved.targetRoles.find((choice) => listing.title.toLowerCase().includes(choice.toLowerCase()));
         return {
-          ...match, source: listing.cell?.name ?? (listing.provider?.startsWith("company:") ? listing.company ?? "Company job board" : listing.provider ?? "Live listing"), postingDate: listing.postingDate, applicationUrl: listing.applicationUrl,
+          ...match, listing: undefined, sourceKind: listing.sourceKind, provider: listing.provider, providerKind: listing.providerKind,
+          company: listing.company, location: listing.location, workMode: listing.workMode, employmentType: listing.employmentType,
+          lastCheckedAt: listing.lastCheckedAt, closingDate: listing.closingDate, requiredSkills: listing.requiredSkills,
+          preferredSkills: listing.preferredSkills, alternates: listing.alternates, source: listing.cell?.name ?? (listing.provider?.startsWith("company:") ? listing.company ?? "Company job board" : listing.provider ?? "Live listing"), postingDate: listing.postingDate, applicationUrl: listing.applicationUrl,
           matchingPreferences: [
             ...(role ? [role] : []),
             ...(exact(listing.location, saved.preferredLocations) ? [listing.location] : []),
