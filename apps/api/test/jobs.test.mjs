@@ -373,3 +373,19 @@ test("URL import rejects denied sites and applies a daily account quota", async 
   }
   assert.equal((await request("/jobs/import-url", options)).status, 429);
 });
+
+test("reviewed URL imports remain private and enforce the excerpt limit on save and edit", async (t) => {
+  const { request, candidate } = await startApp(t);
+  const cookie = await candidate();
+  const other = await candidate();
+  const body = { title: "Reviewed private import", description: "SQL required.",
+    importedFromUrl: true, originalUrl: "https://example.com/jobs/123" };
+  const result = await request("/jobs", { method: "POST", cookie, body });
+  assert.equal(result.status, 201);
+  const job = await result.json();
+  assert.equal(job.importedFromUrl, true);
+  assert.equal((await request(`/jobs/${job.id}`, { cookie: other })).status, 404);
+  assert.equal((await request(`/jobs/${job.id}`, {
+    method: "PUT", cookie, body: { title: body.title, description: "x".repeat(601) },
+  })).status, 422);
+});
