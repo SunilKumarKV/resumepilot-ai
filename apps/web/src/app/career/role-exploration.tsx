@@ -32,6 +32,7 @@ export function RoleExploration({ goalId, provider }: { goalId: string; provider
     {provider === "disabled" && <p>Role exploration requires an AI provider.</p>}
     {error && <p role="alert" className="text-danger">{error}</p>}
     {result?.state === "sparse" && <p role="status">There aren’t enough eligible listing excerpts for this question. Try a more specific role or skill.</p>}
+    {result?.state === "ready" && <p className="text-sm text-ink-muted">{provider === "gemini" ? "AI-written from the cited jobs. Use the suggestions as guidance." : "Test mode"}</p>}
     {result?.state === "ready" && <ul aria-label="Grounded role suggestions" className="space-y-3">
       {result.suggestions.map(({ task, source }) => <li key={source.id} className="space-y-2 rounded-lg border border-border p-3 wrap-anywhere">
         <p>{task}</p>

@@ -22,3 +22,18 @@ test("production requires explicit opt-in for test AI", () => {
     }
   }
 });
+
+test("generation rejects an account after 60 requests in one daily window", async (t) => {
+  const { AttemptLimit, AnalysisRateException } = await import("../dist/accounts/attempt-limit.js");
+  const limits = new AttemptLimit({ NODE_ENV: "test", TRUSTED_PROXY_CIDRS: [] }, {}, {});
+  let now = 0;
+  t.mock.method(Date, "now", () => now);
+  for (let index = 0; index < 60; index++) {
+    await limits.generation("candidate", undefined, true);
+    now += 60_001;
+  }
+  await assert.rejects(limits.generation("candidate", undefined, true), AnalysisRateException);
+  await limits.generation("other-candidate", undefined, true);
+  now = 86_400_001;
+  await limits.generation("candidate", undefined, true);
+});

@@ -189,7 +189,7 @@ Use only these general words plus the placeholder and ordinary punctuation: ${gr
     const indexed = (facts: PracticeFact[]) => facts.map((fact, index) => ({ index, ...fact }));
     const output = await this.generate("interview practice", JSON.stringify({ mode: mode ?? "mixed", job: indexed(job), resume: indexed(resume) }),
       groundedInterviewPrompt, groundedInterviewSchema, 2048, signal);
-    return reviewGroundedInterview(output, job, resume);
+    return reviewGroundedInterview(output, job, resume, mode);
   }
 
   async interviewPractice(facts: PracticeFact[], signal: AbortSignal, mode?: PracticeMode): Promise<unknown> {

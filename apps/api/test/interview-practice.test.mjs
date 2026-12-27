@@ -134,7 +134,9 @@ test("rejects invalid shapes and unsupported sources and times out without disca
   const provider = t.mock.method(FakeResumeProvider.prototype, "interviewPractice", async () => ({
     questions: [{ template: "fundamentals", source: 1, points: ["Invented a metric of 99%."] }],
   }));
-  assert.equal((await generate(request, selection, owner.cookie)).status, 503);
+  const unavailable = await generate(request, selection, owner.cookie);
+  assert.equal(unavailable.status, 503);
+  assert.equal((await unavailable.json()).message, "Interview practice is unavailable right now. Try again later.");
   provider.mock.mockImplementation(async () => ({
     questions: ["fundamentals", "application", "verification", "troubleshooting", "behavioral"]
       .map((template) => ({ template, source: 99 })),

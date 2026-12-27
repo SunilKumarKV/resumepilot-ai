@@ -110,3 +110,34 @@ test("career goals, selected evidence, and milestone progress remain private and
   assert.ok(archived.archivedAt);
   assert.equal((await ownerSend(`${path}/preview`, "POST", request)).status, 409);
 });
+
+test("learning priorities count distinct saved non-practice jobs and expose only owned links", async (t) => {
+  const { emptyExtraction } = await import("../dist/analysis/schema.js");
+  const { db, send, candidate } = await setup(t);
+  const owner = await candidate();
+  const stranger = await candidate();
+  const resume = await db.resume.create({ data: {
+    userId: owner.id, fileName: "Synthetic.pdf", fileSize: 10, extractedText: "Local fixture",
+    analysis: { create: { extraction: emptyExtraction() } },
+  } });
+  await db.jobDescription.createMany({ data: [
+    { userId: owner.id, title: "Backend", description: "Fixture", requiredSkills: ["JS"], preferredSkills: ["JavaScript"] },
+    { userId: owner.id, title: "Frontend", description: "Fixture", requiredSkills: ["JavaScript", "CSS"] },
+    { userId: owner.id, title: "Practice", description: "Fixture", requiredSkills: ["CSS"], practice: true },
+    { userId: stranger.id, title: "Private other", description: "Fixture", requiredSkills: ["CSS"] },
+  ] });
+  FakeResumeProvider.prototype.learningPlans = async (skills) => {
+    assert.match(skills[0], /^(JS|JavaScript)$/);
+    assert.equal(skills[1], "CSS");
+    return skills.map(() => ["Read the basics.", "Build an example.", "Check the result."]);
+  };
+  t.after(() => { delete FakeResumeProvider.prototype.learningPlans; });
+  const body = { resumeId: resume.id, consent: true };
+  assert.equal((await send("/career/learning-gaps", "POST", body, stranger.cookie)).status, 404);
+  const result = await send("/career/learning-gaps", "POST", body, owner.cookie);
+  assert.equal(result.status, 201);
+  const data = await result.json();
+  assert.equal(data.listingCount, 2);
+  assert.deepEqual(data.suggestions.map(({ listings }) => listings.length), [2, 1]);
+  assert.equal(data.suggestions[0].resource, "https://developer.mozilla.org/en-US/docs/Web/JavaScript");
+});

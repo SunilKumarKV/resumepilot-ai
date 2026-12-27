@@ -354,6 +354,10 @@ export class AnalysisService {
       throw new ConflictException("The provider changed. Reload the page and review the transfer before trying again.");
     }
 
+    if (ai.name === "gemini" && (selection.jobSource === "sample" || ("practice" in job && job.practice))) {
+      throw new UnprocessableEntityException("Choose a saved or live job for AI interview practice.");
+    }
+
     const facts: PracticeFact[] = [
       { kind: "role" as const, label: practiceText(job.title) || "Selected role" },
       ...job.requiredSkills.map((label): PracticeFact => ({ kind: "required", label: practiceText(label) })),
