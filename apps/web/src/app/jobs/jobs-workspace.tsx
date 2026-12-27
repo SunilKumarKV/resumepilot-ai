@@ -8,11 +8,13 @@ import { buttonClass, linkClass, readError } from "../../components/form-feedbac
 import type { FormError } from "../../components/form-feedback";
 import { toast } from "sonner";
 import { EmptyState } from "../../components/ui/empty-state";
+import { Tabs } from "../../components/ui/tabs";
 import { TrackApplication } from "../../components/track-application";
+import { JobUrlImport } from "./job-url-import";
 import { experienceLabel, JobForm } from "./job-form";
 import type { Job, JobFields, JobListing } from "./job-form";
 
-type View = { type: "new" } | { type: "edit"; job: Job } | { type: "samples" } | { type: "sample"; job: Job };
+type View = { type: "new"; draft?: JobFields } | { type: "edit"; job: Job } | { type: "samples" } | { type: "sample"; job: Job };
 
 export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample }: { initialJobs: JobListing[]; samples: JobListing[]; initialJob?: Job; initialSample?: boolean }) {
   const [jobs, setJobs] = useState(initialJobs);
@@ -22,11 +24,13 @@ export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample 
   const [pending, setPending] = useState<"load" | "save" | "copy" | null>(null);
   const [error, setError] = useState<FormError | null>(null);
   const [notice, setNotice] = useState("");
+  const [intakeTab, setIntakeTab] = useState("paste");
 
   function show(next: View | null) {
     setView(next);
     setError(null);
     setNotice("");
+    setIntakeTab("paste");
   }
 
   async function run(operation: NonNullable<typeof pending>, action: () => Promise<void>) {
@@ -112,7 +116,7 @@ export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample 
     <>
       <div className="flex flex-wrap items-center gap-4">
         <button type="button" disabled={busy} className={buttonClass} onClick={() => show({ type: "new" })}>
-          Paste a job description
+          Add a job
         </button>
         {samples.length > 0 && <button type="button" disabled={busy} className={linkClass} onClick={() => show({ type: "samples" })}>
           Browse sample roles
@@ -124,13 +128,27 @@ export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample 
       {error && !editing && <p role="alert" className="mt-4 text-sm font-medium text-danger">{error.message}</p>}
       {view?.type === "edit" && <>
         <WorkspaceLink prefetch className={linkClass} sharedKey={`job:private:${view.job.id}`} href={`/compare?jobId=${encodeURIComponent(view.job.id)}&jobSource=private`}>Compare this job</WorkspaceLink>
+        <WorkspaceLink className={`${linkClass} ml-3`} href={`/interview-practice?jobId=${encodeURIComponent(view.job.id)}&jobSource=private`}>Generate interview practice</WorkspaceLink>
+        {view.job.originalUrl && <a className={`${linkClass} ml-3`} href={view.job.originalUrl}
+          target="_blank" rel="noopener noreferrer nofollow">Open original posting</a>}
         <TrackApplication key={view.job.id} jobId={view.job.id} jobSource="private" />
       </>}
-      {editing && (
-        <JobForm key={view.type === "edit" ? `${view.job.id}:${view.job.updatedAt}` : "new"}
-          job={view.type === "edit" ? view.job : undefined}
-          saving={busy} error={error} onSave={save} onClose={() => show(null)} />
-      )}
+      {editing && (view.type === "new" && !view.draft ? (
+        <Tabs label="Add a job" selectedValue={intakeTab} onSelect={setIntakeTab} items={[
+          { value: "paste", label: "Paste description", content: <JobForm
+            saving={busy} error={error} onSave={save} onClose={() => show(null)} /> },
+          { value: "link", label: "From a link", content: <JobUrlImport
+            onReview={(draft) => show({ type: "new", draft })}
+            onPaste={() => setIntakeTab("paste")} /> },
+        ]} />
+      ) : (
+        <div>
+          {view.type === "new" && <p role="status" className="mt-3">Review the imported details before saving privately.</p>}
+          <JobForm key={view.type === "edit" ? `${view.job.id}:${view.job.updatedAt}` : "import-review"}
+            job={view.type === "edit" ? view.job : undefined} draftFields={view.type === "new" ? view.draft : undefined}
+            saving={busy} error={error} onSave={save} onClose={() => show(null)} />
+        </div>
+      ))}
 
       {(view?.type === "samples" || view?.type === "sample") && (
         <section aria-labelledby="catalog-title" className="mt-6">
@@ -179,7 +197,7 @@ export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample 
               <div className="min-w-0">
                 <button data-shared-source={`job:private:${job.id}`} type="button" disabled={busy} className={`${linkClass} text-left wrap-anywhere`}
                   onClick={() => void load(job.id)}>{job.title}</button>
-                <p className="text-sm text-ink-muted">{[job.practice ? "Private practice copy" : "Private description", job.company, experienceLabel(job.minimumExperienceYears)].filter(Boolean).join(" · ")}</p>
+                <p className="text-sm text-ink-muted">{[job.practice ? "Private practice copy" : "Added by you", job.company, experienceLabel(job.minimumExperienceYears)].filter(Boolean).join(" · ")}</p>
               </div>
               <button type="button" disabled={busy} className="text-sm font-semibold text-danger hover:underline"
                 aria-label={`Delete ${job.title}`} onClick={() => void remove(job.id)}>Delete</button>

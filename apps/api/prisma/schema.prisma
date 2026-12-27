@@ -172,6 +172,8 @@ model JobDescription {
   preferredSkills        String[] @default([]) @map("preferred_skills")
   minimumExperienceYears Float?   @map("minimum_experience_years")
   experienceNote         String?  @map("experience_note") @db.VarChar(240)
+  importedFromUrl        Boolean  @default(false) @map("imported_from_url")
+  originalUrl            String?  @map("original_url") @db.VarChar(2048)
   requirements           Json?
   practice               Boolean  @default(false)
   createdAt              DateTime @default(now()) @map("created_at")

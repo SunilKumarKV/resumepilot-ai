@@ -16,6 +16,8 @@ export type JobFields = {
   preferredSkills: string[];
   minimumExperienceYears: number | null;
   experienceNote: string | null;
+  importedFromUrl?: true;
+  originalUrl?: string | null;
   requirements?: ReviewedRequirements | null;
 };
 export type CampusFields = {
@@ -49,29 +51,32 @@ type FormValues = {
   experienceNote: string;
 };
 
-export function JobForm({ job, campus, saving, error, onSave, onClose }: {
+export function JobForm({ job, draftFields, campus, saving, error, onSave, onClose }: {
   job?: Job;
+  draftFields?: JobFields;
   campus?: Partial<CampusFields>;
   saving: boolean;
   error: FormError | null;
   onSave: (fields: JobFields & Partial<CampusFields>) => Promise<void>;
   onClose: () => void;
 }) {
+  const fields = job ?? draftFields;
   const [values, setValues] = useState<FormValues>({
-    title: job?.title ?? "",
-    description: job?.description ?? "",
-    company: job?.company ?? "",
-    location: job?.location ?? "",
-    requiredSkills: job?.requiredSkills.join("\n") ?? "",
-    preferredSkills: job?.preferredSkills.join("\n") ?? "",
-    minimumExperienceYears: job?.minimumExperienceYears?.toString() ?? "",
-    experienceNote: job?.experienceNote ?? "",
+    title: fields?.title ?? "",
+    description: fields?.description ?? "",
+    company: fields?.company ?? "",
+    location: fields?.location ?? "",
+    requiredSkills: fields?.requiredSkills.join("\n") ?? "",
+    preferredSkills: fields?.preferredSkills.join("\n") ?? "",
+    minimumExperienceYears: fields?.minimumExperienceYears?.toString() ?? "",
+    experienceNote: fields?.experienceNote ?? "",
   });
   const [details, setDetails] = useState(() =>
     Object.fromEntries(campusInputs.map(([key, , type]) => [key, type === "date" ? campus?.[key]?.slice(0, 10) ?? "" : campus?.[key] ?? ""])),
   );
 
-  const [requirements, setRequirements] = useState<ReviewedRequirements>(job?.requirements ??
+  const [originalUrl, setOriginalUrl] = useState(fields?.originalUrl ?? "");
+  const [requirements, setRequirements] = useState<ReviewedRequirements>(fields?.requirements ??
     { education: "", responsibilities: "", industry: "", keywords: "", experience: "" });
   const [draft, setDraft] = useState<JobDraft | null>(null);
   const [processing, setProcessing] = useState(false);
@@ -109,7 +114,7 @@ export function JobForm({ job, campus, saving, error, onSave, onClose }: {
     const split = (value: string) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     void onSave({
       ...values,
-      ...(!campus && { requirements }),
+      ...(!campus && { requirements, ...(fields?.importedFromUrl && { importedFromUrl: true }), originalUrl: originalUrl.trim() || null }),
       ...(campus && Object.fromEntries(campusInputs.map(([key]) => [key, details[key] || null]))),
       company: values.company || null,
       location: values.location || null,
@@ -122,15 +127,19 @@ export function JobForm({ job, campus, saving, error, onSave, onClose }: {
 
   return (
     <form {...validation.formProps} onSubmit={submit} aria-busy={saving || processing} className="mt-6">
-      <h2 className="text-xl font-semibold">{job ? "Edit saved job" : "Paste a job description"}</h2>
+      {!campus && <label className="mb-3 block">Original job link (optional)
+        <input name="originalUrl" type="url" maxLength={2048} className={inputClass}
+          value={originalUrl} onChange={(event) => setOriginalUrl(event.target.value)} />
+      </label>}
+      <h2 className="text-xl font-semibold">{job ? "Edit saved job" : draftFields ? "Review imported job" : "Paste a job description"}</h2>
       <fieldset disabled={saving} className="mt-4 grid gap-5 md:grid-cols-2">
         <div>
           <label htmlFor="description" className="font-medium">Original job description</label>
-          <textarea id="description" className={`${inputClass} min-h-64 md:min-h-96`} required maxLength={20_000}
+          <textarea id="description" className={`${inputClass} min-h-64 md:min-h-96`} required maxLength={fields?.importedFromUrl ? 600 : 20_000}
             readOnly={processing} value={values.description} onChange={(event) => { change("description", event.target.value); setDraft(null); }}
             {...fieldFeedback("description", fieldErrors)} />
           <FieldError name="description" error={fieldErrors.fields.description} />
-          {!campus && <JobIntake description={values.description} onBusyChange={setProcessing} onAnalysis={applyDraft}
+          {!campus && !fields?.importedFromUrl && <JobIntake description={values.description} onBusyChange={setProcessing} onAnalysis={applyDraft}
             onDocument={(text) => { change("description", text); setDraft(null); }} />}
         </div>
         <div className="space-y-4">

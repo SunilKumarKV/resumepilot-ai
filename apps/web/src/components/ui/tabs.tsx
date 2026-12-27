@@ -5,11 +5,16 @@ import { cn } from "../../lib/cn";
 
 type Tab = { value: string; label: ReactNode; content: ReactNode };
 
-export function Tabs({ label, items, defaultValue }: { label: string; items: Tab[]; defaultValue?: string }) {
+export function Tabs({ label, items, defaultValue, selectedValue, onSelect }: { label: string; items: Tab[]; defaultValue?: string; selectedValue?: string; onSelect?: (value: string) => void }) {
   const id = useId();
   const [value, setValue] = useState(defaultValue);
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
-  const active = Math.max(0, items.findIndex((item) => item.value === value));
+  const active = Math.max(0, items.findIndex((item) => item.value === (selectedValue ?? value)));
+
+  function select(next: string) {
+    setValue(next);
+    onSelect?.(next);
+  }
 
   function navigate(event: KeyboardEvent, index: number) {
     const last = items.length - 1;
@@ -22,7 +27,7 @@ export function Tabs({ label, items, defaultValue }: { label: string; items: Tab
       default: return;
     }
     event.preventDefault();
-    setValue(items[next].value);
+    select(items[next].value);
     buttons.current[next]?.focus();
   }
 
@@ -32,7 +37,7 @@ export function Tabs({ label, items, defaultValue }: { label: string; items: Tab
         id={`${id}-tab-${index}`} aria-controls={`${id}-panel-${index}`}
         tabIndex={index === active ? 0 : -1} aria-selected={index === active}
         ref={(element) => { buttons.current[index] = element; }}
-        onClick={() => setValue(item.value)} onKeyDown={(event) => navigate(event, index)}
+        onClick={() => select(item.value)} onKeyDown={(event) => navigate(event, index)}
         className={cn("min-h-10 rounded-ui-control px-ui-control text-ui-small font-semibold", index === active ? "bg-brand text-on-brand shadow-ui-low" : "hover:bg-surface-hover")}>
         {item.label}
       </button>)}

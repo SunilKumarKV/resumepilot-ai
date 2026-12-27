@@ -184,3 +184,29 @@ listing the candidate is allowed to see. Unknown or unrelated links are stored
 as entered and are never fetched. Provider and campus verification in CI uses
 synthetic listings. Production provider availability, licensing, scheduler
 timestamps and source destinations require deployment verification.
+
+## Bring a job into your private workspace
+
+On Jobs, choose **Add a job**. **Paste description** accepts up to 20,000
+characters, an optional company and an optional original link. The pasted
+text is treated as plain text and control characters are stripped while line
+breaks and tabs are preserved. Saving a pasted link does not fetch the page.
+Use the existing analysis control to review detected skills and requirements
+before saving.
+
+**From a link** accepts public HTTPS URLs. It checks the site's robots.txt for
+ResumePilotBot, checks DNS addresses and redirects, and reads only JobPosting
+JSON-LD. It follows at most three same-origin redirects per request and uses
+a 1 MiB response cap. The posting must contain one readable JobPosting.
+Public ATS links follow the same policy. The limit is 10 attempts per account
+and 40 per IP per 24-hour window. The input URL is sent in the request body.
+
+Imports return a draft with the posting title, company, location, derived
+skills, original link and an excerpt of up to 600 characters. Review it before
+saving. Imported jobs belong to their owner and never enter the live catalog.
+LinkedIn, Naukri, Indeed, Glassdoor, AmbitionBox and their blocked aliases use
+the link-only or paste flows. Link-only saves do not fetch the posting.
+
+Two additive migrations add the original URL and import marker to private
+job descriptions. No configuration is required. The existing PUBLIC_SITE_URL
+supplies the bot's contact origin when configured.

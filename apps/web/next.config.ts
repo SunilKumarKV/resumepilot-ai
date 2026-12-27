@@ -101,6 +101,7 @@ const nextConfig: NextConfig = {
       "/saved-external-jobs/:id",
       "/jobs",
       "/jobs/intake",
+      "/jobs/import-url",
       "/jobs/extract-document",
       "/jobs/analyze",
       "/jobs/:id",

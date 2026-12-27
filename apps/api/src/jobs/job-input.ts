@@ -10,9 +10,11 @@ const skills = z.array(text.trim().min(1, "Enter a skill or remove the blank lin
 const minimumExperienceYears = z.number().min(0, "Enter zero or more years.")
   .max(50, "Enter at most 50 years.").nullable();
 
+export const stripJobControls = (value: string) => value.replace(/[^\S\r\n\t]/g, " ").replace(/[\p{Cc}\p{Cf}]/gu, (char) => /[\r\n\t]/.test(char) ? char : "");
+
 const jobFields = z.strictObject({
   title: text.trim().min(1, "Enter a job title.").max(120, "Use at most 120 characters."),
-  description: text.max(20_000, "Use at most 20,000 characters.")
+  description: z.string().max(20_000, "Use at most 20,000 characters.").transform(stripJobControls)
     .refine((text) => text.trim().length > 0, "Paste or enter a job description."),
   company: optionalText(120).default(null),
   location: optionalText(120).default(null),
@@ -42,6 +44,11 @@ const reviewedText = text.trim().max(2000);
 export const jobInput = jobFields.transform(normalizeJob);
 
 export const privateJobInput = jobFields.extend({
+  importedFromUrl: z.literal(true).optional(),
+  originalUrl: z.url({ protocol: /^https?$/ }).max(2048).refine((value) => {
+    const url = new URL(value);
+    return !url.username && !url.password;
+  }).nullable().optional(),
   requirements: z.strictObject({
     education: reviewedText, responsibilities: reviewedText, industry: reviewedText, keywords: reviewedText, experience: reviewedText,
   }).optional(),
