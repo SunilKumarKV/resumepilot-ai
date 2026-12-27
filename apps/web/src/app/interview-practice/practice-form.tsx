@@ -196,7 +196,7 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
           </div>
           {profile?.provider === "gemini" && <p className="text-sm">Generating questions or starting a mock interview sends the job title and structured requirements, plus the selected project names and details, to Gemini.</p>}
           {profile?.provider === "fake" && <p className="text-sm">The demo provider generates questions locally.</p>}
-          {profile?.provider === "disabled" && <p>Interview practice is unavailable until an AI provider is configured.</p>}
+          {profile?.provider === "disabled" && <p>Interview practice is unavailable right now. Try again later.</p>}
         </fieldset>
         <button type="submit" className={`${buttonClass} mt-4`}
           disabled={loading || !reviewed || !jobChoice || profile?.provider === "disabled"}>

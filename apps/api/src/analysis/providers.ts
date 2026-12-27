@@ -102,7 +102,7 @@ const transportHints: Record<number, string> = {
   404: "Check that GEMINI_MODEL supports generateContent for this API key.",
   429: "Check Gemini quota, billing, and request rates.",
 };
-const retryableStatuses = new Set([500, 502, 503, 504]);
+const retryableStatus = (status: number) => status === 429 || (status >= 500 && status <= 599);
 type Operation = AiTask;
 
 async function readResponse(response: Response, operation: Operation): Promise<unknown> {
@@ -110,7 +110,7 @@ async function readResponse(response: Response, operation: Operation): Promise<u
     await response.body?.cancel().catch(() => undefined);
     logger.warn(`Gemini ${operation} returned HTTP ${response.status}. ${transportHints[response.status] ??
       "Check Gemini service availability and retry if the failure is transient."}`);
-    throw new ProviderFailure(response.ok ? "invalid" : retryableStatuses.has(response.status) || response.status === 429 ? "transient" : "rejected");
+    throw new ProviderFailure(response.ok ? "invalid" : retryableStatus(response.status) || response.status === 429 ? "transient" : "rejected");
   }
 
   const reader = response.body.getReader();
@@ -217,7 +217,7 @@ export class GeminiResumeProvider implements ResumeAiProvider {
       try {
         result = await readResponse(response, operation);
       } catch (error) {
-        if (!options && attempt === 0 && retryableStatuses.has(response.status) && !signal.aborted) {
+        if (!options && attempt === 0 && retryableStatus(response.status) && !signal.aborted) {
           await delay(500, undefined, { signal });
           continue;
         }

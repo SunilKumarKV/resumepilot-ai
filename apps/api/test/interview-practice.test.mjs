@@ -148,7 +148,7 @@ test("rejects invalid shapes and unsupported sources and times out without disca
   });
   const timedOut = await generate(request, selection, owner.cookie);
   assert.equal(timedOut.status, 504);
-  assert.match((await timedOut.json()).message, /Retry Generate Questions/);
+  assert.match((await timedOut.json()).message, /Interview practice is unavailable right now. Try again later./);
   assert.equal(signal.aborted, true);
   assert.equal((await generate(request, selection, owner.cookie)).status, 429);
 });

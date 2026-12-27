@@ -349,7 +349,7 @@ export class AnalysisService {
     });
 
     const ai = this.provider;
-    if (!ai) throw new ServiceUnavailableException("Interview practice is unavailable. Try again when an AI provider is configured.");
+    if (!ai) throw new ServiceUnavailableException("Interview practice is unavailable right now. Try again later.");
     if (ai.name !== selection.provider) {
       throw new ConflictException("The provider changed. Reload the page and review the transfer before trying again.");
     }
@@ -374,8 +374,8 @@ export class AnalysisService {
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_interview`);
     const questions = await this.withAccounting(userId, ai, "interview practice",
       async (signal) => reviewPractice(await ai.interviewPractice(facts, signal, mode), facts, mode),
-      "Interview practice took too long. Retry Generate Questions with your current selections.",
-      "Practice questions could not be verified. Retry Generate Questions with your current selections.",
+      "Interview practice is unavailable right now. Try again later.",
+      "Interview practice is unavailable right now. Try again later.",
     );
     return { questions, role: facts[0].label };
   }

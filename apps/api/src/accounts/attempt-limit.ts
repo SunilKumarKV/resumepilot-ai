@@ -119,6 +119,7 @@ export class AttemptLimit {
     // A denied account or global budget rolls back both PostgreSQL charges.
     await this.protect(async () => {
       const charge = async (client: Prisma.TransactionClient) => {
+        await this.charge(`generation:daily:${userId}`, 60, 86_400, client);
         await this.charge(`generation:account:${userId}`, 3, 60, client);
         await this.charge("generation:global", 30, 60, client);
       };
