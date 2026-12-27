@@ -361,3 +361,15 @@ test("private pasted jobs store an optional link and control-free literal text",
   assert.equal(job.description, "<script>literal</script>\nSQL");
   assert.equal(job.originalUrl, "https://www.linkedin.com/jobs/view/123");
 });
+
+test("URL import rejects denied sites and applies a daily account quota", async (t) => {
+  const { request, candidate } = await startApp(t);
+  const cookie = await candidate();
+  const options = { method: "POST", cookie, body: { url: "https://www.naukri.com/jobs/123" } };
+  for (let index = 0; index < 10; index++) {
+    const response = await request("/jobs/import-url", options);
+    assert.equal(response.status, 422);
+    assert.equal((await response.json()).code, "job_import_denied");
+  }
+  assert.equal((await request("/jobs/import-url", options)).status, 429);
+});

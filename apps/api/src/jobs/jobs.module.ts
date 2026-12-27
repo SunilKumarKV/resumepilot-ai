@@ -18,6 +18,7 @@ import { validate } from "../accounts/validation.js";
 import { DatabaseModule, DatabaseService } from "../database/database.module.js";
 import { privateJobInput, stripJobControls } from "./job-input.js";
 
+import { JobUrlImportController } from "./job-url-import.js";
 import { CompanySuggestionsController } from "./company-suggestions.js";
 import { SavedExternalJobsController } from "./saved-external-jobs.js";
 
@@ -35,11 +36,21 @@ const contentFields = {
   experienceNote: true,
 } as const;
 export const detailFields = { id: true, ...contentFields, createdAt: true, updatedAt: true } as const;
-const privateDetail = { ...detailFields, practice: true, requirements: true, originalUrl: true } as const;
+const privateDetail = { ...detailFields, practice: true, requirements: true, originalUrl: true, importedFromUrl: true } as const;
 
 function parseId(value: string): string {
   if (!uuid.safeParse(value).success) throw new NotFoundException("Job description not found.");
   return value;
+}
+
+function privateJobFields(body: unknown, existing?: { importedFromUrl: boolean; originalUrl: string | null }) {
+  const input = validate(privateJobInput, body);
+  if (!input.importedFromUrl && !existing?.importedFromUrl) return input;
+  const url = input.originalUrl === undefined ? existing?.originalUrl : input.originalUrl;
+  if (!url || !z.url({ protocol: /^https$/ }).safeParse(url).success || input.description.length > 600) {
+    throw new UnprocessableEntityException("Imported jobs need an HTTPS link and an excerpt of at most 600 characters.");
+  }
+  return { ...input, importedFromUrl: true };
 }
 
 @Controller("jobs")
@@ -107,7 +118,7 @@ class JobsController {
   @Header("Cache-Control", "private, no-store")
   create(@Req() request: SessionRequest, @Body() body: unknown) {
     return this.db.jobDescription.create({
-      data: { ...validate(privateJobInput, body), userId: request.candidate.id },
+      data: { ...privateJobFields(body), userId: request.candidate.id },
       select: privateDetail,
     });
   }
@@ -117,12 +128,13 @@ class JobsController {
   @Header("Cache-Control", "private, no-store")
   async update(@Req() request: SessionRequest, @Param("id") id: string, @Body() body: unknown) {
     const where = { id: parseId(id), userId: request.candidate.id, ...(!showPracticeJobs() && { practice: false }) };
-    if (!await this.db.jobDescription.findUnique({ where, select: { id: true } })) {
+    const existing = await this.db.jobDescription.findUnique({ where, select: { importedFromUrl: true, originalUrl: true } });
+    if (!existing) {
       throw new NotFoundException("Job description not found.");
     }
     const [job] = await this.db.jobDescription.updateManyAndReturn({
       where,
-      data: validate(privateJobInput, body),
+      data: privateJobFields(body, existing),
       select: privateDetail,
     });
     if (!job) throw new NotFoundException("Job description not found.");
@@ -180,6 +192,6 @@ class JobCatalogController {
 @Module({
   imports: [UploadScanModule, AccountsModule, DatabaseModule, AnalysisModule],
   providers: [UploadLimitInterceptor],
-  controllers: [JobsController, JobCatalogController, SavedExternalJobsController, CompanySuggestionsController],
+  controllers: [JobUrlImportController, JobsController, JobCatalogController, SavedExternalJobsController, CompanySuggestionsController],
 })
 export class JobsModule {}

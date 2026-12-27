@@ -16,7 +16,7 @@ function postings(value: unknown, depth = 0): Row[] {
   return [...own, ...postings(item["@graph"], depth + 1)];
 }
 
-function blocks(html: string) {
+export function jobPostingBlocks(html: string) {
   const jobs: Row[] = [];
   let invalid = false;
   const pending: DefaultTreeAdapterTypes.ChildNode[] = [...parseFragment(html).childNodes].reverse();
@@ -35,7 +35,7 @@ function blocks(html: string) {
   return { jobs, invalid };
 }
 
-function robotRules(text: string) {
+export function robotRules(text: string) {
   const groups: { names: string[]; rules: { allow: boolean; path: string }[] }[] = [];
   let group = { names: [] as string[], rules: [] as { allow: boolean; path: string }[] };
   for (const raw of text.split(/\r?\n/)) {
@@ -60,7 +60,7 @@ function robotRules(text: string) {
   return (specific.length ? specific : groups.filter(({ names }) => names.includes("*"))).flatMap(({ rules }) => rules);
 }
 
-function permitted(target: URL, rules: ReturnType<typeof robotRules>) {
+export function permitted(target: URL, rules: ReturnType<typeof robotRules>) {
   const normalize = (value: string) => value.replace(/%([a-f\d]{2})/gi, (escaped, hex: string) => {
     const character = String.fromCharCode(parseInt(hex, 16));
     return /[\w.~\-]/.test(character) ? character : escaped.toUpperCase();
@@ -86,6 +86,31 @@ function permitted(target: URL, rules: ReturnType<typeof robotRules>) {
     return offset <= end;
   }).sort((left, right) => right.path.length - left.path.length || Number(right.allow) - Number(left.allow));
   return matches[0]?.allow ?? true;
+}
+
+export function jobPostingListing(job: Row, page: URL, company: string, now: Date): SourceListing {
+  const addressValue = Array.isArray(job.jobLocation) ? job.jobLocation[0] : job.jobLocation;
+  const address = record(record(addressValue).address);
+  const link = validateJobUrl(new URL(typeof job.url === "string" ? job.url : page.href, page));
+  const id = createHash("sha256").update(`${link.href}\n${String(record(job.identifier).value ?? job.title)}`).digest("hex");
+  const expiry = typeof job.validThrough === "string" ? job.validThrough : "";
+  const expires = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(expiry) ? `${expiry}T23:59:59.999Z` : expiry);
+  if (expires < now.getTime()) {
+    return { externalId: id, status: "closed" };
+  }
+  if (typeof job.title !== "string" || !job.title.trim()) throw new Error("Missing title");
+  const listing = externalListing(id, {
+    title: job.title, company: String(record(job.hiringOrganization).name ?? company),
+    location: [address.addressLocality, address.addressRegion, address.addressCountry].filter((value) => typeof value === "string").join(", "),
+    workMode: job.jobLocationType === "TELECOMMUTE" ? "Remote" : undefined,
+    employmentType: Array.isArray(job.employmentType) ? job.employmentType.join(", ") : job.employmentType,
+    description: job.description || "Read the full posting on the company site.",
+    applicationUrl: link.href, postingDate: job.datePosted,
+  });
+  if (listing.status === "open" && Number.isFinite(expires)) {
+    listing.listing.closingDate = new Date(expires).toISOString().slice(0, 10);
+  }
+  return listing;
 }
 
 export function careerPageAdapter(board: CompanyBoard, env = process.env, transport = fetchJobPage, clock = () => new Date()): JobSourceAdapter | null {
@@ -114,35 +139,13 @@ export function careerPageAdapter(board: CompanyBoard, env = process.env, transp
       const response = await transport(page, signal, headers, allowed);
       if ([404, 410].includes(response.status)) return { listings: [], complete: true, errors: [] };
       if (response.status !== 200) return { listings: [], complete: false, errors: [{ code: "page_unavailable" }] };
-      const { jobs, invalid } = blocks(response.body);
+      const { jobs, invalid } = jobPostingBlocks(response.body);
       const errors: { code: string }[] = invalid ? [{ code: "invalid_json_ld" }] : [];
       const listings: SourceListing[] = [];
       if (jobs.length > 100) errors.push({ code: "page_limit" });
       for (const job of jobs.slice(0, 100)) {
         try {
-          const addressValue = Array.isArray(job.jobLocation) ? job.jobLocation[0] : job.jobLocation;
-          const address = record(record(addressValue).address);
-          const link = validateJobUrl(new URL(typeof job.url === "string" ? job.url : response.url.href, response.url));
-          const id = createHash("sha256").update(`${link.href}\n${String(record(job.identifier).value ?? job.title)}`).digest("hex");
-          const expiry = typeof job.validThrough === "string" ? job.validThrough : "";
-          const expires = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(expiry) ? `${expiry}T23:59:59.999Z` : expiry);
-          if (expires < clock().getTime()) {
-            listings.push({ externalId: id, status: "closed" });
-            continue;
-          }
-          if (typeof job.title !== "string" || !job.title.trim()) throw new Error("Missing title");
-          const listing = externalListing(id, {
-            title: job.title, company: String(record(job.hiringOrganization).name ?? board.displayName),
-            location: [address.addressLocality, address.addressRegion, address.addressCountry].filter((value) => typeof value === "string").join(", "),
-            workMode: job.jobLocationType === "TELECOMMUTE" ? "Remote" : undefined,
-            employmentType: Array.isArray(job.employmentType) ? job.employmentType.join(", ") : job.employmentType,
-            description: job.description || "Read the full posting on the company site.",
-            applicationUrl: link.href, postingDate: job.datePosted,
-          });
-          if (listing.status === "open" && Number.isFinite(expires)) {
-            listing.listing.closingDate = new Date(expires).toISOString().slice(0, 10);
-          }
-          listings.push(listing);
+          listings.push(jobPostingListing(job, response.url, board.displayName, clock()));
         } catch { errors.push({ code: "invalid_listing" }); }
       }
       return { listings, complete: errors.length === 0, errors };

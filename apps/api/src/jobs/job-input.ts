@@ -44,6 +44,7 @@ const reviewedText = text.trim().max(2000);
 export const jobInput = jobFields.transform(normalizeJob);
 
 export const privateJobInput = jobFields.extend({
+  importedFromUrl: z.literal(true).optional(),
   originalUrl: z.url({ protocol: /^https?$/ }).max(2048).refine((value) => {
     const url = new URL(value);
     return !url.username && !url.password;
