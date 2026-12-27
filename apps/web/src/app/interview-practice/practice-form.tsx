@@ -110,8 +110,7 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
         body: JSON.stringify({ resumeId, jobId, jobSource, projectIds, provider: profile.provider, ...(mock && { mode }) }),
       });
       if (response.status === 401) expireSession();
-      else if (response.status === 504) setError("Generation took too long. Retry Generate Questions with the same selections.");
-      else if (response.status >= 500) setError("Couldn’t generate practice questions. Try again in a moment.");
+      else if (response.status >= 500) setError("Interview practice is unavailable right now. Try again later.");
       else if (!response.ok) setError((await readError(response)).message);
       else {
         const data = await response.json();
@@ -196,7 +195,7 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
             </select>
           </div>
           {profile?.provider === "gemini" && <p className="text-sm">Generating questions or starting a mock interview sends the job title and structured requirements, plus the selected project names and details, to Gemini.</p>}
-          {profile?.provider === "fake" && <p className="text-sm">The demo provider generates questions locally.</p>}
+          {profile?.provider === "fake" && <p className="text-sm">Test mode</p>}
           {profile?.provider === "disabled" && <p>Interview practice is unavailable right now. Try again later.</p>}
         </fieldset>
         <button type="submit" className={`${buttonClass} mt-4`}
@@ -216,6 +215,7 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
             <h2 id="practice-question" className="mt-1 text-xl font-semibold">{current.question}</h2>
             <p className="mt-1 text-sm text-ink-muted">{sourceLabels[current.source.kind]} · {current.source.label}</p>
           </div>
+          <p className="text-sm text-ink-muted">{current.resumeEvidence === undefined ? "Test mode" : "AI-written from your resume and this job"}</p>
           {current.resumeEvidence !== undefined && <div className="flex flex-wrap gap-3">
             <EvidenceChip subject="Why this question is asked" excerpts={[{ source: "Job fact", excerpt: current.source.label }]} />
             <EvidenceChip subject="Resume evidence" excerpts={current.resumeEvidence ? [{ source: current.resumeEvidence.label, excerpt: current.resumeEvidence.excerpt }] : []}

@@ -1,5 +1,7 @@
 "use client";
 
+import { EvidenceChip } from "../../components/ui/evidence-chip";
+
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ValueMeter } from "../../components/ui/value-meter";
@@ -176,6 +178,13 @@ export function MockSessions({ selected, onSelect }: { selected: string; onSelec
         <p className="text-sm text-ink-muted">Mock question {position + 1} of {session.totalQuestions} · {mockModes[question.kind]} · {question.source.label}</p>
         <h4 className="mt-1 text-lg font-semibold">{question.question}</h4>
       </div>
+      {question && question.resumeEvidence !== undefined && <div className="flex flex-wrap gap-2">
+        <p className="text-sm text-ink-muted">AI-written from your resume and this job</p>
+        <EvidenceChip subject="Why this question is asked" excerpts={[{ source: "Job fact", excerpt: question.source.label }]} />
+        <EvidenceChip subject="Resume evidence" excerpts={question.resumeEvidence
+          ? [{ source: question.resumeEvidence.label, excerpt: question.resumeEvidence.excerpt }] : []}
+          note={question.resumeEvidence ? undefined : "Not in your resume"} />
+      </div>}
       <p className="text-sm text-ink-muted">{session.position} of {session.totalQuestions} answered or skipped</p>
       <ValueMeter label="Questions answered or skipped" value={session.position} maximum={session.totalQuestions} />
       {!answered && <AnswerTimer key={`${session.id}:${position}`} />}
@@ -201,7 +210,7 @@ export function MockSessions({ selected, onSelect }: { selected: string; onSelec
       </div>
       {completed && !session.feedback && <div className="space-y-2 border-t border-border pt-3">
         <p>{provider === "gemini" ? "Evaluate answers sends each answered question, its answer, the job title, and the question topic to Gemini."
-          : provider === "fake" ? "The demo provider evaluates your answers locally using synthetic ratings."
+          : provider === "fake" ? "Test mode"
             : "Evaluation is unavailable until an AI provider is configured. Your answers are saved."}</p>
         <button type="button" className={buttonClass} disabled={Boolean(busy) || provider === "disabled"} onClick={() => void act("evaluate")}>
           {busy === "evaluate" ? "Evaluating answers…" : "Evaluate answers"}

@@ -155,7 +155,7 @@ function ActivePlan({ id, changed }: { id: string; changed: () => void }) {
         {kind === "interview" && <p>Uses the listed job requirements and {plan.plan.interview.map(({ name }) => name).join(", ") || "role-based context"}.</p>}
         {kind === "career" && <p>Uses {plan.plan.career.map(({ topic }) => topic).join(", ") || "reviewed job requirements"} to build a two-hour practice plan.</p>}
         <p className="text-sm text-ink-muted">{plan.provider === "gemini" ? "Approval sends the selected context to Gemini."
-          : plan.provider === "fake" ? "The fake provider uses this context locally." : "AI provider unavailable."}</p>
+          : plan.provider === "fake" ? "Test mode" : "AI provider unavailable."}</p>
         {step?.error && <p role="alert">{errors[step.error] ?? "This step could not be completed."}</p>}
         <div className="flex flex-wrap gap-2">
           {approve && available && <Button loading={pending} onClick={() => void action(`/steps/${kind}/approve`, {

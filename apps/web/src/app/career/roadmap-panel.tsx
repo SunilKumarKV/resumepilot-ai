@@ -143,7 +143,7 @@ export function RoadmapPanel({ goal, data, onSave }: { goal: Goal; data: Data; o
       {preview && <section aria-labelledby="career-context-heading" className="space-y-2 rounded-lg border border-border p-3 wrap-anywhere">
         <h3 id="career-context-heading" className="font-semibold">Context preview</h3>
         <p>{preview.provider === "gemini" ? "Generate plan sends the fields below to Gemini." :
-          preview.provider === "fake" ? "The demo provider processes the fields below locally." : "AI guidance is currently unavailable."}</p>
+          preview.provider === "fake" ? "Test mode" : "AI guidance is currently unavailable."}</p>
         <p>{preview.context.role} · {preview.context.weeklyMinutes} minutes per week{preview.context.targetDate && ` · Target ${preview.context.targetDate}`}</p>
         <p>{preview.context.question}</p>
         <ul className="list-disc ps-5">{preview.context.evidence.map((entry, index) =>
@@ -159,6 +159,7 @@ export function RoadmapPanel({ goal, data, onSave }: { goal: Goal; data: Data; o
 
     {draft && !goal.archivedAt && <section aria-labelledby="career-draft-heading" className="space-y-3 rounded-xl border border-border-strong bg-surface p-4">
       <h2 id="career-draft-heading" className="text-xl font-semibold">Review plan draft</h2>
+      <p className="text-sm text-ink-muted">{data.provider === "gemini" ? "AI-written from your selected context. Use this plan as guidance." : "Test mode"}</p>
       <p>Review the suggested priorities and edit the tasks before saving. Completed milestones stay in your roadmap.</p>
       <form className="space-y-4" onSubmit={(event) => {
         event.preventDefault();
