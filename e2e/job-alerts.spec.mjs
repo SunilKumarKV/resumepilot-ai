@@ -73,7 +73,7 @@ test("saves a live search, receives a match, and tracks an exact resume without 
 
     await page.getByRole("link", { name: "Job alerts", exact: true }).click();
     await page.getByRole("link", { name: title }).click();
-    await expect(page.getByText(/Synthetic feed ·/)).toBeVisible();
+    await expect(page.getByText(/Practice job ·/)).toBeVisible();
 
     const buffer = await readFile(new URL("../apps/api/test/fixtures/resume-text.pdf", import.meta.url));
     const uploaded = await page.request.post("/api/resumes", { headers, multipart: {
@@ -130,7 +130,8 @@ test("saves a live search, receives a match, and tracks an exact resume without 
     await expect(page.getByText("Offer Received 1")).toBeVisible();
     await sync("closed");
     await page.reload();
-    await expect(page.getByText("Listing closed")).toBeVisible();
+    await expect(page.getByText("No longer listed")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open original posting" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Apply on source" })).toHaveCount(0);
     await page.getByText("Interview and outcome", { exact: true }).click();
     await page.getByRole("button", { name: "Load application history" }).click();

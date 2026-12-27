@@ -482,6 +482,7 @@ test("saved searches round-trip filters and alert only for new visible matches a
   const [historical] = await (await send(student, "GET", "/applications")).json();
   assert.equal(historical.liveListing.availability, "closed");
   assert.equal(historical.liveListing.applicationUrl, null);
+  assert.equal(historical.liveListing.sourceUrl, "https://careers.example.test/job");
   assert.equal(historical.jobTitle, "New matching job");
   await db.campusJob.update({ where: { id: fresh.id }, data: { status: "published" } });
   assert.deepEqual((await inbox()).map(({ kind }) => kind), ["deadline"]);

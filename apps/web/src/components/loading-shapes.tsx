@@ -16,7 +16,7 @@ export const layouts = {
   "Shared resume": { public: true, spacing: "space-y-4", hero: "", columns: "grid-cols-1", cards: 0, height: "" },
   Dashboard: { wide: true, hero: "h-36", columns: "grid-cols-2 lg:grid-cols-4", cards: 4, height: "h-20" },
   Resumes: { wide: false, hero: "h-36", columns: "grid-cols-1", cards: 2, height: "h-14" },
-  Jobs: { wide: true, hero: "h-24", columns: "grid-cols-1", cards: 3, height: "h-16" },
+  Jobs: { wide: true, hero: "h-72 sm:h-52", columns: "grid-cols-1 lg:grid-cols-2", cards: 2, height: "h-44" },
   Compare: { wide: true, hero: "", columns: "grid-cols-1 sm:grid-cols-2", cards: 2, height: "h-16" },
   Applications: { wide: true, hero: "h-20", columns: "grid-cols-1", cards: 2, height: "h-32" },
   "Cover letters": { wide: true, hero: "", columns: "grid-cols-1 lg:grid-cols-2", cards: 2, height: "h-48" },

@@ -144,3 +144,43 @@ discovery. Different companies and ambiguous matches stay separate.
 Platform admins can read /admin/job-sync/health for jobs.lastSuccessfulSyncAt
 and jobs.openListings. Opening a live provider requires the applicable
 permissions and source flags. The tests use synthetic responses.
+
+## Live jobs in the candidate workspace
+
+Jobs opens on live listings. Recommendations opens on live matches and uses a
+reviewed resume. The private job-description and saved-link workspaces are
+separate from the live catalog. Campus listings remain membership-scoped.
+Production hides the practice catalog, copies of practice descriptions and
+synthetic feed listings from active job workflows. `SHOW_PRACTICE_JOBS=true` is
+an explicit production override. Practice records and saved reports are
+retained as history. Local practice jobs are labelled and can be seeded with
+`pnpm --filter @resumepilot/api db:seed`.
+
+Filter by company or location text, work mode, employment type, posting date
+and source. The posting-date filter uses UTC dates because providers do not
+all supply a posting time. The 24-hour option covers today's UTC date. Live
+Jobs defaults to newest in the web UI and offers best match when a reviewed
+resume is selected. Match sorting uses the existing deterministic score with
+newest and listing ID as tie-breakers. Undated listings sort last in newest
+order. The page-based API caps a page at 50. Existing cursor consumers keep
+their original ordering. Closed listings and secondary duplicates stay out of
+discovery.
+
+Cards show the provider, posting date when supplied, and the age of the last
+check. The catalog timestamp is the latest completed provider sync. A partial
+or failed run does not advance it. The UI explains when no successful run is
+available and flags timestamps older than 48 hours. Provider descriptions are
+displayed as plain-text excerpts. Application and alternate links open the
+stored source destination. Adzuna uses its original redirect and a separate
+linked attribution. The public API terms call for commercial licensing for
+listings displayed behind sign-in, subject to the account's agreement. Keep
+Adzuna off until the account's display, retention and attribution terms are
+confirmed. [Adzuna API terms](https://developer.adzuna.com/docs/terms_of_service)
+
+Tracked closed jobs retain the original posting link where it is still
+available to the candidate. That destination may have expired on the source
+site. An independently saved URL shows closure only when it exactly matches a
+listing the candidate is allowed to see. Unknown or unrelated links are stored
+as entered and are never fetched. Provider and campus verification in CI uses
+synthetic listings. Production provider availability, licensing, scheduler
+timestamps and source destinations require deployment verification.

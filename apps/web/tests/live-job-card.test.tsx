@@ -1,0 +1,41 @@
+import React from "react";
+import { render, screen, cleanup } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { LiveJobCard } from "../src/app/placement/live-job-card";
+import { JobPostingLinks } from "../src/app/placement/live-job-source";
+import type { CampusJob } from "../src/app/placement/placement-api";
+
+vi.mock("../src/components/workspace-link", () => ({
+  WorkspaceLink: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
+}));
+vi.mock("../src/components/track-application", () => ({ TrackApplication: () => null }));
+
+afterEach(cleanup);
+
+const job = {
+  id: "synthetic", title: "Web engineer", description: "<script>alert('synthetic')</script><b>Plain text</b>",
+  company: "Example", provider: "Adzuna:gb", sourceKind: "provider", cell: null, requiredSkills: [], preferredSkills: [],
+  minimumExperienceYears: null, applicationUrl: "https://example.test/job",
+} as unknown as CampusJob;
+
+describe("live job presentation", () => {
+  it("attributes Adzuna on the card and preserves the source application URL", () => {
+    render(<LiveJobCard job={job} />);
+    expect(screen.getByRole("link", { name: "Adzuna", exact: true }).getAttribute("href")).toBe("https://www.adzuna.co.uk/");
+    const apply = screen.getByRole("link", { name: "Apply via Adzuna" });
+    expect(apply.getAttribute("href")).toBe(job.applicationUrl);
+    expect(apply.getAttribute("rel")).toBe("noopener noreferrer nofollow");
+  });
+
+  it("attributes Adzuna when used as an alternate source", () => {
+    render(<JobPostingLinks applicationUrl={null} alternates={[{ provider: job.provider, applicationUrl: job.applicationUrl }]} />);
+    expect(screen.getAllByRole("link", { name: "Adzuna" }).map((link) => link.getAttribute("href")))
+      .toEqual([job.applicationUrl, "https://www.adzuna.co.uk/"]);
+  });
+
+  it("renders the description as literal text", () => {
+    const { container } = render(<LiveJobCard job={job} />);
+    expect(screen.getByText(job.description).textContent).toBe(job.description);
+    expect(container.querySelector("script, b")).toBeNull();
+  });
+});

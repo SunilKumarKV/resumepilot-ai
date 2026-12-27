@@ -2,9 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 import { inputClass, linkClass } from "../../components/form-feedback";
+import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 
-export type ExternalJob = { id: string; url: string; title: string | null; company: string | null; notes: string | null };
+export type ExternalJob = { id: string; url: string; title: string | null; company: string | null; notes: string | null; availability?: "closed" };
 const endpoint = "/api/saved-external-jobs";
 
 export function SavedExternalJobs({ initial }: { initial: ExternalJob[] | null }) {
@@ -39,7 +40,7 @@ export function SavedExternalJobs({ initial }: { initial: ExternalJob[] | null }
     finally { setBusy(false); }
   }
 
-  return <section aria-labelledby="saved-external-title" className="mt-6 space-y-3">
+  return <section id="save-job-link" aria-labelledby="saved-external-title" className="mt-6 space-y-3">
     <h2 id="saved-external-title" className="text-xl font-semibold">Saved job links</h2>
     <form className="grid max-w-lg gap-2" onSubmit={(event) => void save(event)}>
       <label>Job link<input className={inputClass} name="url" type="url" required maxLength={2048} /></label>
@@ -53,6 +54,7 @@ export function SavedExternalJobs({ initial }: { initial: ExternalJob[] | null }
     <ul className="space-y-2">{jobs.map((job) => <li key={job.id} className="space-y-2 rounded-lg border border-border p-3">
       <p className="wrap-anywhere"><strong>{job.title || new URL(job.url).hostname}</strong>{job.company && ` · ${job.company}`}</p>
       <p className="text-sm text-ink-muted">Saved by you</p>
+      {job.availability === "closed" && <Badge>No longer listed</Badge>}
       {job.notes && <p className="whitespace-pre-wrap wrap-anywhere">{job.notes}</p>}
       <div className="flex flex-wrap items-center gap-3">
         <a className={linkClass} href={job.url} target="_blank" rel="noopener noreferrer">Open on {new URL(job.url).hostname}</a>

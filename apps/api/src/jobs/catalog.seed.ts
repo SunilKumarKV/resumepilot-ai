@@ -1,3 +1,4 @@
+import { showPracticeJobs } from "./job-source-kind.js";
 import { isDeepStrictEqual } from "node:util";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { jobInput } from "./job-input.js";
@@ -47,6 +48,7 @@ const samples = [
 ];
 
 export async function seedJobCatalog(database: PrismaClient): Promise<void> {
+  if (!showPracticeJobs()) return;
   await database.$transaction(async (transaction) => {
     const existing = await transaction.catalogJob.findMany({
       where: { id: { in: samples.map(({ id }) => id) } },

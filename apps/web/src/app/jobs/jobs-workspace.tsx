@@ -134,12 +134,12 @@ export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample 
 
       {(view?.type === "samples" || view?.type === "sample") && (
         <section aria-labelledby="catalog-title" className="mt-6">
-          <h2 id="catalog-title" className="text-xl font-semibold">Practice examples</h2>
+          <h2 id="catalog-title" className="text-xl font-semibold">Practice jobs</h2>
           {samples.length === 0 && <p className="mt-2 text-sm text-ink-muted">No sample roles are available yet.</p>}
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
             {samples.map((sample) => (
               <li key={sample.id} data-list-card="" className="rounded-lg border border-border p-3">
-                <p className="text-xs font-semibold uppercase text-link">Practice example</p>
+                <p className="text-xs font-semibold uppercase text-link">Practice job</p>
                 <button type="button" disabled={busy} className={`${linkClass} mt-1 text-left`}
                   onClick={() => void load(sample.id, true)}>{sample.title}</button>
                 <p className="text-sm text-ink-muted">{sample.location}</p>
@@ -148,7 +148,7 @@ export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample 
           </ul>
           {view.type === "sample" && (
             <section aria-labelledby="sample-title" className="mt-5 rounded-lg border border-border-strong p-4">
-              <p className="text-xs font-semibold uppercase text-link">Practice example</p>
+              <p className="text-xs font-semibold uppercase text-link">Practice job</p>
               <h3 id="sample-title" className="mt-1 text-lg font-semibold">{view.job.title}</h3>
               <p className="mt-1 text-sm text-ink-muted">
                 {[view.job.company, view.job.location].filter(Boolean).join(" · ")}

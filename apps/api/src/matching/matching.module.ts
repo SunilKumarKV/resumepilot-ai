@@ -1,3 +1,4 @@
+import { showPracticeJobs } from "../jobs/job-source-kind.js";
 import {
   BadRequestException, Body, Controller, Header, HttpCode, Inject, Module,
   NotFoundException, Post, Req, UseGuards,
@@ -84,7 +85,7 @@ class MatchingController {
     const resume = await ownedResume(this.db, resumeId, request.candidate.id);
     if (!resume) throw new NotFoundException("The selected resume was not found.");
     const profile = effectiveProfile(resume.analysis).profile;
-    const catalog = await this.db.catalogJob.findMany({ select: { id: true, company: true, ...jobFields } });
+    const catalog = !showPracticeJobs() ? [] : await this.db.catalogJob.findMany({ select: { id: true, company: true, ...jobFields } });
     const matches = rankCatalog(profile, catalog);
     return {
       resume: { id: resumeId, fileName: resume.fileName },

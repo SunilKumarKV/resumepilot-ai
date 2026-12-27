@@ -113,7 +113,7 @@ test("resume review, recommendations, comparison, and private saved report", asy
     const gap = result.getByRole("region", { name: "Prioritized skill gaps", exact: true });
     await expect(gap.getByRole("region", { name: "Required skills", exact: true }).getByText("Git", { exact: true })).toBeVisible();
 
-    await page.goto("/recommendations");
+    await page.goto("/recommendations?practice=true");
     await page.getByLabel("Resume", { exact: true }).selectOption(resumeId);
     const top = page.getByRole("list", { name: "Ranked sample jobs", exact: true }).getByRole("article").first();
     await expect(top.getByRole("heading", { name: "Junior Developer", exact: true })).toBeVisible();

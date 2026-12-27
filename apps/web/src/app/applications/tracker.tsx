@@ -1,5 +1,8 @@
 "use client";
 
+import { AdzunaAttribution } from "../placement/live-job-source";
+import { Badge } from "../../components/ui/badge";
+
 import { transitionList } from "../../lib/workspace-transition";
 
 import { expireSession } from "../../lib/session-feedback";
@@ -22,7 +25,7 @@ const stages = { to_apply: "To Apply", applied: "Applied", interview: "Interview
 type Stage = keyof typeof stages;
 type Application = ApplicationDetails & {
   id: string; jobTitle: string; company: string | null; sample: boolean; stage: Stage; campusName: string | null; externalSource: string | null;
-  liveListing: { availability: "open" | "closed"; closingDate: string | null; applicationUrl: string | null } | null;
+  liveListing: { availability: "open" | "closed"; closingDate: string | null; applicationUrl: string | null; sourceUrl?: string | null } | null;
   resumeSelected: boolean; resume: ResumeOption | null;
 };
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
@@ -241,10 +244,12 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
                 <ul className="space-y-3">
                   {items.map((item) => <ApplicationCard key={item.id} id={item.id} title={item.jobTitle} stage={item.stage} onActions={() => openDetails(item.id)} busy={Boolean(pending) || changing || filter !== "all"}>
                     <p className="text-sm text-ink-muted">
-                      {[item.company, item.sample ? "Sample job · demo entry" : item.campusName ? `Campus · ${item.campusName}` : item.externalSource ?? "Private job description"].filter(Boolean).join(" · ")}
+                      {[item.company, item.sample ? "Practice job" : item.campusName ? `Campus · ${item.campusName}` : item.externalSource ?? "Private job description"].filter(Boolean).join(" · ")}
                     </p>
+                    <AdzunaAttribution provider={item.externalSource} />
                     {(item.campusName || item.externalSource) && <p className="mt-2 text-sm">
-                      {item.liveListing ? `Listing ${item.liveListing.availability}` : "Current listing unavailable"}
+                      {item.liveListing?.availability === "closed" ? <Badge>No longer listed</Badge> :
+                        item.liveListing ? "Listing open" : "Current listing unavailable"}
                       {item.liveListing?.closingDate && ` · Closes ${item.liveListing.closingDate.slice(0, 10)} UTC`}
                     </p>}
                     {item.liveListing?.applicationUrl && <a className={linkClass} href={item.liveListing.applicationUrl}
@@ -270,6 +275,8 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
                         </select>
                       </div>
                     </fieldset>
+                    {item.liveListing?.sourceUrl && <a className={`${linkClass} mr-3`} href={item.liveListing.sourceUrl}
+                      target="_blank" rel="noopener noreferrer nofollow">Open original posting</a>}
                     {(item.campusName || item.externalSource) && item.stage === "to_apply" && <button type="button" className={`${linkClass} mr-4`}
                       disabled={Boolean(pending) || changing} onClick={() => void change(item.id, { stage: "applied" })}>Mark as Applied</button>}
                     <button type="button" {...touchActivation(() => openDetails(item.id))} className={`${linkClass} mt-2`}

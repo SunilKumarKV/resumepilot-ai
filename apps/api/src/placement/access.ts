@@ -1,3 +1,4 @@
+import { showPracticeJobs, syntheticJobSource } from "../jobs/job-source-kind.js";
 import { NotFoundException } from "@nestjs/common";
 import { z } from "zod";
 import type { DatabaseService } from "../database/database.module.js";
@@ -16,7 +17,7 @@ export function utcDay(now = new Date()) {
 
 export function liveJobAudience(userId: string): Prisma.CampusJobWhereInput {
   return { OR: [
-    { cellId: null, provider: { not: null } },
+    { cellId: null, provider: { not: null, ...(showPracticeJobs() ? {} : { notIn: [syntheticJobSource] }) } },
     { cell: { is: { memberships: { some: { userId, role: "student" } } } } },
   ] };
 }

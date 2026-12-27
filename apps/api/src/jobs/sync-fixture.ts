@@ -1,3 +1,4 @@
+import { syntheticJobSource } from "./job-source-kind.js";
 import { readFile } from "node:fs/promises";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client.js";
@@ -13,7 +14,7 @@ if (process.env.NODE_ENV === "production" || process.env.JOB_SOURCE_FIXTURES !==
   try {
     const pages = JSON.parse(await readFile(file, "utf8")) as SourceBatch[];
     const result = await syncJobSource(db, {
-      source: "Synthetic feed",
+      source: syntheticJobSource,
       async check(_signal, cursor) {
         const page = pages[Number(cursor ?? 0)];
         if (!page) throw new Error("Fixture page unavailable");

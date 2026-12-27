@@ -82,7 +82,7 @@ test("publishes, invites, compares, shares a scoped summary, then revokes coordi
     await expect(student.getByRole("heading", { name: "Campus Junior Developer · 50% match" })).toBeVisible();
     await student.getByLabel("Work mode", { exact: true }).fill("On-site");
     await student.getByRole("button", { name: "Find matches" }).click();
-    await expect(student.getByText("No eligible live jobs match these filters.")).toBeVisible();
+    await expect(student.getByText("No live jobs match these filters. Try broadening your search.")).toBeVisible();
     await student.getByLabel("Work mode", { exact: true }).fill("");
     await student.getByRole("button", { name: "Find matches" }).click();
     await student.getByRole("link", { name: "Compare Campus Junior Developer", exact: true }).click();
