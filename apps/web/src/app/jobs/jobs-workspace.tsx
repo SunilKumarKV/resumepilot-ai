@@ -9,10 +9,11 @@ import type { FormError } from "../../components/form-feedback";
 import { toast } from "sonner";
 import { EmptyState } from "../../components/ui/empty-state";
 import { TrackApplication } from "../../components/track-application";
+import { JobUrlImport } from "./job-url-import";
 import { experienceLabel, JobForm } from "./job-form";
 import type { Job, JobFields, JobListing } from "./job-form";
 
-type View = { type: "new" } | { type: "edit"; job: Job } | { type: "samples" } | { type: "sample"; job: Job };
+type View = { type: "new"; draft?: JobFields } | { type: "edit"; job: Job } | { type: "samples" } | { type: "sample"; job: Job };
 
 export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample }: { initialJobs: JobListing[]; samples: JobListing[]; initialJob?: Job; initialSample?: boolean }) {
   const [jobs, setJobs] = useState(initialJobs);
@@ -126,11 +127,12 @@ export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample 
         <WorkspaceLink prefetch className={linkClass} sharedKey={`job:private:${view.job.id}`} href={`/compare?jobId=${encodeURIComponent(view.job.id)}&jobSource=private`}>Compare this job</WorkspaceLink>
         <TrackApplication key={view.job.id} jobId={view.job.id} jobSource="private" />
       </>}
-      {editing && (
-        <JobForm key={view.type === "edit" ? `${view.job.id}:${view.job.updatedAt}` : "new"}
-          job={view.type === "edit" ? view.job : undefined}
+      {view?.type === "new" && <JobUrlImport onReview={(draft) => show({ type: "new", draft })} />}
+      {editing && <div id="paste-job-description">
+        <JobForm key={view.type === "edit" ? `${view.job.id}:${view.job.updatedAt}` : view.draft ? "import-review" : "new"}
+          job={view.type === "edit" ? view.job : undefined} draftFields={view.type === "new" ? view.draft : undefined}
           saving={busy} error={error} onSave={save} onClose={() => show(null)} />
-      )}
+      </div>}
 
       {(view?.type === "samples" || view?.type === "sample") && (
         <section aria-labelledby="catalog-title" className="mt-6">
