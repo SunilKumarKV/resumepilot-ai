@@ -6,7 +6,7 @@ import { Button } from "../../components/ui/button";
 import { expireSession } from "../../lib/session-feedback";
 import type { JobFields } from "./job-form";
 
-export function JobUrlImport({ onReview }: { onReview: (draft: JobFields) => void }) {
+export function JobUrlImport({ onReview, onPaste }: { onReview: (draft: JobFields) => void; onPaste: () => void }) {
   const [url, setUrl] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -47,7 +47,7 @@ export function JobUrlImport({ onReview }: { onReview: (draft: JobFields) => voi
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     {denied && <div className="flex flex-wrap gap-3">
       <a href="#save-job-link" className={linkClass}>Save a job link</a>
-      <a href="#paste-job-description" className={linkClass}>Paste the description to get matching</a>
+      <button type="button" className={linkClass} onClick={onPaste}>Paste the description to get matching</button>
     </div>}
   </form>;
 }

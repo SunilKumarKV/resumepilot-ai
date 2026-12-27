@@ -132,7 +132,7 @@ test("extracts and reviews a job document, then compares the corrected private j
   const resumeId = await resume(page, headers);
   expect((await page.request.post(`/api/resumes/${resumeId}/analysis`, { headers, data: { consent: true, provider: "fake" } })).ok()).toBe(true);
   await page.goto("/jobs");
-  await page.getByRole("button", { name: "Paste a job description" }).click();
+  await page.getByRole("button", { name: "Add a job", exact: true }).click();
   await page.getByRole("radio", { name: "Upload Document" }).check();
   const buffer = await readFile(new URL("../apps/api/test/fixtures/job-description.docx", import.meta.url));
   await page.getByLabel("Job description document").setInputFiles({ name: "job.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer });
@@ -158,7 +158,7 @@ test("saves a manual pasted job when the UI reports AI disabled", async ({ page,
   await account(page, baseURL);
   await page.route("**/api/jobs/intake", (route) => route.fulfill({ json: { provider: "disabled" } }));
   await page.goto("/jobs");
-  await page.getByRole("button", { name: "Paste a job description" }).click();
+  await page.getByRole("button", { name: "Add a job", exact: true }).click();
   await expect(page.getByText(/AI analysis is unavailable/u)).toBeVisible();
   await page.getByLabel("Original job description").fill("Synthetic role for manual review.");
   await page.getByLabel("Job title", { exact: true }).fill("Manual synthetic job");

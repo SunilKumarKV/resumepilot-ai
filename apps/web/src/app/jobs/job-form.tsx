@@ -131,7 +131,7 @@ export function JobForm({ job, draftFields, campus, saving, error, onSave, onClo
         <input name="originalUrl" type="url" maxLength={2048} className={inputClass}
           value={originalUrl} onChange={(event) => setOriginalUrl(event.target.value)} />
       </label>}
-      <h2 className="text-xl font-semibold">{job ? "Edit saved job" : "Paste a job description"}</h2>
+      <h2 className="text-xl font-semibold">{job ? "Edit saved job" : draftFields ? "Review imported job" : "Paste a job description"}</h2>
       <fieldset disabled={saving} className="mt-4 grid gap-5 md:grid-cols-2">
         <div>
           <label htmlFor="description" className="font-medium">Original job description</label>
