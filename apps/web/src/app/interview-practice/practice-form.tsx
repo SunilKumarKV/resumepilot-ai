@@ -194,7 +194,7 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
               {Object.entries(mockModes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </div>
-          {profile?.provider === "gemini" && <p className="text-sm">Generating questions or starting a mock interview sends the job title and structured requirements, plus the selected project names and details, to Gemini.</p>}
+          {profile?.provider === "gemini" && <p className="text-sm">Generating questions sends Gemini the job title, company, requirements and a short job excerpt. It also sends selected projects and reviewed skills, work and internship evidence after contact filtering.</p>}
           {profile?.provider === "fake" && <p className="text-sm">Test mode</p>}
           {profile?.provider === "disabled" && <p>Interview practice is unavailable right now. Try again later.</p>}
         </fieldset>
