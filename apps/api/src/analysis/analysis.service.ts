@@ -390,6 +390,17 @@ export class AnalysisService {
     return { questions, role: facts[0].label };
   }
 
+  async careerLearningPlans(userId: string, skills: string[]) {
+    const ai = this.provider;
+    if (!ai?.learningPlans) throw new ServiceUnavailableException("Career learning plans are unavailable right now. Try again later.");
+    await this.attempts.generation(userId);
+    await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_career`);
+    return this.withAccounting(userId, ai, "career guidance",
+      (signal) => ai.learningPlans!(skills, signal),
+      "Career learning plans are unavailable right now. Try again later.",
+      "Career learning plans are unavailable right now. Try again later.");
+  }
+
   async careerRoadmap(userId: string, provider: string, context: CareerContext, allowanceReserved = false) {
     const ai = this.provider;
     if (!ai) throw new ServiceUnavailableException("Career guidance is unavailable. Your saved goals and plans are still available.");
@@ -397,7 +408,16 @@ export class AnalysisService {
     await this.attempts.generation(userId, undefined, allowanceReserved);
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_career`);
     return this.withAccounting(userId, ai, "career guidance",
-      async (signal) => reviewRoadmap(await ai.careerRoadmap(context, signal), context),
+      async (signal) => {
+        if (!ai.learningPlans) return reviewRoadmap(await ai.careerRoadmap(context, signal), context);
+        const evidence = context.evidence.slice(0, Math.min(3, Math.floor(context.weeklyMinutes / 5)));
+        const plans = await ai.learningPlans(evidence.map(({ topic }) => practiceText(topic)), signal);
+        return evidence.map(({ kind, topic, source }, index) => ({
+          title: topic, task: plans[index].join(" ").slice(0, 450),
+          minutes: Math.min(90, Math.floor(context.weeklyMinutes / evidence.length)),
+          evidence: { kind, topic, source }, resourceIds: [],
+        }));
+      },
       "Career guidance timed out. Try again with your current selection.",
       "Career guidance could not be verified. Try again with your current selection.",
     );

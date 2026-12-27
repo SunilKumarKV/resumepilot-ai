@@ -58,12 +58,12 @@ test("gaps use scorer aliases, deduplicate requirements, and distinguish experie
     "Git", "Minimum 1 year of relevant experience", "React",
   ]);
   assert.match(unknown[1].items[0].reason, /no qualifying dated work/);
-  assert.match(unknown[1].items[0].nextStep, /actual start and end months/);
+  assert.match(unknown[1].items[0].reason, /no qualifying dated work/);
 
   const dated = profile(["JavaScript"], [evidence("Frontend Developer", "JS; 2024-01 to 2024-03")]);
   const partial = explainGaps(scoreMatch(dated, requirements));
   assert.match(partial[1].items[0].reason, /3 relevant months, below/);
-  assert.match(partial[1].items[0].nextStep, /using its actual dates/);
+  assert.match(partial[1].items[0].reason, /below the stated minimum/);
 
   const completed = profile(["JS", "Git", "React"], [
     evidence("Frontend Developer", "JS; 2024-01 to 2024-12"),

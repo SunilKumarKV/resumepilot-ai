@@ -120,6 +120,7 @@ const nextConfig: NextConfig = {
       "/career",
       "/career/threads",
       "/career/progression",
+      "/career/learning-gaps",
       "/career/threads/:id",
       "/career/threads/:id/messages",
       "/career/:id",
