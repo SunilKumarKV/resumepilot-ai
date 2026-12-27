@@ -24,9 +24,11 @@ test("imports a private review draft with a bounded excerpt from JobPosting data
 });
 
 test("denied sites and local addresses are rejected before transport", async () => {
+  let reads = 0;
   for (const url of ["https://jobs.linkedin.com/123", "https://indeed.co.in/123", "https://127.0.0.1/123", "https://localhost/123"]) {
-    await assert.rejects(importJobDraft(url, async () => assert.fail("unexpected fetch")), { status: 422 });
+    await assert.rejects(importJobDraft(url, async () => { reads++; throw new Error("Unexpected transport call"); }), { status: 422 });
   }
+  assert.equal(reads, 0);
 });
 
 test("non-posting pages and disallowed robots rules return 422", async () => {
@@ -48,4 +50,13 @@ test("a redirect to a denied site cannot reach the destination", async () => {
         { status: 302, body: "", location: "https://linkedin.com/jobs/123" };
     }, async () => [{ address: "93.184.216.34", family: 4 }])), { status: 422 });
   assert.equal(reads, 2);
+});
+
+
+test("oversized pages return a safe 422 before parsing", async () => {
+  await assert.rejects(importJobDraft(listing, (url, signal, headers, allowed) =>
+    fetchJobPage(url, signal, headers, allowed, async (target) => target.pathname === "/robots.txt"
+      ? { status: 404, body: "" }
+      : { status: 200, body: page + " ".repeat(1_048_576) },
+    async () => [{ address: "93.184.216.34", family: 4 }])), { status: 422 });
 });
