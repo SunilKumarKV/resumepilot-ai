@@ -16,7 +16,7 @@ import { SessionGuard } from "../accounts/session.service.js";
 import type { SessionRequest } from "../accounts/session.service.js";
 import { validate } from "../accounts/validation.js";
 import { DatabaseModule, DatabaseService } from "../database/database.module.js";
-import { privateJobInput } from "./job-input.js";
+import { privateJobInput, stripJobControls } from "./job-input.js";
 
 import { CompanySuggestionsController } from "./company-suggestions.js";
 import { SavedExternalJobsController } from "./saved-external-jobs.js";
@@ -35,7 +35,7 @@ const contentFields = {
   experienceNote: true,
 } as const;
 export const detailFields = { id: true, ...contentFields, createdAt: true, updatedAt: true } as const;
-const privateDetail = { ...detailFields, practice: true, requirements: true } as const;
+const privateDetail = { ...detailFields, practice: true, requirements: true, originalUrl: true } as const;
 
 function parseId(value: string): string {
   if (!uuid.safeParse(value).success) throw new NotFoundException("Job description not found.");
@@ -75,7 +75,10 @@ class JobsController {
   @HttpCode(200)
   @Header("Cache-Control", "private, no-store")
   analyze(@Req() request: SessionRequest, @Body() body: unknown) {
-    return this.analysis.analyzeJob(request.candidate.id, body);
+    const input = body && typeof body === "object" && "description" in body &&
+      typeof body.description === "string" && body.description.length <= 20_000
+      ? { ...body, description: stripJobControls(body.description) } : body;
+    return this.analysis.analyzeJob(request.candidate.id, input);
   }
 
   @Get()

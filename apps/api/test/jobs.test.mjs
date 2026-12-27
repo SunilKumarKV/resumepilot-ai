@@ -348,3 +348,16 @@ test("live discovery validates filters and paginates newest eligible matches", a
     assert.equal((await request(`/live-jobs?${invalid}`, { cookie })).status, 400, invalid);
   }
 });
+
+test("private pasted jobs store an optional link and control-free literal text", async (t) => {
+  const { request, candidate } = await startApp(t);
+  const cookie = await candidate();
+  const response = await request("/jobs", { method: "POST", cookie, body: {
+    title: "Reviewable posting", company: "Example", description: "<script>literal</script>\u0000\u202e\nSQL",
+    originalUrl: "https://www.linkedin.com/jobs/view/123",
+  } });
+  assert.equal(response.status, 201);
+  const job = await response.json();
+  assert.equal(job.description, "<script>literal</script>\nSQL");
+  assert.equal(job.originalUrl, "https://www.linkedin.com/jobs/view/123");
+});

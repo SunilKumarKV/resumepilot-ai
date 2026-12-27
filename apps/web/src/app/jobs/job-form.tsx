@@ -16,6 +16,7 @@ export type JobFields = {
   preferredSkills: string[];
   minimumExperienceYears: number | null;
   experienceNote: string | null;
+  originalUrl?: string | null;
   requirements?: ReviewedRequirements | null;
 };
 export type CampusFields = {
@@ -71,6 +72,7 @@ export function JobForm({ job, campus, saving, error, onSave, onClose }: {
     Object.fromEntries(campusInputs.map(([key, , type]) => [key, type === "date" ? campus?.[key]?.slice(0, 10) ?? "" : campus?.[key] ?? ""])),
   );
 
+  const [originalUrl, setOriginalUrl] = useState(job?.originalUrl ?? "");
   const [requirements, setRequirements] = useState<ReviewedRequirements>(job?.requirements ??
     { education: "", responsibilities: "", industry: "", keywords: "", experience: "" });
   const [draft, setDraft] = useState<JobDraft | null>(null);
@@ -109,7 +111,7 @@ export function JobForm({ job, campus, saving, error, onSave, onClose }: {
     const split = (value: string) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     void onSave({
       ...values,
-      ...(!campus && { requirements }),
+      ...(!campus && { requirements, originalUrl: originalUrl.trim() || null }),
       ...(campus && Object.fromEntries(campusInputs.map(([key]) => [key, details[key] || null]))),
       company: values.company || null,
       location: values.location || null,
@@ -122,6 +124,10 @@ export function JobForm({ job, campus, saving, error, onSave, onClose }: {
 
   return (
     <form {...validation.formProps} onSubmit={submit} aria-busy={saving || processing} className="mt-6">
+      {!campus && <label className="mb-3 block">Original job link (optional)
+        <input name="originalUrl" type="url" maxLength={2048} className={inputClass}
+          value={originalUrl} onChange={(event) => setOriginalUrl(event.target.value)} />
+      </label>}
       <h2 className="text-xl font-semibold">{job ? "Edit saved job" : "Paste a job description"}</h2>
       <fieldset disabled={saving} className="mt-4 grid gap-5 md:grid-cols-2">
         <div>

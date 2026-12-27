@@ -179,7 +179,7 @@ export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample 
               <div className="min-w-0">
                 <button data-shared-source={`job:private:${job.id}`} type="button" disabled={busy} className={`${linkClass} text-left wrap-anywhere`}
                   onClick={() => void load(job.id)}>{job.title}</button>
-                <p className="text-sm text-ink-muted">{[job.practice ? "Private practice copy" : "Private description", job.company, experienceLabel(job.minimumExperienceYears)].filter(Boolean).join(" · ")}</p>
+                <p className="text-sm text-ink-muted">{[job.practice ? "Private practice copy" : "Added by you", job.company, experienceLabel(job.minimumExperienceYears)].filter(Boolean).join(" · ")}</p>
               </div>
               <button type="button" disabled={busy} className="text-sm font-semibold text-danger hover:underline"
                 aria-label={`Delete ${job.title}`} onClick={() => void remove(job.id)}>Delete</button>
