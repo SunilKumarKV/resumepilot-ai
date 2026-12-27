@@ -14,6 +14,7 @@ import { useFormValidation } from "../../components/ui/use-form-validation";
 import { FieldError, fieldFeedback, buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
 import type { CampusJobOption, JobOption, ResumeOption } from "../compare/comparison-form";
 
+import { EvidenceChip } from "../../components/ui/evidence-chip";
 import { MockSessions, mockModes } from "./mock-sessions";
 
 type ProfileOptions = {
@@ -22,7 +23,7 @@ type ProfileOptions = {
   editVersion: number;
   profile: { projects: Array<{ id: string; name: string }> };
 };
-type Question = { question: string; points: string[]; source: { kind: keyof typeof sourceLabels; label: string } };
+export type Question = { resumeEvidence?: { label: string; excerpt: string } | null; question: string; points: string[]; source: { kind: keyof typeof sourceLabels; label: string } };
 const sourceLabels = {
   project: "Project", role: "Role", required: "Required skill", preferred: "Preferred skill", experience: "Experience requirement",
 };
@@ -215,6 +216,11 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
             <h2 id="practice-question" className="mt-1 text-xl font-semibold">{current.question}</h2>
             <p className="mt-1 text-sm text-ink-muted">{sourceLabels[current.source.kind]} · {current.source.label}</p>
           </div>
+          {current.resumeEvidence !== undefined && <div className="flex flex-wrap gap-3">
+            <EvidenceChip subject="Why this question is asked" excerpts={[{ source: "Job fact", excerpt: current.source.label }]} />
+            <EvidenceChip subject="Resume evidence" excerpts={current.resumeEvidence ? [{ source: current.resumeEvidence.label, excerpt: current.resumeEvidence.excerpt }] : []}
+              note={current.resumeEvidence ? undefined : "Not in your resume"} />
+          </div>}
           <ValueMeter label="Question position" value={questionIndex + 1} maximum={questions.length} />
           <AnswerTimer key={questionIndex} />
           <button type="button" className={linkClass} aria-expanded={revealed}

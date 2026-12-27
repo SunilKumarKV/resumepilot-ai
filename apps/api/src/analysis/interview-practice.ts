@@ -166,4 +166,10 @@ export function reviewPractice(output: unknown, facts: PracticeFact[], mode?: Pr
   });
 }
 
-export type PracticeQuestion = ReturnType<typeof reviewPractice>[number];
+export type PracticeQuestion = {
+  question: string;
+  points: readonly string[];
+  kind: Exclude<PracticeMode, "mixed">;
+  source: { kind: PracticeFact["kind"]; label: string };
+  resumeEvidence?: { label: string; excerpt: string } | null;
+};

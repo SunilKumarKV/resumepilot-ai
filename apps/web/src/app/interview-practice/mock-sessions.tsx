@@ -12,7 +12,7 @@ export const mockModes = { mixed: "Mixed", technical: "Technical", hr: "HR", beh
 type Mode = keyof typeof mockModes;
 type Provider = "fake" | "gemini" | "disabled";
 type SessionSummary = { id: string; role: string; mode: Mode; position: number; updatedAt: string };
-type Question = { question: string; kind: Exclude<Mode, "mixed">; points?: string[]; source: { label: string } };
+type Question = { resumeEvidence?: { label: string; excerpt: string } | null; question: string; kind: Exclude<Mode, "mixed">; points?: string[]; source: { label: string } };
 type Feedback = {
   version: string; score: number | null; earned: number; possible: number; assessed: number; total: number; skipped: number; unassessed: number;
   answers: Array<{ position: number; excerpt: string; dimensions: Record<string, number | null>; improvements: string[];
@@ -20,7 +20,7 @@ type Feedback = {
   plan: string[];
 };
 type Session = Omit<SessionSummary, "updatedAt"> & {
-  questions: Question[]; answers: Array<{ answer: string | null }>; feedback: Feedback | null;
+  totalQuestions: number; questions: Question[]; answers: Array<{ answer: string | null }>; feedback: Feedback | null;
 };
 
 async function mockRequest<T>(path = "", method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
@@ -99,7 +99,7 @@ export function MockSessions({ selected, onSelect }: { selected: string; onSelec
           const session = await mockRequest<Session>(`/${selected}`, "GET", undefined, signal);
           if (signal.aborted) return;
           setSaved(session);
-          setPosition(Math.min(session.position, 4));
+          setPosition(Math.min(session.position, session.totalQuestions - 1));
           setAnswer("");
           setOpenFeedback(Boolean(session.feedback));
         }
@@ -147,7 +147,7 @@ export function MockSessions({ selected, onSelect }: { selected: string; onSelec
 
   const session = saved?.id === selected ? saved : null;
   const question = session?.questions[position];
-  const completed = session?.position === 5;
+  const completed = Boolean(session && session.position === session.totalQuestions);
   const answered = session && position < session.position;
   return <section id="mock-interviews" aria-labelledby="mock-heading" className="mt-8 space-y-4 border-t border-border pt-5">
     <h2 id="mock-heading" tabIndex={-1} className="text-xl font-semibold">Saved mock interviews</h2>
@@ -162,7 +162,7 @@ export function MockSessions({ selected, onSelect }: { selected: string; onSelec
       <select id="saved-mock" className={inputClass} value={selected} disabled={Boolean(busy)} onChange={(event) => select(event.target.value)}>
         <option value="">Select an interview</option>
         {sessions?.map(({ id, role, mode, position, updatedAt }) => <option key={id} value={id}>
-          {role} · {mockModes[mode]} · {position}/5 · {new Date(updatedAt).toLocaleDateString(undefined, { timeZone: "UTC" })}
+          {role} · {mockModes[mode]} · {position} answered · {new Date(updatedAt).toLocaleDateString(undefined, { timeZone: "UTC" })}
         </option>)}
       </select>
     </div>}
@@ -173,11 +173,11 @@ export function MockSessions({ selected, onSelect }: { selected: string; onSelec
         <button type="button" className="font-medium text-danger hover:underline" disabled={Boolean(busy)} onClick={() => setDeleteOpen(true)}>Delete interview</button>
       </div>
       <div aria-live="polite" className="rounded-ui-control border border-border bg-surface-muted p-4">
-        <p className="text-sm text-ink-muted">Mock question {position + 1} of 5 · {mockModes[question.kind]} · {question.source.label}</p>
+        <p className="text-sm text-ink-muted">Mock question {position + 1} of {session.totalQuestions} · {mockModes[question.kind]} · {question.source.label}</p>
         <h4 className="mt-1 text-lg font-semibold">{question.question}</h4>
       </div>
-      <p className="text-sm text-ink-muted">{session.position} of {session.questions.length} answered or skipped</p>
-      <ValueMeter label="Questions answered or skipped" value={session.position} maximum={session.questions.length} />
+      <p className="text-sm text-ink-muted">{session.position} of {session.totalQuestions} answered or skipped</p>
+      <ValueMeter label="Questions answered or skipped" value={session.position} maximum={session.totalQuestions} />
       {!answered && <AnswerTimer key={`${session.id}:${position}`} />}
       {answered ? <>
         <p className="whitespace-pre-wrap wrap-anywhere">{session.answers[position]?.answer ?? "Question skipped."}</p>

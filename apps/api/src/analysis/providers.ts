@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { expectedRecipes, factKeys, templates } from "./project-coach.js";
 import type { ProjectFacts } from "./project-coach.js";
+import { groundedInterviewPrompt, groundedInterviewSchema, reviewGroundedInterview } from "./grounded-interview.js";
 import { fakePractice, geminiPracticeRequest } from "./interview-practice.js";
 import type { PracticeFact, PracticeMode } from "./interview-practice.js";
 import { emptyExtraction, sections } from "./schema.js";
@@ -30,6 +31,7 @@ export interface ResumeAiProvider {
   tailor(input: TailoringRequest, signal: AbortSignal, task?: "resume tailoring" | "cover letter"): Promise<unknown>;
   careerRoadmap(context: CareerContext, signal: AbortSignal): Promise<unknown>;
   evaluateMock(input: AssessmentInput, signal: AbortSignal): Promise<unknown>;
+  groundedInterview?(job: PracticeFact[], resume: PracticeFact[], signal: AbortSignal, mode?: PracticeMode): Promise<import("./interview-practice.js").PracticeQuestion[]>;
   interviewPractice(
     facts: PracticeFact[],
     signal: AbortSignal,
@@ -170,6 +172,13 @@ export class GeminiResumeProvider implements ResumeAiProvider {
 
   evaluateMock(input: AssessmentInput, signal: AbortSignal) {
     return this.generate("mock interview evaluation", JSON.stringify(input), prompts["mock interview evaluation"].instruction, evaluationSchema, 3072, signal);
+  }
+
+  async groundedInterview(job: PracticeFact[], resume: PracticeFact[], signal: AbortSignal, mode?: PracticeMode) {
+    const indexed = (facts: PracticeFact[]) => facts.map((fact, index) => ({ index, ...fact }));
+    const output = await this.generate("interview practice", JSON.stringify({ mode: mode ?? "mixed", job: indexed(job), resume: indexed(resume) }),
+      groundedInterviewPrompt, groundedInterviewSchema, 2048, signal);
+    return reviewGroundedInterview(output, job, resume);
   }
 
   async interviewPractice(facts: PracticeFact[], signal: AbortSignal, mode?: PracticeMode): Promise<unknown> {

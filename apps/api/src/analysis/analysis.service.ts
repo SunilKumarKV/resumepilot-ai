@@ -372,8 +372,18 @@ export class AnalysisService {
 
     await this.attempts.generation(userId, undefined, Boolean(workflowRevision));
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_interview`);
+    const jobFacts = facts.filter(({ kind }) => kind !== "project");
+    const company = job.company && practiceText(job.company);
+    if (company) jobFacts[0] = { ...jobFacts[0], label: `${jobFacts[0].label} at ${company}` };
+    if (job.description) jobFacts[0] = { ...jobFacts[0], details: practiceText(job.description.slice(0, 600)) };
+    const reviewed = [...projects, ...profile.skills.slice(0, 20), ...profile.workExperience.slice(0, 5), ...profile.internships.slice(0, 5)];
+    const resumeFacts = reviewed.flatMap(({ name, details }): PracticeFact[] => {
+      const label = practiceText(name).slice(0, 160);
+      return label ? [{ kind: "project", label, details: details ? practiceText(details.slice(0, 600)) : undefined }] : [];
+    });
     const questions = await this.withAccounting(userId, ai, "interview practice",
-      async (signal) => reviewPractice(await ai.interviewPractice(facts, signal, mode), facts, mode),
+      async (signal) => ai.groundedInterview ? ai.groundedInterview(jobFacts, resumeFacts, signal, mode) :
+        reviewPractice(await ai.interviewPractice(facts, signal, mode), facts, mode),
       "Interview practice is unavailable right now. Try again later.",
       "Interview practice is unavailable right now. Try again later.",
     );

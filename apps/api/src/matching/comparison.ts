@@ -46,7 +46,7 @@ export function effectiveProfile<T extends { extraction: unknown; edits: unknown
 type JobSelection = Pick<z.infer<typeof comparisonInput>, "jobId" | "jobSource">;
 
 export async function comparisonJob(db: Prisma.TransactionClient, userId: string, { jobId, jobSource }: JobSelection) {
-  const select = { ...jobFields, experienceNote: true, updatedAt: true } as const;
+  const select = { ...jobFields, company: true, description: true, experienceNote: true, updatedAt: true } as const;
   if (jobSource === "campus") {
     const job = await db.campusJob.findUnique({ where: { id: jobId, ...campusJobWhere(userId) },
       select: { ...select, provider: true, cell: { select: { name: true } } } });
