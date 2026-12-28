@@ -45,7 +45,8 @@ const bad = [
 const env = {
   ...process.env, ...valid, API_INTERNAL_ORIGIN: "http://127.0.0.1:1",
   SHOW_SAMPLE_CONTENT: "false", WEB_INDEXABLE: "true", VERCEL_ENV: "production",
-  NEXT_TELEMETRY_DISABLED: "1",
+  NEXT_TELEMETRY_DISABLED: "1", PUBLIC_OPERATOR_NAME: "Verification operator",
+  PUBLIC_CONTACT_EMAIL: "launch-contact@example.test",
 };
 const build = spawnSync("pnpm", ["build"], { cwd: root, env, stdio: "inherit" });
 assert.equal(build.status, 0, "Production build failed");
@@ -66,49 +67,79 @@ for (const [overrides, variable] of bad) {
   assert.ok(!result.stderr.includes(valid.GEMINI_API_KEY) && !result.stderr.includes(valid.SESSION_SECRET));
 }
 
-const socket = createServer();
-socket.listen(0, "127.0.0.1");
-await once(socket, "listening");
-const { port } = socket.address();
-await new Promise((resolve) => socket.close(resolve));
-const origin = `http://127.0.0.1:${port}`;
-const next = fileURLToPath(new URL("../apps/web/node_modules/next/dist/bin/next", import.meta.url));
-const server = spawn(process.execPath, [next, "start", "--hostname", "127.0.0.1", "--port", String(port)],
-  { cwd: fileURLToPath(new URL("../apps/web/", import.meta.url)), env, stdio: "inherit" });
+async function verifySite(env, indexable) {
+  const socket = createServer();
+  socket.listen(0, "127.0.0.1");
+  await once(socket, "listening");
+  const { port } = socket.address();
+  await new Promise((resolve) => socket.close(resolve));
+  const origin = `http://127.0.0.1:${port}`;
+  const next = fileURLToPath(new URL("../apps/web/node_modules/next/dist/bin/next", import.meta.url));
+  const server = spawn(process.execPath, [next, "start", "--hostname", "127.0.0.1", "--port", String(port)],
+    { cwd: fileURLToPath(new URL("../apps/web/", import.meta.url)), env, stdio: "inherit" });
 
-const request = (path) => fetch(origin + path, { redirect: "manual", signal: AbortSignal.timeout(5_000) });
-const forbidden = /\b(?:demo|sample|fake|mock|placeholder|lorem|coming soon|test mode|synthetic|practice job)\b/i;
-try {
-  let ready = false;
-  for (let attempt = 0; attempt < 40 && server.exitCode === null; attempt++) {
-    if (await request("/login").then((response) => response.ok).catch(() => false)) {
-      ready = true;
-      break;
+  const request = (path) => fetch(origin + path, { redirect: "manual", signal: AbortSignal.timeout(5_000) });
+  const forbidden = /\b(?:demo|sample|fake|mock|placeholder|lorem|coming soon|test mode|synthetic|practice job)\b/i;
+  try {
+    let ready = false;
+    for (let attempt = 0; attempt < 40 && server.exitCode === null; attempt++) {
+      if (await request("/login").then((response) => response.ok).catch(() => false)) {
+        ready = true;
+        break;
+      }
+      await wait(250);
     }
-    await wait(250);
-  }
-  assert.ok(ready, "Production web server did not become ready");
-  for (const path of ["/", "/pricing", "/login", "/register", "/jobs"]) {
-    const response = await request(path);
-    const allowed = path === "/pricing" ? [200, 404] : path === "/jobs" ? [200, 307, 308] : [200];
-    assert.ok(allowed.includes(response.status), `Unexpected HTTP status on ${path}`);
-    const html = await response.text();
-    const text = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
-      .replace(/<!--[^]*?-->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-    assert.ok(!forbidden.test(text), `Unexpected sample or testing wording on ${path}`);
-    if (path === "/") assert.ok(!html.includes('href="/sample-comparison"'));
-  }
-  for (const path of ["/sample-comparison", "/recommendations?practice=true", "/sample-resume.pdf", "/comparison-preview-light.webp", "/comparison-preview-dark.webp"]) {
-    const response = await request(path);
-    assert.equal(response.status, 404, `${path} must be disabled`);
-  }
-  const sitemap = await request("/sitemap.xml");
-  assert.equal(sitemap.status, 200);
-  assert.ok(!(await sitemap.text()).includes("/sample-comparison"));
-  console.log("Production configuration, public wording and sample availability checks passed.");
-} finally {
-  if (server.exitCode === null) {
-    server.kill();
-    await once(server, "exit");
+    assert.ok(ready, "Production web server did not become ready");
+    const publicPages = ["/", "/privacy", "/terms", "/contact", "/data-privacy"];
+    for (const path of [...publicPages, "/pricing", "/login", "/register", "/jobs"]) {
+      const response = await request(path);
+      const allowed = path === "/pricing" ? [200, 404] : path === "/jobs" ? [200, 307, 308] : [200];
+      assert.ok(allowed.includes(response.status), `Unexpected HTTP status on ${path}`);
+      const html = await response.text();
+      const text = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+        .replace(/<!--[^]*?-->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+      assert.ok(!forbidden.test(text), `Unexpected sample or testing wording on ${path}`);
+      if (publicPages.includes(path)) {
+        const canonical = /<link rel="canonical" href="([^"]+)"/.exec(html)?.[1];
+        assert.ok(canonical, `Missing canonical on ${path}`);
+        assert.equal(new URL(canonical).href, new URL(path, valid.PUBLIC_SITE_URL).href, `Incorrect canonical on ${path}`);
+        assert.match(html, indexable ? /name="robots" content="index, follow"/ : /name="robots" content="noindex, nofollow"/);
+        assert.ok(html.includes("/social-preview.png"), `Missing social card on ${path}`);
+      }
+      if (path === "/contact") assert.ok(html.includes('href="mailto:launch-contact@example.test"'));
+      if (path === "/login") assert.match(html, /name="robots" content="noindex, nofollow"/);
+      if (path === "/") assert.ok(!html.includes('href="/sample-comparison"'));
+    }
+    for (const path of ["/sample-comparison", "/recommendations?practice=true", "/sample-resume.pdf", "/comparison-preview-light.webp", "/comparison-preview-dark.webp"]) {
+      const response = await request(path);
+      assert.equal(response.status, 404, `${path} must be disabled`);
+    }
+    const sitemap = await request("/sitemap.xml");
+    assert.equal(sitemap.status, 200);
+    const xml = await sitemap.text();
+    for (const path of publicPages) {
+      const entry = `<loc>${new URL(path, valid.PUBLIC_SITE_URL).href}</loc>`;
+      assert.equal(xml.includes(entry), indexable, `Unexpected sitemap state for ${path}`);
+    }
+    assert.doesNotMatch(xml, /sample-comparison|<loc>[^<]+\/jobs<\/loc>/);
+    const robots = await request("/robots.txt").then((response) => response.text());
+    assert.match(robots, indexable ? /^Disallow: \/jobs$/m : /^Disallow: \/$/m);
+    const image = await request("/social-preview.png");
+    assert.equal(image.status, 200);
+    assert.match(image.headers.get("content-type") ?? "", /image\/png/);
+  } finally {
+    if (server.exitCode === null) {
+      server.kill();
+      await once(server, "exit");
+    }
   }
 }
+
+await verifySite(env, true);
+const staging = { ...env, WEB_INDEXABLE: "false" };
+const stagingBuild = spawnSync("pnpm", ["--filter", "@resumepilot/web", "build"], {
+  cwd: root, env: staging, stdio: "inherit",
+});
+assert.equal(stagingBuild.status, 0, "Staging web build failed");
+await verifySite(staging, false);
+console.log("Production guards, public metadata, sitemap, sample availability and staging noindex passed.");

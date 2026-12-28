@@ -162,4 +162,4 @@ the configured source sync.
 Run `node scripts/verify-production-ready.mjs` from the repository root.
 It builds with synthetic production settings, checks startup validation
 in child processes, and checks the local web routes and sitemap with
-samples disabled. CI runs this verifier in a non-blocking job.
+samples disabled. CI runs this production verifier as a blocking job.

@@ -45,3 +45,18 @@ test("post-sync alerts attach once per matching subscription and a resync create
     await db.$disconnect();
   }
 });
+
+test("post-sync queues one embedding work item per published listing without contacting a provider", async (t) => {
+  const id = randomUUID();
+  t.mock.method(globalThis, "fetch", async () => assert.fail("Embedding provider should not be called by sync"));
+  const queued = [];
+  const db = {
+    $queryRaw: async () => [{ ready: true }],
+    $executeRaw: async (sql, ...values) => { queued.push({ sql: sql.join(""), values }); return 1; },
+  };
+  await completeJobSync(db, { publishedIds: [id, id], openedIds: [] }, { JOB_EMBEDDINGS: "fake" });
+  assert.equal(queued.length, 1);
+  assert.match(queued[0].sql, /INSERT INTO job_search.embeddings/);
+  assert.match(queued[0].sql, /ON CONFLICT \(job_id\) DO UPDATE/);
+  assert.ok(queued[0].values.includes(1));
+});

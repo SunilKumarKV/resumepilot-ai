@@ -28,7 +28,7 @@ export default function DataPrivacyPage() {
         <p>Hybrid job search uses the search terms you submit. Role exploration uses your question to find eligible listings and sends selected listing topics to Gemini for guidance.
           If you request semantic relevance, the embedding provider receives only relevant reviewed skill names.
           The job index stores listing embeddings. Resume vectors and private job descriptions stay outside it.</p>
-        <p>Gemini receives these inputs when configured. Test mode works locally. Each approved AI action records its purpose, provider, policy version and time, with no input text in that record. Queued resume analysis also stores model, prompt version, timings, outcomes and available token counts. These operational records do not contain prompts, resume text or provider responses.</p>
+        <p>Gemini receives these inputs when configured. Each approved AI action records its purpose, provider, policy version and time, with no input text in that record. Queued resume analysis also stores model, prompt version, timings, outcomes and available token counts. These operational records do not contain prompts, resume text or provider responses.</p>
       </Reveal>
       <Reveal className="space-y-2">
         <h2 className="text-lg font-semibold">Links and retention</h2>
