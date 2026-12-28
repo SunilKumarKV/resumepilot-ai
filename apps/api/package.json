@@ -47,7 +47,7 @@
     "zod": "^4.1.0"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
+    "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
     "@types/pdfkit": "0.17.7",
     "eslint": "9.39.5",
