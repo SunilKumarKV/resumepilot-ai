@@ -1,4 +1,4 @@
-import { Module } from "@nestjs/common";
+import { Logger, Module } from "@nestjs/common";
 import { isIP } from "node:net";
 import { z } from "zod";
 
@@ -60,6 +60,7 @@ const environmentSchema = z
     RAZORPAY_TEST_KEY_SECRET: z.string().min(1).optional(),
     RAZORPAY_WEBHOOK_SECRET: z.string().min(1).optional(),
     AI_PROVIDER: z.enum(["disabled", "fake", "gemini"]).default("disabled"),
+    ALLOW_FAKE_AI_IN_PRODUCTION: z.enum(["true", "false"]).default("false"),
     AI_TIMEOUT_MS: z.coerce.number().int().min(50).max(120_000).default(90_000),
     GEMINI_API_KEY: z.string().trim().optional(),
     GEMINI_MODEL: modelName.default("gemini-3.5-flash-lite"),
@@ -72,6 +73,9 @@ const environmentSchema = z
     API_PORT: z.coerce.number().int().min(1).max(65535),
     DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/, hostname: /.+/ }),
   })
+  .refine(({ NODE_ENV, AI_PROVIDER, ALLOW_FAKE_AI_IN_PRODUCTION }) =>
+    NODE_ENV !== "production" || AI_PROVIDER !== "fake" || ALLOW_FAKE_AI_IN_PRODUCTION === "true",
+    { path: ["AI_PROVIDER"], message: "Fake AI requires explicit production opt-in" })
   .refine(({ NODE_ENV, BILLING_MODE }) => NODE_ENV === "test" || BILLING_MODE !== "fake", {
     path: ["BILLING_MODE"], message: "Fake billing requires NODE_ENV=test",
   })
@@ -113,6 +117,9 @@ export function loadEnvironment(): Environment {
       issue.path.join("."),
     );
     throw new Error(`Invalid API environment: ${fields.join(", ")}`);
+  }
+  if (result.data.NODE_ENV === "production" && result.data.AI_PROVIDER === "fake") {
+    new Logger("Environment").warn("Test AI mode is explicitly enabled in production.");
   }
   return result.data;
 }

@@ -193,7 +193,7 @@ export function AnalysisPanel({ resumeId, extractedText }: { resumeId: string; e
           <p id="analysis-transfer" className="mt-2 text-sm text-ink-muted">
             {analysis.provider === "gemini"
               ? "Analyze Resume sends up to 20,000 characters of your resume text to Google Gemini. Common contact fields, emails, phone numbers, and links are filtered, but other personal details may remain."
-              : "Analyze Resume uses a local demo provider. No resume text is sent to an external provider."}{" "}<a className={linkClass} href="/data-privacy">AI data use</a>
+              : "Test mode. Resume analysis runs locally."}{" "}<a className={linkClass} href="/data-privacy">AI data use</a>
           </p>
           {analysis.provider === "gemini" && analysis.fallbackAvailable && <label className="mt-3 flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" checked={allowFallback} disabled={queue.submitting || queue.active}

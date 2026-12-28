@@ -21,13 +21,15 @@ export default function DataPrivacyPage() {
         <ul className="list-disc space-y-1 pl-5">
           <li>Resume analysis sends up to 20,000 characters after filtering common contact details. Other personal details may remain. If you explicitly allow a fallback, the same filtered text may be sent to one other Gemini model after a transient failure or timeout. Fallback disclosure version 2026-12-19.1.</li>
           <li>Editorial feedback sends selected excerpts. Project Coach sends the project facts you enter.</li>
-          <li>Tailoring, interview practice and cover letters send selected reviewed facts or excerpts and relevant job requirements.</li>
+          <li>Tailoring and cover letters send selected reviewed facts or excerpts and relevant job requirements.</li>
+          <li>Interview practice sends the job title, company, skill requirements and up to 600 characters of the stored job description. It also sends selected projects and bounded reviewed skills, work and internship facts. Common email addresses and phone numbers are filtered before the prompt is built.</li>
+          <li>Learning priorities from saved jobs send only unmatched skill names. Counts and links are calculated in ResumePilot.</li>
           <li>Job analysis sends the job description text you approve.</li>
         </ul>
-        <p>Hybrid job search uses the search terms you submit. Role exploration uses your question and excerpts from eligible listings.
+        <p>Hybrid job search uses the search terms you submit. Role exploration uses your question to find eligible listings and sends selected listing topics to Gemini for guidance.
           If you request semantic relevance, the embedding provider receives only relevant reviewed skill names.
           The job index stores listing embeddings. Resume vectors and private job descriptions stay outside it.</p>
-        <p>Gemini receives these inputs when configured. The fake provider works locally. Each approved AI action records its purpose, provider, policy version and time, with no input text in that record. Queued resume analysis also stores model, prompt version, timings, outcomes and available token counts. These operational records do not contain prompts, resume text or provider responses.</p>
+        <p>Gemini receives these inputs when configured. Test mode works locally. Each approved AI action records its purpose, provider, policy version and time, with no input text in that record. Queued resume analysis also stores model, prompt version, timings, outcomes and available token counts. These operational records do not contain prompts, resume text or provider responses.</p>
       </Reveal>
       <Reveal className="space-y-2">
         <h2 className="text-lg font-semibold">Links and retention</h2>

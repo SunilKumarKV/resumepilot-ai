@@ -138,7 +138,7 @@ test("extracts and reviews a job document, then compares the corrected private j
   await page.getByLabel("Job description document").setInputFiles({ name: "job.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer });
   await page.getByRole("button", { name: "Extract document text" }).click();
   await expect(page.getByLabel("Original job description")).toHaveValue(/Required skills: Git, TypeScript/u);
-  await page.getByLabel(/Analyze with the local demo provider/).check();
+  await page.getByLabel(/Test mode. Job analysis runs locally/).check();
   await page.getByRole("button", { name: "Analyze Job Description" }).click();
   await expect(page.getByLabel("Required skills", { exact: true })).toHaveValue("Git\nTypeScript");
   await expect(page.getByLabel("Minimum experience (years)")).toHaveValue("0");

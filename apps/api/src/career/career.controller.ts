@@ -15,6 +15,8 @@ import { Prisma, type CareerGoal } from "../generated/prisma/client.js";
 import { comparisonJob, effectiveProfile, ownedResume } from "../matching/comparison.js";
 import { catalog, contextInput, goalInput, milestoneStatus, planInput, supportedResources, type CareerContext, type Evidence, type Milestone } from "./roadmap.js";
 
+import { learningResource } from "./learning-plans.js";
+import { canonicalSkill } from "../matching/skills.js";
 import { SemanticSearch } from "../semantic/search.js";
 import { campusJobWhere } from "../placement/access.js";
 
@@ -68,6 +70,41 @@ export class CareerController {
     return { goals: goals.map(wireGoal), roleDefaults: profile?.targetRoles ?? [], resumes, comparisons, interviews,
       provider: this.analysis.jobAnalysisProvider(), catalog,
       salary: { status: "unavailable", message: "No verified salary source covers your selected role and experience." } };
+  }
+
+  @Post("learning-gaps")
+  @privateResponse
+  @UseGuards(OriginGuard)
+  @RateLimit("ai")
+  async learningGaps(@Req() { candidate }: SessionRequest, @Body() body: unknown) {
+    const { resumeId } = validate(z.strictObject({ resumeId: z.uuid(), consent: z.literal(true) }), body);
+    const userId = candidate.id;
+    const resume = await ownedResume(this.db, resumeId, userId);
+    if (!resume) throw missing();
+    const { profile } = effectiveProfile(resume.analysis);
+    const known = new Set(profile.skills.map(({ name }) => canonicalSkill(name)));
+    const listings = await this.db.jobDescription.findMany({
+      where: { userId, practice: false }, select: { id: true, title: true, requiredSkills: true, preferredSkills: true },
+    });
+    const groups = new Map<string, { skill: string; listings: { id: string; title: string }[] }>();
+    for (const listing of listings) {
+      const counted = new Set<string>();
+      for (const value of [...listing.requiredSkills, ...listing.preferredSkills]) {
+        const skill = clean(value, 80);
+        const key = canonicalSkill(skill);
+        if (!key || known.has(key) || counted.has(key)) continue;
+        counted.add(key);
+        const group = groups.get(key) ?? { skill, listings: [] };
+        group.listings.push({ id: listing.id, title: listing.title });
+        groups.set(key, group);
+      }
+    }
+    const gaps = [...groups.values()].sort((left, right) =>
+      right.listings.length - left.listings.length || left.skill.localeCompare(right.skill)).slice(0, 5);
+    const plans = gaps.length ? await this.analysis.careerLearningPlans(userId, gaps.map(({ skill }) => skill)) : [];
+    return { listingCount: listings.length, suggestions: gaps.map((gap, index) => ({
+      ...gap, steps: plans[index], resource: learningResource(gap.skill),
+    })) };
   }
 
   private async fields(userId: string, input: z.infer<typeof goalInput>, previous?: CareerGoal) {

@@ -14,7 +14,7 @@ async function startApp(t) {
 async function expectStatus(baseUrl, path, httpStatus, status) {
   const response = await fetch(new URL(path, baseUrl), { signal: AbortSignal.timeout(5000) });
   assert.equal(response.status, httpStatus);
-  assert.deepEqual(await response.json(), { status });
+  assert.deepEqual(await response.json(), path === "/health" ? { status, ai: { configured: process.env.AI_PROVIDER === "gemini" && Boolean(process.env.GEMINI_API_KEY?.trim()) } } : { status });
 }
 
 test("liveness and readiness with migrated PostgreSQL", async (t) => {

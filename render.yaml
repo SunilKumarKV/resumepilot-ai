@@ -12,7 +12,9 @@ services:
     envVars:
       - fromGroup: resumepilot-job-sync
       - key: AI_PROVIDER
-        value: fake
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
       - key: WEB_ORIGIN
         sync: false
       - key: DATABASE_URL

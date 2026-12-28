@@ -210,3 +210,27 @@ the link-only or paste flows. Link-only saves do not fetch the posting.
 Two additive migrations add the original URL and import marker to private
 job descriptions. No configuration is required. The existing PUBLIC_SITE_URL
 supplies the bot's contact origin when configured.
+
+## Grounded AI guidance
+
+Configure Gemini with AI_PROVIDER and GEMINI_API_KEY. The health endpoint
+reports whether Gemini is configured. AI_TIMEOUT_MS bounds a request and
+its transport retry. Synchronous Gemini generation retries one HTTP
+429 or 5xx response after 500 ms. Existing per-minute limits and plan
+allowances apply alongside the 60-request per-account, 24-hour limit.
+The production startup guard requires ALLOW_FAKE_AI_IN_PRODUCTION=true
+to explicitly enable Test mode.
+
+Interview requests carry the job title, company, skill requirements, a
+bounded stored excerpt and reviewed resume facts. Contact filtering runs
+before clipping the text. The model writes questions and tips from a limited
+vocabulary and references structured job and resume facts. The server inserts
+the checked labels and drops invalid questions. The interview displays the
+job and resume evidence beside the question.
+
+Career Assistant counts distinct private, non-practice saved descriptions
+that list each missing skill. Career plan requests carry only the selected
+skill or evidence topic names. The app calculates counts and listing links
+and attaches supported official documentation from the maintained
+learning-resources configuration. Plans are guidance. Current counts
+describe the user's saved jobs.

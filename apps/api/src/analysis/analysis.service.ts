@@ -349,9 +349,13 @@ export class AnalysisService {
     });
 
     const ai = this.provider;
-    if (!ai) throw new ServiceUnavailableException("Interview practice is unavailable. Try again when an AI provider is configured.");
+    if (!ai) throw new ServiceUnavailableException("Interview practice is unavailable right now. Try again later.");
     if (ai.name !== selection.provider) {
       throw new ConflictException("The provider changed. Reload the page and review the transfer before trying again.");
+    }
+
+    if (ai.name === "gemini" && (selection.jobSource === "sample" || ("practice" in job && job.practice))) {
+      throw new UnprocessableEntityException("Choose a saved or live job for AI interview practice.");
     }
 
     const facts: PracticeFact[] = [
@@ -372,12 +376,33 @@ export class AnalysisService {
 
     await this.attempts.generation(userId, undefined, Boolean(workflowRevision));
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_interview`);
+    const jobFacts = facts.filter(({ kind }) => kind !== "project");
+    const company = job.company && practiceText(job.company);
+    if (company) jobFacts[0] = { ...jobFacts[0], label: `${jobFacts[0].label} at ${company}` };
+    if (job.description) jobFacts[0] = { ...jobFacts[0], details: practiceText(job.description).slice(0, 600) };
+    const reviewed = [...projects, ...profile.skills.slice(0, 20), ...profile.workExperience.slice(0, 5), ...profile.internships.slice(0, 5)];
+    const resumeFacts = reviewed.flatMap(({ name, details }): PracticeFact[] => {
+      const label = practiceText(name).slice(0, 160);
+      return label ? [{ kind: "project", label, details: details ? practiceText(details).slice(0, 600) : undefined }] : [];
+    });
     const questions = await this.withAccounting(userId, ai, "interview practice",
-      async (signal) => reviewPractice(await ai.interviewPractice(facts, signal, mode), facts, mode),
-      "Interview practice took too long. Retry Generate Questions with your current selections.",
-      "Practice questions could not be verified. Retry Generate Questions with your current selections.",
+      async (signal) => ai.groundedInterview ? ai.groundedInterview(jobFacts, resumeFacts, signal, mode) :
+        reviewPractice(await ai.interviewPractice(facts, signal, mode), facts, mode),
+      "Interview practice is unavailable right now. Try again later.",
+      "Interview practice is unavailable right now. Try again later.",
     );
     return { questions, role: facts[0].label };
+  }
+
+  async careerLearningPlans(userId: string, skills: string[]) {
+    const ai = this.provider;
+    if (!ai?.learningPlans) throw new ServiceUnavailableException("Career learning plans are unavailable right now. Try again later.");
+    await this.attempts.generation(userId);
+    await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_career`);
+    return this.withAccounting(userId, ai, "career guidance",
+      (signal) => ai.learningPlans!(skills, signal),
+      "Career learning plans are unavailable right now. Try again later.",
+      "Career learning plans are unavailable right now. Try again later.");
   }
 
   async careerRoadmap(userId: string, provider: string, context: CareerContext, allowanceReserved = false) {
@@ -387,7 +412,16 @@ export class AnalysisService {
     await this.attempts.generation(userId, undefined, allowanceReserved);
     await recordPrivacyEvent(this.db, userId, `consent_${ai.name}_career`);
     return this.withAccounting(userId, ai, "career guidance",
-      async (signal) => reviewRoadmap(await ai.careerRoadmap(context, signal), context),
+      async (signal) => {
+        if (!ai.learningPlans) return reviewRoadmap(await ai.careerRoadmap(context, signal), context);
+        const evidence = context.evidence.slice(0, Math.min(3, Math.floor(context.weeklyMinutes / 5)));
+        const plans = await ai.learningPlans(evidence.map(({ topic }) => practiceText(topic)), signal);
+        return evidence.map(({ kind, topic, source }, index) => ({
+          title: topic, task: plans[index].join(" ").slice(0, 450),
+          minutes: Math.min(90, Math.floor(context.weeklyMinutes / evidence.length)),
+          evidence: { kind, topic, source }, resourceIds: [],
+        }));
+      },
       "Career guidance timed out. Try again with your current selection.",
       "Career guidance could not be verified. Try again with your current selection.",
     );

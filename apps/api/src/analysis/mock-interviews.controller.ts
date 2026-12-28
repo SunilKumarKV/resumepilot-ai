@@ -30,7 +30,7 @@ function view(session: MockInterview) {
   const questions = session.questions as unknown as PracticeQuestion[];
   return {
     id: session.id, role: session.role, mode: session.mode, position: session.position, answers: session.answers,
-    feedback: session.feedback, questions: questions.slice(0, Math.min(session.position + 1, questions.length))
+    feedback: session.feedback, totalQuestions: questions.length, questions: questions.slice(0, Math.min(session.position + 1, questions.length))
       .map(({ points, ...question }, index) => index < session.position ? { ...question, points } : question),
   };
 }

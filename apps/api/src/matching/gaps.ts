@@ -9,12 +9,12 @@ export function explainGaps(match: ScoredMatch): GapGroup[] {
   const requiredItems = required.requirements.flatMap((item) => item.status === "unevidenced" ? [{
     requirement: item.name,
     reason: item.reason,
-    nextStep: `Document a completed project where you used ${item.name}, or build a small practice project and document what you actually did.`,
+    nextStep: "",
   }] : []);
   const preferredItems = preferred.requirements.flatMap((item) => item.status === "unevidenced" ? [{
     requirement: item.name,
     reason: item.reason,
-    nextStep: `Try a small exercise using ${item.name} and describe it once completed.`,
+    nextStep: "",
   }] : []);
   const experienceItems: Gap[] = [];
 
@@ -24,9 +24,7 @@ export function explainGaps(match: ScoredMatch): GapGroup[] {
       reason: experience.status === "not_evidenced"
         ? "The reviewed resume has no qualifying dated work or internship entry."
         : `The reviewed resume documents ${experience.evidencedMonths} relevant ${experience.evidencedMonths === 1 ? "month" : "months"}, below the stated minimum.`,
-      nextStep: experience.status === "not_evidenced"
-        ? "If you have completed relevant work or an internship, add its actual start and end months and the skills you used."
-        : "Include any completed relevant work that is missing from the resume, using its actual dates.",
+      nextStep: "",
     });
   }
 

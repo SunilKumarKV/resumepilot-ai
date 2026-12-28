@@ -99,6 +99,9 @@ export function ThreadsPanel() {
         </ol> : <p>Ask a question to start this conversation.</p>}
         {selected.turns >= 10 ? <p>This thread has reached its limit. Create a new thread to continue.</p>
           : directory.provider !== "disabled" ? <form onSubmit={append} className="space-y-3">
+            <p className="text-sm text-ink-muted">{directory.provider === "gemini"
+              ? "New replies are AI-written from your selected career context. Use them as guidance."
+              : "Test mode"}</p>
             <Field label="Career question" hint={`Ask assistant sends this question and the target role “${selected.role}” to the configured provider. For follow-ups, it includes up to 160 characters from your previous question.`}>
               <Textarea required maxLength={600} value={question} onChange={(event) => setQuestion(event.target.value)} />
             </Field>

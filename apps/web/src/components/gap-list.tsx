@@ -40,9 +40,9 @@ export function GapList({ groups, resumeId }: { groups: GapGroup[]; resumeId?: s
                   {category !== "experience" && <EvidenceChip subject={requirement}
                     note="The match result contains no supporting resume excerpt for this job requirement." />}
                   <details className="mt-2">
-                    <summary className="cursor-pointer font-semibold">How to fix this</summary>
+                    <summary className="cursor-pointer font-semibold">{nextStep ? "How to fix this" : "Why this is a gap"}</summary>
                     <p className="mt-2 text-ink-muted">{reason}</p>
-                    <p className="mt-1">{nextStep}</p>
+                    {nextStep ? <p className="mt-1">{nextStep}</p> : <Link className={linkClass} href="/career">Explore learning priorities</Link>}
                     {resumeId && <Link className={`${linkClass} mt-2 inline-block`}
                       href={`/resumes?resumeId=${encodeURIComponent(resumeId)}#resume-section-${category === "experience" ? "workExperience" : "skills"}`}>
                       {category === "experience" ? "Review work experience" : "Review resume skills"}

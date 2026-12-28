@@ -134,7 +134,9 @@ test("rejects invalid shapes and unsupported sources and times out without disca
   const provider = t.mock.method(FakeResumeProvider.prototype, "interviewPractice", async () => ({
     questions: [{ template: "fundamentals", source: 1, points: ["Invented a metric of 99%."] }],
   }));
-  assert.equal((await generate(request, selection, owner.cookie)).status, 503);
+  const unavailable = await generate(request, selection, owner.cookie);
+  assert.equal(unavailable.status, 503);
+  assert.equal((await unavailable.json()).message, "Interview practice is unavailable right now. Try again later.");
   provider.mock.mockImplementation(async () => ({
     questions: ["fundamentals", "application", "verification", "troubleshooting", "behavioral"]
       .map((template) => ({ template, source: 99 })),
@@ -148,7 +150,7 @@ test("rejects invalid shapes and unsupported sources and times out without disca
   });
   const timedOut = await generate(request, selection, owner.cookie);
   assert.equal(timedOut.status, 504);
-  assert.match((await timedOut.json()).message, /Retry Generate Questions/);
+  assert.match((await timedOut.json()).message, /Interview practice is unavailable right now. Try again later./);
   assert.equal(signal.aborted, true);
   assert.equal((await generate(request, selection, owner.cookie)).status, 429);
 });
@@ -264,4 +266,24 @@ test("mock modes cover distinct question types and the rubric refuses invented e
   assert.throws(() => reviewAssessment({ answers: [entry] }, input, 5, 4), /Unverified/);
   assert.throws(() => reviewAssessment({ answers: [{ ...entry, excerpt: "debugging", accuracy: 2 }] }, input, 5, 4), /Unverified/);
   assert.equal(reviewAssessment({ answers: [] }, { ...input, answers: [] }, 5, 5).score, null);
+});
+
+test("the authored interview path sends bounded job and reviewed resume facts with contacts removed", async (t) => {
+  const { db, request, candidate } = await setup(t, "1000");
+  const owner = await candidate();
+  const selection = await fixture(db, owner);
+  await db.jobDescription.update({ where: { id: selection.jobId }, data: {
+    company: "Example", description: "SQL reports. Contact jobs@example.test or +1 (415) 555-2671.",
+  } });
+  let facts;
+  FakeResumeProvider.prototype.groundedInterview = async (job, resume) => {
+    facts = { job, resume };
+    return [{ question: "How would you apply SQL?", points: ["Describe an example."],
+      kind: "technical", source: job[1], resumeEvidence: null }];
+  };
+  t.after(() => { delete FakeResumeProvider.prototype.groundedInterview; });
+  const response = await generate(request, { ...selection, projectIds: [] }, owner.cookie);
+  assert.equal(response.status, 200);
+  assert.match(JSON.stringify(facts), /Example|SQL reports/);
+  assert.doesNotMatch(JSON.stringify(facts), /jobs@example|555-2671|Raw resume sentinel/);
 });

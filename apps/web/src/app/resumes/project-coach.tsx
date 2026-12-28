@@ -139,7 +139,7 @@ export function ProjectCoach({ project, resumeId, provider, saving, onSave, onCl
           <p className="text-sm text-ink-muted">
             {provider === "gemini"
               ? "Generate Bullets sends the confirmed drafting fields to Google Gemini. Keep personal contact details out of these fields."
-              : provider === "fake" ? "The demo provider drafts locally." : "Project drafting is unavailable."}
+              : provider === "fake" ? "Test mode. Drafting runs locally." : "Project drafting is unavailable."}
           </p>
           <label className="flex items-start gap-2 text-sm">
             <input className="mt-1" type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />

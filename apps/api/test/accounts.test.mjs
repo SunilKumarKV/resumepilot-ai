@@ -199,7 +199,7 @@ test("invalid input and unexpected or missing Origins are rejected", async (t) =
 
 test("production issues and clears a Secure host-only session cookie", async (t) => {
   const productionOrigin = "https://resume.example.test";
-  const environment = { NODE_ENV: "production", WEB_ORIGIN: productionOrigin };
+  const environment = { NODE_ENV: "production", AI_PROVIDER: "disabled", WEB_ORIGIN: productionOrigin };
   const originalEnvironment = Object.fromEntries(
     Object.keys(environment).map((key) => [key, process.env[key]]),
   );

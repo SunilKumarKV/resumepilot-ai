@@ -14,6 +14,7 @@ import { useFormValidation } from "../../components/ui/use-form-validation";
 import { FieldError, fieldFeedback, buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
 import type { CampusJobOption, JobOption, ResumeOption } from "../compare/comparison-form";
 
+import { EvidenceChip } from "../../components/ui/evidence-chip";
 import { MockSessions, mockModes } from "./mock-sessions";
 
 type ProfileOptions = {
@@ -22,7 +23,7 @@ type ProfileOptions = {
   editVersion: number;
   profile: { projects: Array<{ id: string; name: string }> };
 };
-type Question = { question: string; points: string[]; source: { kind: keyof typeof sourceLabels; label: string } };
+export type Question = { resumeEvidence?: { label: string; excerpt: string } | null; question: string; points: string[]; source: { kind: keyof typeof sourceLabels; label: string } };
 const sourceLabels = {
   project: "Project", role: "Role", required: "Required skill", preferred: "Preferred skill", experience: "Experience requirement",
 };
@@ -109,8 +110,7 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
         body: JSON.stringify({ resumeId, jobId, jobSource, projectIds, provider: profile.provider, ...(mock && { mode }) }),
       });
       if (response.status === 401) expireSession();
-      else if (response.status === 504) setError("Generation took too long. Retry Generate Questions with the same selections.");
-      else if (response.status >= 500) setError("Couldn’t generate practice questions. Try again in a moment.");
+      else if (response.status >= 500) setError("Interview practice is unavailable right now. Try again later.");
       else if (!response.ok) setError((await readError(response)).message);
       else {
         const data = await response.json();
@@ -194,9 +194,9 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
               {Object.entries(mockModes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </div>
-          {profile?.provider === "gemini" && <p className="text-sm">Generating questions or starting a mock interview sends the job title and structured requirements, plus the selected project names and details, to Gemini.</p>}
-          {profile?.provider === "fake" && <p className="text-sm">The demo provider generates questions locally.</p>}
-          {profile?.provider === "disabled" && <p>Interview practice is unavailable until an AI provider is configured.</p>}
+          {profile?.provider === "gemini" && <p className="text-sm">Generating questions sends Gemini the job title, company, requirements and a short job excerpt. It also sends selected projects and reviewed skills, work and internship evidence after contact filtering.</p>}
+          {profile?.provider === "fake" && <p className="text-sm">Test mode</p>}
+          {profile?.provider === "disabled" && <p>Interview practice is unavailable right now. Try again later.</p>}
         </fieldset>
         <button type="submit" className={`${buttonClass} mt-4`}
           disabled={loading || !reviewed || !jobChoice || profile?.provider === "disabled"}>
@@ -215,6 +215,12 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
             <h2 id="practice-question" className="mt-1 text-xl font-semibold">{current.question}</h2>
             <p className="mt-1 text-sm text-ink-muted">{sourceLabels[current.source.kind]} · {current.source.label}</p>
           </div>
+          <p className="text-sm text-ink-muted">{current.resumeEvidence === undefined ? "Test mode" : "AI-written from your resume and this job"}</p>
+          {current.resumeEvidence !== undefined && <div className="flex flex-wrap gap-3">
+            <EvidenceChip subject="Why this question is asked" excerpts={[{ source: "Job fact", excerpt: current.source.label }]} />
+            <EvidenceChip subject="Resume evidence" excerpts={current.resumeEvidence ? [{ source: current.resumeEvidence.label, excerpt: current.resumeEvidence.excerpt }] : []}
+              note={current.resumeEvidence ? undefined : "Not in your resume"} />
+          </div>}
           <ValueMeter label="Question position" value={questionIndex + 1} maximum={questions.length} />
           <AnswerTimer key={questionIndex} />
           <button type="button" className={linkClass} aria-expanded={revealed}

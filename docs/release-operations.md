@@ -106,6 +106,11 @@ redeploys the candidate. It polls through the web proxy during each swap.
 The local stop/start topology can produce downtime. Its results cannot
 establish hosted rolling-deployment behavior.
 
+The Render staging API uses Gemini. Set `GEMINI_API_KEY` in the Render
+dashboard before deploying. Fake AI on a production-mode host requires
+`ALLOW_FAKE_AI_IN_PRODUCTION=true`. Reserve that override for isolated test
+hosts and keep it disabled on the live site.
+
 For staging, record the exact deployed SHA for web, API, and worker, check
 provider health and HTTPS ingress, and verify worker use of the same database
 and disclosure/provider settings. Run browser smoke through staging with an

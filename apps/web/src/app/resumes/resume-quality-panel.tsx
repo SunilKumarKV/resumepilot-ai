@@ -72,7 +72,7 @@ export function ResumeQualityPanel({ quality, resumeId, provider, editVersion, e
         <>
           <p className="text-sm text-ink-muted" id="editorial-disclosure">{provider === "gemini"
             ? "Requesting feedback sends only selected excerpts to Google Gemini after filtering common contact details."
-            : "The local demo provider ranks supplied suggestions without an external request."}</p>
+            : "Test mode. Suggestion ranking runs locally."}</p>
           <Button variant="secondary" aria-describedby="editorial-disclosure" loading={pending} disabled={editing} onClick={() => void request()}>
             Get editorial feedback
           </Button>

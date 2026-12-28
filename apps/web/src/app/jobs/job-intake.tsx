@@ -123,7 +123,7 @@ export function JobIntake({ description, onDocument, onAnalysis, onBusyChange }:
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" checked={consent} disabled={Boolean(operation)}
               onChange={(event) => setConsent(event.target.checked)} />
-            {provider === "gemini" ? "Send only the job description text to Gemini for analysis." : "Analyze with the local demo provider. This sends no text to an external provider."}
+            {provider === "gemini" ? "Send only the job description text to Gemini for analysis." : "Test mode. Job analysis runs locally."}
           </label>
           <a className={linkClass} href="/data-privacy">AI data use</a>
           <Button variant="secondary" loading={operation === "analyze"} disabled={!description.trim() || !consent || Boolean(operation)}
