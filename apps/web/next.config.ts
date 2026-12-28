@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 import { apiOrigin } from "./api-origin";
 import { privateRoutes, publicSite } from "./site-config";
 
+import { webSecurityHeaders } from "./security-headers";
+
 const nextConfig: NextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false, proxyTimeout: 120_000 },
@@ -12,7 +14,7 @@ const nextConfig: NextConfig = {
       : [{ source: "/:path*", headers: noIndex }];
     const share = [...noIndex, { key: "Referrer-Policy", value: "no-referrer" },
       { key: "Cache-Control", value: "private, no-store" }];
-    return [...indexing, ...["/shared-resume", "/api/shared-resume/:path*", "/api/resume-editor/:id/shares/:path*"]
+    return [{ source: "/:path*", headers: webSecurityHeaders() }, ...indexing, ...["/shared-resume", "/api/shared-resume/:path*", "/api/resume-editor/:id/shares/:path*"]
       .map((source) => ({ source, headers: share }))];
   },
   async rewrites() {

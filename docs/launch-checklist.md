@@ -61,3 +61,28 @@
 - Run `node scripts/verify-production-ready.mjs`. It uses synthetic
   environment settings and loopback HTTP. Provider, SMTP and job-source
   checks that need external services belong in authorized staging.
+
+## Security verification
+
+- Verify HSTS on HTTPS responses from the published web and API origins. Keep its
+  six-month duration and review any hosting-layer header overrides.
+- Review the non-blocking production dependency audit in CI and run
+  `pnpm audit --prod --audit-level=high` locally before launch. Remove the
+  temporary Prisma overrides when a tested upstream release resolves both advisories.
+- Confirm the vulnerability mailbox and enable private GitHub vulnerability
+  reporting if the maintainer will use it. See the [security policy](../SECURITY.md).
+- The local production verifier covers public, private and shared HTTP responses
+  and both CSP modes. Repeat from the real hosts to catch proxy or CDN changes.
+
+## Content Security Policy rollout
+
+Leave `CSP_ENFORCE` unset on the first deployment. Open DevTools Console on staging
+and look for CSP report-only violations while testing sign-in, theme changes,
+client navigation, resume uploads and shared links. Inspect the rejected directive
+and origin locally. Avoid copying full URLs or console dumps into tickets, since
+they may include private paths or tokens.
+
+Once the real flows are clear of unexpected violations, set `CSP_ENFORCE=true`
+on staging and repeat the checks before enabling it on the live site. Unset it
+and redeploy to return to report-only mode. Next.js renders nonce-bearing pages
+per request. Avoid caching HTML at the CDN independently of the response headers.

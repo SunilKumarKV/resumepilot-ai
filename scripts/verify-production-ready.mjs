@@ -6,6 +6,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+const apiMain = fileURLToPath(new URL("../apps/api/dist/main.js", import.meta.url));
 const apiEnvironment = new URL("../apps/api/dist/config/environment.js", import.meta.url).href;
 const valid = {
   NODE_ENV: "production",
@@ -44,7 +45,7 @@ const bad = [
 
 const env = {
   ...process.env, ...valid, API_INTERNAL_ORIGIN: "http://127.0.0.1:1",
-  SHOW_SAMPLE_CONTENT: "false", WEB_INDEXABLE: "true", VERCEL_ENV: "production",
+  SHOW_SAMPLE_CONTENT: "false", WEB_INDEXABLE: "true", VERCEL_ENV: "production", CSP_ENFORCE: "false",
   NEXT_TELEMETRY_DISABLED: "1", PUBLIC_OPERATOR_NAME: "Verification operator",
   PUBLIC_CONTACT_EMAIL: "launch-contact@example.test",
 };
@@ -67,12 +68,86 @@ for (const [overrides, variable] of bad) {
   assert.ok(!result.stderr.includes(valid.GEMINI_API_KEY) && !result.stderr.includes(valid.SESSION_SECRET));
 }
 
-async function verifySite(env, indexable) {
+async function freePort() {
   const socket = createServer();
   socket.listen(0, "127.0.0.1");
   await once(socket, "listening");
   const { port } = socket.address();
   await new Promise((resolve) => socket.close(resolve));
+  return port;
+}
+
+async function stop(server) {
+  if (server.exitCode !== null || server.signalCode !== null) return;
+  const exited = once(server, "exit");
+  server.kill();
+  await exited;
+}
+
+async function waitForHttp(server, request) {
+  for (let attempt = 0; attempt < 40 && server.exitCode === null; attempt++) {
+    if (await request().then((response) => response.ok).catch(() => false)) return;
+    await wait(250);
+  }
+  assert.fail("Production server did not become ready");
+}
+
+async function verifyApi() {
+  const port = await freePort();
+  const endpoint = `http://127.0.0.1:${port}/health`;
+  const server = spawn(process.execPath, [apiMain], {
+    cwd: root, env: { ...valid, API_PORT: String(port) }, stdio: "inherit",
+  });
+  const request = (origin) => fetch(endpoint, {
+    headers: { Origin: origin }, signal: AbortSignal.timeout(5_000),
+  });
+  try {
+    await waitForHttp(server, () => request(valid.WEB_ORIGIN));
+    const allowed = await request(valid.WEB_ORIGIN);
+    assert.deepEqual(await allowed.json(), { status: "ok", ai: { configured: true } });
+    assert.equal(allowed.headers.get("access-control-allow-origin"), valid.WEB_ORIGIN);
+    assert.equal(allowed.headers.get("access-control-allow-credentials"), "true");
+    assert.equal(allowed.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(allowed.headers.get("referrer-policy"), "no-referrer");
+    assert.equal(allowed.headers.get("content-security-policy"), "frame-ancestors 'none'");
+    assert.equal(allowed.headers.get("strict-transport-security"), "max-age=15552000");
+    const disallowed = await request("https://untrusted.example.test");
+    assert.equal(disallowed.headers.get("access-control-allow-origin"), null);
+    await disallowed.body?.cancel();
+  } finally {
+    await stop(server);
+  }
+}
+
+function verifyWebHeaders(response, referrer = "strict-origin-when-cross-origin") {
+  const { headers } = response;
+  assert.equal(headers.get("x-content-type-options"), "nosniff");
+  assert.equal(headers.get("referrer-policy"), referrer);
+  assert.equal(headers.get("permissions-policy"), "camera=(), microphone=(), geolocation=(), payment=()");
+  assert.equal(headers.get("x-frame-options"), "DENY");
+  assert.equal(headers.get("strict-transport-security"), "max-age=15552000");
+}
+
+function verifyPolicy(response, enforced, html = "") {
+  const active = "content-security-policy";
+  const reportOnly = "content-security-policy-report-only";
+  assert.equal(response.headers.get(enforced ? reportOnly : active), null);
+  const policy = response.headers.get(enforced ? active : reportOnly) ?? "";
+  const nonce = /'nonce-([a-f0-9-]+)'/.exec(policy)?.[1];
+  assert.ok(nonce, "Expected a per-request script nonce");
+  assert.match(policy, /frame-ancestors 'none'/);
+  assert.match(policy, /(?:^|; )connect-src 'self'(?:;|$)/);
+  assert.doesNotMatch(policy, /unsafe-eval/);
+  if (html && response.ok) {
+    const scripts = Array.from(html.matchAll(/<script\b[^>]*>/g), ([tag]) => tag);
+    assert.ok(scripts.length > 1, "Expected init and framework script tags in the rendered page");
+    for (const tag of scripts) assert.ok(tag.includes(`nonce="${nonce}"`), "Script tag missing the response nonce");
+  }
+  return nonce;
+}
+
+async function verifySite(env, indexable) {
+  const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
   const next = fileURLToPath(new URL("../apps/web/node_modules/next/dist/bin/next", import.meta.url));
   const server = spawn(process.execPath, [next, "start", "--hostname", "127.0.0.1", "--port", String(port)],
@@ -81,21 +156,31 @@ async function verifySite(env, indexable) {
   const request = (path) => fetch(origin + path, { redirect: "manual", signal: AbortSignal.timeout(5_000) });
   const forbidden = /\b(?:demo|sample|fake|mock|placeholder|lorem|coming soon|test mode|synthetic|practice job)\b/i;
   try {
-    let ready = false;
-    for (let attempt = 0; attempt < 40 && server.exitCode === null; attempt++) {
-      if (await request("/login").then((response) => response.ok).catch(() => false)) {
-        ready = true;
-        break;
-      }
-      await wait(250);
-    }
-    assert.ok(ready, "Production web server did not become ready");
+    await waitForHttp(server, () => request("/login"));
+    const enforced = env.CSP_ENFORCE === "true";
     const publicPages = ["/", "/privacy", "/terms", "/contact", "/data-privacy"];
     for (const path of [...publicPages, "/pricing", "/login", "/register", "/jobs"]) {
       const response = await request(path);
       const allowed = path === "/pricing" ? [200, 404] : path === "/jobs" ? [200, 307, 308] : [200];
       assert.ok(allowed.includes(response.status), `Unexpected HTTP status on ${path}`);
+      verifyWebHeaders(response);
       const html = await response.text();
+      if (path === "/") {
+        const nonce = verifyPolicy(response, enforced, html);
+        const repeat = await request(path);
+        assert.notEqual(verifyPolicy(repeat, enforced), nonce);
+        await repeat.body?.cancel();
+      }
+      if (path === "/jobs") {
+        assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow");
+        // Streaming routes may send an HTML redirect after the shell has flushed.
+        if (response.status === 200) {
+          assert.match(html, /http-equiv="refresh" content="\d+;url=\/login(?:[?"])/);
+        } else {
+          assert.equal(new URL(response.headers.get("location") ?? "", origin).pathname, "/login");
+        }
+        verifyPolicy(response, enforced, html);
+      }
       const text = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
         .replace(/<!--[^]*?-->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
       assert.ok(!forbidden.test(text), `Unexpected sample or testing wording on ${path}`);
@@ -114,6 +199,12 @@ async function verifySite(env, indexable) {
       const response = await request(path);
       assert.equal(response.status, 404, `${path} must be disabled`);
     }
+    const share = await request("/shared-resume");
+    assert.equal(share.status, 200);
+    verifyWebHeaders(share, "no-referrer");
+    assert.equal(share.headers.get("x-robots-tag"), "noindex, nofollow");
+    assert.match(share.headers.get("cache-control") ?? "", /(?:^|, )no-store(?:,|$)/);
+    verifyPolicy(share, enforced, await share.text());
     const sitemap = await request("/sitemap.xml");
     assert.equal(sitemap.status, 200);
     const xml = await sitemap.text();
@@ -128,18 +219,16 @@ async function verifySite(env, indexable) {
     assert.equal(image.status, 200);
     assert.match(image.headers.get("content-type") ?? "", /image\/png/);
   } finally {
-    if (server.exitCode === null) {
-      server.kill();
-      await once(server, "exit");
-    }
+    await stop(server);
   }
 }
 
+await verifyApi();
 await verifySite(env, true);
-const staging = { ...env, WEB_INDEXABLE: "false" };
+const staging = { ...env, WEB_INDEXABLE: "false", CSP_ENFORCE: "true" };
 const stagingBuild = spawnSync("pnpm", ["--filter", "@resumepilot/web", "build"], {
   cwd: root, env: staging, stdio: "inherit",
 });
 assert.equal(stagingBuild.status, 0, "Staging web build failed");
 await verifySite(staging, false);
-console.log("Production guards, public metadata, sitemap, sample availability and staging noindex passed.");
+console.log("Production guards, public metadata, sitemap, sample availability, staging noindex, security headers and both CSP modes passed.");

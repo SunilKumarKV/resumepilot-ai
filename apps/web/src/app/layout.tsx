@@ -4,6 +4,7 @@ import { InitialLoadSplash, splashInit } from "../components/initial-load-splash
 import { MotionProvider } from "../components/motion-provider";
 import { motionInit } from "../lib/motion";
 import { themeColors, themeInit } from "../lib/theme";
+import { headers } from "next/headers";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
@@ -28,10 +29,11 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  const nonce = (await headers()).get("x-resumepilot-nonce") ?? undefined;
   return (
     <html lang="en" className={GeistSans.variable} suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: themeInit + motionInit + splashInit }} /></head>
+      <head><script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInit + motionInit + splashInit }} /></head>
       <body className="bg-canvas font-sans text-ink antialiased"><InitialLoadSplash /><FeedbackProvider />{children}<MotionProvider /></body>
     </html>
   );

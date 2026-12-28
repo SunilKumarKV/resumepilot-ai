@@ -1,5 +1,8 @@
-export function JsonLd({ data }: { data: Record<string, unknown> }) {
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{
+import { headers } from "next/headers";
+
+export async function JsonLd({ data }: { data: Record<string, unknown> }) {
+  const nonce = (await headers()).get("x-resumepilot-nonce") ?? undefined;
+  return <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{
     __html: JSON.stringify(data).replace(/</g, "\\u003c"),
   }} />;
 }
