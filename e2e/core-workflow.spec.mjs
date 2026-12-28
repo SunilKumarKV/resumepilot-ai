@@ -88,7 +88,7 @@ test("resume review, recommendations, comparison, and private saved report", asy
     resumeId = saved.id;
 
     await page.getByRole("button", { name: `Preview ${filename}`, exact: true }).click();
-    await expect(page.getByText(/No resume text is sent to an external provider/)).toBeVisible();
+    await expect(page.getByRole("region", { name: "Resume analysis" }).getByText(/^Test mode\. Resume analysis runs locally\./)).toBeVisible();
     const accepted = page.waitForResponse((response) => /\/analysis\/jobs$/.test(response.url()) && response.request().method() === "POST");
     await page.getByRole("button", { name: "Analyze Resume", exact: true }).click();
     const enqueue = await accepted;

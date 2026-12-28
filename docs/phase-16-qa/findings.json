@@ -14,6 +14,20 @@
   {
     "slug": "home",
     "colorScheme": "light",
+    "width": 768,
+    "screenshot": "768-light-0-home.jpg",
+    "horizontalOverflow": 0,
+    "outside": [],
+    "clipped": [],
+    "missingAlt": [],
+    "smallTargets": [
+      "a (FAQ)"
+    ],
+    "axe": []
+  },
+  {
+    "slug": "home",
+    "colorScheme": "light",
     "width": 1280,
     "screenshot": "1280-light-0-home.jpg",
     "horizontalOverflow": 0,
@@ -38,24 +52,25 @@
     "axe": []
   },
   {
-    "slug": "home",
+    "slug": "login",
     "colorScheme": "light",
-    "width": 768,
-    "screenshot": "768-light-0-home.jpg",
+    "width": 375,
+    "screenshot": "375-light-1-login.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
     "smallTargets": [
-      "a (FAQ)"
+      "a (Forgot password?)",
+      "a (Create an account)"
     ],
     "axe": []
   },
   {
     "slug": "login",
     "colorScheme": "light",
-    "width": 375,
-    "screenshot": "375-light-1-login.jpg",
+    "width": 768,
+    "screenshot": "768-light-1-login.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -88,25 +103,24 @@
     "axe": []
   },
   {
-    "slug": "login",
+    "slug": "register",
     "colorScheme": "light",
-    "width": 768,
-    "screenshot": "768-light-1-login.jpg",
+    "width": 375,
+    "screenshot": "375-light-2-register.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
     "smallTargets": [
-      "a (Forgot password?)",
-      "a (Create an account)"
+      "a (Sign in)"
     ],
     "axe": []
   },
   {
     "slug": "register",
     "colorScheme": "light",
-    "width": 375,
-    "screenshot": "375-light-2-register.jpg",
+    "width": 768,
+    "screenshot": "768-light-2-register.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -138,24 +152,26 @@
     "axe": []
   },
   {
-    "slug": "register",
+    "slug": "privacy",
     "colorScheme": "light",
-    "width": 768,
-    "screenshot": "768-light-2-register.jpg",
+    "width": 375,
+    "screenshot": "375-light-3-privacy.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
     "smallTargets": [
-      "a (Sign in)"
+      "a (AI inputs and resume data guide)",
+      "a (account settings)",
+      "a (contact page)"
     ],
     "axe": []
   },
   {
     "slug": "privacy",
     "colorScheme": "light",
-    "width": 375,
-    "screenshot": "375-light-3-privacy.jpg",
+    "width": 768,
+    "screenshot": "768-light-3-privacy.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -188,17 +204,16 @@
     "axe": []
   },
   {
-    "slug": "privacy",
+    "slug": "terms",
     "colorScheme": "light",
-    "width": 768,
-    "screenshot": "768-light-3-privacy.jpg",
+    "width": 375,
+    "screenshot": "375-light-4-terms.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
     "smallTargets": [
-      "a (AI inputs and resume data guide)",
-      "a (account settings)",
+      "a (Privacy)",
       "a (contact page)"
     ],
     "axe": []
@@ -206,8 +221,8 @@
   {
     "slug": "terms",
     "colorScheme": "light",
-    "width": 375,
-    "screenshot": "375-light-4-terms.jpg",
+    "width": 768,
+    "screenshot": "768-light-4-terms.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -238,25 +253,22 @@
     "axe": []
   },
   {
-    "slug": "terms",
+    "slug": "contact",
     "colorScheme": "light",
-    "width": 768,
-    "screenshot": "768-light-4-terms.jpg",
+    "width": 375,
+    "screenshot": "375-light-5-contact.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
-    "smallTargets": [
-      "a (Privacy)",
-      "a (contact page)"
-    ],
+    "smallTargets": [],
     "axe": []
   },
   {
     "slug": "contact",
     "colorScheme": "light",
-    "width": 375,
-    "screenshot": "375-light-5-contact.jpg",
+    "width": 768,
+    "screenshot": "768-light-5-contact.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -282,22 +294,28 @@
     "axe": []
   },
   {
-    "slug": "contact",
+    "slug": "sample-comparison",
     "colorScheme": "light",
-    "width": 768,
-    "screenshot": "768-light-5-contact.jpg",
+    "width": 375,
+    "screenshot": "375-light-6-sample-comparison.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
-    "smallTargets": [],
+    "smallTargets": [
+      "a (Open the sample resume PDF)",
+      "button (Required skills: 50% covered)",
+      "button (Preferred skills: 50% covered)",
+      "summary (How to fix this)",
+      "summary (How to fix this)"
+    ],
     "axe": []
   },
   {
     "slug": "sample-comparison",
     "colorScheme": "light",
-    "width": 375,
-    "screenshot": "375-light-6-sample-comparison.jpg",
+    "width": 768,
+    "screenshot": "768-light-6-sample-comparison.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -348,24 +366,6 @@
     "axe": []
   },
   {
-    "slug": "sample-comparison",
-    "colorScheme": "light",
-    "width": 768,
-    "screenshot": "768-light-6-sample-comparison.jpg",
-    "horizontalOverflow": 0,
-    "outside": [],
-    "clipped": [],
-    "missingAlt": [],
-    "smallTargets": [
-      "a (Open the sample resume PDF)",
-      "button (Required skills: 50% covered)",
-      "button (Preferred skills: 50% covered)",
-      "summary (How to fix this)",
-      "summary (How to fix this)"
-    ],
-    "axe": []
-  },
-  {
     "slug": "dashboard",
     "colorScheme": "light",
     "width": 375,
@@ -382,6 +382,28 @@
       "a (Complete profile)",
       "a (Run first comparison)",
       "a (Try a guided sample comparison)",
+      "a (Synthetic QA resume.pdf)"
+    ],
+    "axe": []
+  },
+  {
+    "slug": "dashboard",
+    "colorScheme": "light",
+    "width": 768,
+    "screenshot": "768-light-0-dashboard.jpg",
+    "horizontalOverflow": 0,
+    "outside": [],
+    "clipped": [],
+    "missingAlt": [],
+    "smallTargets": [
+      "a (Uploaded resumes)",
+      "a (Saved comparisons)",
+      "a (Live applications)",
+      "a (Practice applications)",
+      "a (Complete profile)",
+      "a (Run first comparison)",
+      "a (Try a guided sample comparison)",
+      "a (Open Applications)",
       "a (Synthetic QA resume.pdf)"
     ],
     "axe": []
@@ -413,32 +435,30 @@
     "axe": []
   },
   {
-    "slug": "dashboard",
+    "slug": "resumes",
     "colorScheme": "light",
-    "width": 768,
-    "screenshot": "768-light-0-dashboard.jpg",
+    "width": 375,
+    "screenshot": "375-light-1-resumes.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
     "smallTargets": [
-      "a (Uploaded resumes)",
-      "a (Saved comparisons)",
-      "a (Live applications)",
-      "a (Practice applications)",
-      "a (Complete profile)",
-      "a (Run first comparison)",
-      "a (Try a guided sample comparison)",
-      "a (Open Applications)",
-      "a (Synthetic QA resume.pdf)"
+      "a (Dashboard)",
+      "a (Compare a resume and job)",
+      "a (Recommendations)",
+      "a (Open resume editor)",
+      "a (Cover letters)",
+      "a (What we store)",
+      "input"
     ],
     "axe": []
   },
   {
     "slug": "resumes",
     "colorScheme": "light",
-    "width": 375,
-    "screenshot": "375-light-1-resumes.jpg",
+    "width": 768,
+    "screenshot": "768-light-1-resumes.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -487,10 +507,10 @@
     "axe": []
   },
   {
-    "slug": "resumes",
+    "slug": "resumes-selected-resume",
     "colorScheme": "light",
-    "width": 768,
-    "screenshot": "768-light-1-resumes.jpg",
+    "width": 375,
+    "screenshot": "375-light-2-resumes-selected-resume.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -502,15 +522,27 @@
       "a (Open resume editor)",
       "a (Cover letters)",
       "a (What we store)",
-      "input"
+      "input",
+      "a (Upload a revised resume)",
+      "a (AI data use)",
+      "button (Add entry to Skills)",
+      "button (Add entry to Education)",
+      "button (Edit Campus timetable app)",
+      "button (Remove Campus timetable app)",
+      "button (Coach Campus timetable app)",
+      "button (Start Project Coach)",
+      "button (Add entry to Projects)",
+      "button (Add entry to Internships)",
+      "button (Add entry to Work experience)",
+      "button (Add entry to Certifications)"
     ],
     "axe": []
   },
   {
     "slug": "resumes-selected-resume",
     "colorScheme": "light",
-    "width": 375,
-    "screenshot": "375-light-2-resumes-selected-resume.jpg",
+    "width": 768,
+    "screenshot": "768-light-2-resumes-selected-resume.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -588,42 +620,36 @@
     "axe": []
   },
   {
-    "slug": "resumes-selected-resume",
+    "slug": "resume-editor-selected-resume",
     "colorScheme": "light",
-    "width": 768,
-    "screenshot": "768-light-2-resumes-selected-resume.jpg",
+    "width": 375,
+    "screenshot": "375-light-3-resume-editor-selected-resume.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
     "smallTargets": [
       "a (Dashboard)",
-      "a (Compare a resume and job)",
-      "a (Recommendations)",
-      "a (Open resume editor)",
-      "a (Cover letters)",
-      "a (What we store)",
-      "input",
-      "a (Upload a revised resume)",
-      "a (AI data use)",
-      "button (Add entry to Skills)",
-      "button (Add entry to Education)",
-      "button (Edit Campus timetable app)",
-      "button (Remove Campus timetable app)",
-      "button (Coach Campus timetable app)",
-      "button (Start Project Coach)",
-      "button (Add entry to Projects)",
-      "button (Add entry to Internships)",
-      "button (Add entry to Work experience)",
-      "button (Add entry to Certifications)"
+      "a (Jump to live preview)",
+      "a (Download resume PDF)",
+      "a (Download resume DOCX)",
+      "summary#builder-section-skills (Skills (0))",
+      "summary#builder-section-education (Education (0))",
+      "summary#builder-section-projects (Projects (1))",
+      "summary (Add a measured achievement)",
+      "summary#builder-section-internships (Internships (0))",
+      "summary#builder-section-workExperience (Work experience (0))",
+      "summary#builder-section-certifications (Certifications (0))",
+      "a (Synthetic QA resume.pdf)",
+      "a (Compare resume versions)"
     ],
     "axe": []
   },
   {
     "slug": "resume-editor-selected-resume",
     "colorScheme": "light",
-    "width": 375,
-    "screenshot": "375-light-3-resume-editor-selected-resume.jpg",
+    "width": 768,
+    "screenshot": "768-light-3-resume-editor-selected-resume.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -706,32 +732,6 @@
     "axe": []
   },
   {
-    "slug": "resume-editor-selected-resume",
-    "colorScheme": "light",
-    "width": 768,
-    "screenshot": "768-light-3-resume-editor-selected-resume.jpg",
-    "horizontalOverflow": 0,
-    "outside": [],
-    "clipped": [],
-    "missingAlt": [],
-    "smallTargets": [
-      "a (Dashboard)",
-      "a (Jump to live preview)",
-      "a (Download resume PDF)",
-      "a (Download resume DOCX)",
-      "summary#builder-section-skills (Skills (0))",
-      "summary#builder-section-education (Education (0))",
-      "summary#builder-section-projects (Projects (1))",
-      "summary (Add a measured achievement)",
-      "summary#builder-section-internships (Internships (0))",
-      "summary#builder-section-workExperience (Work experience (0))",
-      "summary#builder-section-certifications (Certifications (0))",
-      "a (Synthetic QA resume.pdf)",
-      "a (Compare resume versions)"
-    ],
-    "axe": []
-  },
-  {
     "slug": "jobs",
     "colorScheme": "light",
     "width": 375,
@@ -743,7 +743,8 @@
     "smallTargets": [
       "a (Dashboard)",
       "a (Browse live jobs)",
-      "a (Compare a resume and job)"
+      "a (Compare a resume and job)",
+      "button (Browse sample roles)"
     ],
     "axe": []
   },
@@ -759,7 +760,8 @@
     "smallTargets": [
       "a (Dashboard)",
       "a (Browse live jobs)",
-      "a (Compare a resume and job)"
+      "a (Compare a resume and job)",
+      "button (Browse sample roles)"
     ],
     "axe": []
   },
@@ -799,6 +801,7 @@
       "input",
       "button (Submit for review)",
       "button (Add a job)",
+      "button (Browse sample roles)",
       "button (Paste a description)"
     ],
     "axe": []
@@ -816,6 +819,29 @@
       "a (Dashboard)",
       "a (Browse live jobs)",
       "a (Compare a resume and job)",
+      "button (Browse sample roles)",
+      "input",
+      "input",
+      "input",
+      "a (AI data use)",
+      "summary (Additional reviewed requirements)"
+    ],
+    "axe": []
+  },
+  {
+    "slug": "jobs-add-a-job",
+    "colorScheme": "light",
+    "width": 768,
+    "screenshot": "768-light-5-jobs-add-a-job.jpg",
+    "horizontalOverflow": 0,
+    "outside": [],
+    "clipped": [],
+    "missingAlt": [],
+    "smallTargets": [
+      "a (Dashboard)",
+      "a (Browse live jobs)",
+      "a (Compare a resume and job)",
+      "button (Browse sample roles)",
       "input",
       "input",
       "input",
@@ -860,6 +886,7 @@
       "input",
       "button (Submit for review)",
       "button (Add a job)",
+      "button (Browse sample roles)",
       "button#_r_0_-tab-0 (Paste description)",
       "input",
       "input",
@@ -875,27 +902,6 @@
       "button (Save job description)",
       "button (Close editor)",
       "button (Paste a description)"
-    ],
-    "axe": []
-  },
-  {
-    "slug": "jobs-add-a-job",
-    "colorScheme": "light",
-    "width": 768,
-    "screenshot": "768-light-5-jobs-add-a-job.jpg",
-    "horizontalOverflow": 0,
-    "outside": [],
-    "clipped": [],
-    "missingAlt": [],
-    "smallTargets": [
-      "a (Dashboard)",
-      "a (Browse live jobs)",
-      "a (Compare a resume and job)",
-      "input",
-      "input",
-      "input",
-      "a (AI data use)",
-      "summary (Additional reviewed requirements)"
     ],
     "axe": []
   },
@@ -1010,9 +1016,8 @@
       "a (Compare Versions)",
       "a (Compare jobs and tailor resumes)",
       "a (Prepare an application)",
-      "select#compare-resume (Select a resumeSynthetic QA resume.pdf · Dec 28, 2026, 1:23 PM)",
-      "select#compare-job (Select a job)",
-      "a (Add a job description)"
+      "select#compare-resume (Select a resumeSynthetic QA resume.pdf · Dec 28, 2026, 1:31 PM)",
+      "select#compare-job (Select a jobData Analyst InternIT Support AssociateJunior DeveloperQA )"
     ],
     "axe": []
   },
@@ -1058,8 +1063,7 @@
       "button (Search workspace)",
       "a (Dashboard)",
       "select#practice-resume (Select a reviewed resumeSynthetic QA resume.pdf)",
-      "select#practice-job (Select a job)",
-      "a (Add a job description)",
+      "select#practice-job (Select a jobData Analyst InternIT Support AssociateJunior DeveloperQA )",
       "select#mock-mode (MixedTechnicalHRBehavioral)"
     ],
     "axe": []
@@ -1069,6 +1073,35 @@
     "colorScheme": "light",
     "width": 375,
     "screenshot": "375-light-9-career.jpg",
+    "horizontalOverflow": 0,
+    "outside": [],
+    "clipped": [],
+    "missingAlt": [],
+    "smallTargets": [
+      "a (Dashboard)"
+    ],
+    "axe": []
+  },
+  {
+    "slug": "applications",
+    "colorScheme": "light",
+    "width": 375,
+    "screenshot": "375-light-10-applications.jpg",
+    "horizontalOverflow": 0,
+    "outside": [],
+    "clipped": [],
+    "missingAlt": [],
+    "smallTargets": [
+      "a (Dashboard)",
+      "a (Browse Jobs)"
+    ],
+    "axe": []
+  },
+  {
+    "slug": "career",
+    "colorScheme": "light",
+    "width": 768,
+    "screenshot": "768-light-9-career.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -1092,7 +1125,7 @@
       "button (Search workspace)",
       "a (Dashboard)",
       "input#career-role-new",
-      "select#career-job-new (No linked job)",
+      "select#career-job-new (No linked jobData Analyst InternIT Support AssociateJunior DeveloperQA)",
       "input#career-date-new",
       "input#career-minutes-new",
       "button (Create goal)",
@@ -1104,24 +1137,27 @@
     "axe": []
   },
   {
-    "slug": "career",
+    "slug": "placement",
     "colorScheme": "light",
-    "width": 768,
-    "screenshot": "768-light-9-career.jpg",
+    "width": 375,
+    "screenshot": "375-light-11-placement.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
     "smallTargets": [
-      "a (Dashboard)"
+      "a (Dashboard)",
+      "input",
+      "a (Live recommendations)",
+      "a (Job alerts)"
     ],
     "axe": []
   },
   {
     "slug": "applications",
     "colorScheme": "light",
-    "width": 375,
-    "screenshot": "375-light-10-applications.jpg",
+    "width": 768,
+    "screenshot": "768-light-10-applications.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -1153,25 +1189,24 @@
     "axe": []
   },
   {
-    "slug": "applications",
+    "slug": "notifications",
     "colorScheme": "light",
-    "width": 768,
-    "screenshot": "768-light-10-applications.jpg",
+    "width": 375,
+    "screenshot": "375-light-12-notifications.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
     "smallTargets": [
-      "a (Dashboard)",
-      "a (Browse Jobs)"
+      "a (Dashboard)"
     ],
     "axe": []
   },
   {
     "slug": "placement",
     "colorScheme": "light",
-    "width": 375,
-    "screenshot": "375-light-11-placement.jpg",
+    "width": 768,
+    "screenshot": "768-light-11-placement.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -1181,6 +1216,24 @@
       "input",
       "a (Live recommendations)",
       "a (Job alerts)"
+    ],
+    "axe": []
+  },
+  {
+    "slug": "settings",
+    "colorScheme": "light",
+    "width": 375,
+    "screenshot": "375-light-13-settings.jpg",
+    "horizontalOverflow": 0,
+    "outside": [],
+    "clipped": [],
+    "missingAlt": [],
+    "smallTargets": [
+      "a (Dashboard)",
+      "a (Account)",
+      "a (Notifications)",
+      "a (Billing)",
+      "a (Feedback)"
     ],
     "axe": []
   },
@@ -1219,27 +1272,10 @@
     "axe": []
   },
   {
-    "slug": "placement",
-    "colorScheme": "light",
-    "width": 768,
-    "screenshot": "768-light-11-placement.jpg",
-    "horizontalOverflow": 0,
-    "outside": [],
-    "clipped": [],
-    "missingAlt": [],
-    "smallTargets": [
-      "a (Dashboard)",
-      "input",
-      "a (Live recommendations)",
-      "a (Job alerts)"
-    ],
-    "axe": []
-  },
-  {
     "slug": "notifications",
     "colorScheme": "light",
-    "width": 375,
-    "screenshot": "375-light-12-notifications.jpg",
+    "width": 768,
+    "screenshot": "768-light-12-notifications.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -1267,24 +1303,28 @@
     "axe": []
   },
   {
-    "slug": "notifications",
+    "slug": "settings-settings-billing",
     "colorScheme": "light",
-    "width": 768,
-    "screenshot": "768-light-12-notifications.jpg",
+    "width": 375,
+    "screenshot": "375-light-14-settings-settings-billing.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
     "smallTargets": [
-      "a (Dashboard)"
+      "a (Dashboard)",
+      "a (Account)",
+      "a (Notifications)",
+      "a (Billing)",
+      "a (Feedback)"
     ],
     "axe": []
   },
   {
     "slug": "settings",
     "colorScheme": "light",
-    "width": 375,
-    "screenshot": "375-light-13-settings.jpg",
+    "width": 768,
+    "screenshot": "768-light-13-settings.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -1335,38 +1375,17 @@
     "axe": []
   },
   {
-    "slug": "settings",
-    "colorScheme": "light",
-    "width": 768,
-    "screenshot": "768-light-13-settings.jpg",
-    "horizontalOverflow": 0,
-    "outside": [],
-    "clipped": [],
-    "missingAlt": [],
-    "smallTargets": [
-      "a (Dashboard)",
-      "a (Account)",
-      "a (Notifications)",
-      "a (Billing)",
-      "a (Feedback)"
-    ],
-    "axe": []
-  },
-  {
-    "slug": "settings-settings-billing",
+    "slug": "admin",
     "colorScheme": "light",
     "width": 375,
-    "screenshot": "375-light-14-settings-settings-billing.jpg",
+    "screenshot": "375-light-15-admin.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
     "smallTargets": [
       "a (Dashboard)",
-      "a (Account)",
-      "a (Notifications)",
-      "a (Billing)",
-      "a (Feedback)"
+      "input"
     ],
     "axe": []
   },
@@ -1385,21 +1404,6 @@
       "a (Notifications)",
       "a (Billing)",
       "a (Feedback)"
-    ],
-    "axe": []
-  },
-  {
-    "slug": "admin",
-    "colorScheme": "light",
-    "width": 375,
-    "screenshot": "375-light-15-admin.jpg",
-    "horizontalOverflow": 0,
-    "outside": [],
-    "clipped": [],
-    "missingAlt": [],
-    "smallTargets": [
-      "a (Dashboard)",
-      "input"
     ],
     "axe": []
   },
@@ -1473,6 +1477,12 @@
       "button (Apply filters)",
       "select (Choose a reasonPolicy violationSecurity reviewResolved reviewAdministr)",
       "button (Suspend)",
+      "select (Choose a reasonPolicy violationSecurity reviewResolved reviewAdministr)",
+      "button (Suspend)",
+      "select (Choose a reasonPolicy violationSecurity reviewResolved reviewAdministr)",
+      "button (Suspend)",
+      "select (Choose a reasonPolicy violationSecurity reviewResolved reviewAdministr)",
+      "button (Suspend)",
       "select (All statesOpenIn ReviewResolved)",
       "button (Pause feedback)",
       "select (greenhouseleverashbysmartrecruitersrecruiteecareer_page)",
@@ -1481,20 +1491,6 @@
       "button (Add disabled board)",
       "button (Refresh status)",
       "input"
-    ],
-    "axe": []
-  },
-  {
-    "slug": "home",
-    "colorScheme": "dark",
-    "width": 768,
-    "screenshot": "768-dark-0-home.jpg",
-    "horizontalOverflow": 0,
-    "outside": [],
-    "clipped": [],
-    "missingAlt": [],
-    "smallTargets": [
-      "a (FAQ)"
     ],
     "axe": []
   },
@@ -1527,6 +1523,20 @@
   {
     "slug": "home",
     "colorScheme": "dark",
+    "width": 768,
+    "screenshot": "768-dark-0-home.jpg",
+    "horizontalOverflow": 0,
+    "outside": [],
+    "clipped": [],
+    "missingAlt": [],
+    "smallTargets": [
+      "a (FAQ)"
+    ],
+    "axe": []
+  },
+  {
+    "slug": "home",
+    "colorScheme": "dark",
     "width": 375,
     "screenshot": "375-dark-0-home.jpg",
     "horizontalOverflow": 0,
@@ -1534,21 +1544,6 @@
     "clipped": [],
     "missingAlt": [],
     "smallTargets": [],
-    "axe": []
-  },
-  {
-    "slug": "login",
-    "colorScheme": "dark",
-    "width": 768,
-    "screenshot": "768-dark-1-login.jpg",
-    "horizontalOverflow": 0,
-    "outside": [],
-    "clipped": [],
-    "missingAlt": [],
-    "smallTargets": [
-      "a (Forgot password?)",
-      "a (Create an account)"
-    ],
     "axe": []
   },
   {
@@ -1588,30 +1583,17 @@
     "axe": []
   },
   {
-    "slug": "register",
+    "slug": "login",
     "colorScheme": "dark",
     "width": 768,
-    "screenshot": "768-dark-2-register.jpg",
+    "screenshot": "768-dark-1-login.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
     "smallTargets": [
-      "a (Sign in)"
-    ],
-    "axe": []
-  },
-  {
-    "slug": "register",
-    "colorScheme": "dark",
-    "width": 375,
-    "screenshot": "375-dark-2-register.jpg",
-    "horizontalOverflow": 0,
-    "outside": [],
-    "clipped": [],
-    "missingAlt": [],
-    "smallTargets": [
-      "a (Sign in)"
+      "a (Forgot password?)",
+      "a (Create an account)"
     ],
     "axe": []
   },
@@ -1637,34 +1619,30 @@
     "axe": []
   },
   {
-    "slug": "privacy",
+    "slug": "register",
     "colorScheme": "dark",
-    "width": 768,
-    "screenshot": "768-dark-3-privacy.jpg",
+    "width": 375,
+    "screenshot": "375-dark-2-register.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
     "smallTargets": [
-      "a (AI inputs and resume data guide)",
-      "a (account settings)",
-      "a (contact page)"
+      "a (Sign in)"
     ],
     "axe": []
   },
   {
-    "slug": "privacy",
+    "slug": "register",
     "colorScheme": "dark",
-    "width": 375,
-    "screenshot": "375-dark-3-privacy.jpg",
+    "width": 768,
+    "screenshot": "768-dark-2-register.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
     "smallTargets": [
-      "a (AI inputs and resume data guide)",
-      "a (account settings)",
-      "a (contact page)"
+      "a (Sign in)"
     ],
     "axe": []
   },
@@ -1689,16 +1667,33 @@
     "axe": []
   },
   {
-    "slug": "terms",
+    "slug": "privacy",
     "colorScheme": "dark",
-    "width": 768,
-    "screenshot": "768-dark-4-terms.jpg",
+    "width": 375,
+    "screenshot": "375-dark-3-privacy.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
     "smallTargets": [
-      "a (Privacy)",
+      "a (AI inputs and resume data guide)",
+      "a (account settings)",
+      "a (contact page)"
+    ],
+    "axe": []
+  },
+  {
+    "slug": "privacy",
+    "colorScheme": "dark",
+    "width": 768,
+    "screenshot": "768-dark-3-privacy.jpg",
+    "horizontalOverflow": 0,
+    "outside": [],
+    "clipped": [],
+    "missingAlt": [],
+    "smallTargets": [
+      "a (AI inputs and resume data guide)",
+      "a (account settings)",
       "a (contact page)"
     ],
     "axe": []
@@ -1738,15 +1733,18 @@
     "axe": []
   },
   {
-    "slug": "contact",
+    "slug": "terms",
     "colorScheme": "dark",
     "width": 768,
-    "screenshot": "768-dark-5-contact.jpg",
+    "screenshot": "768-dark-4-terms.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
-    "smallTargets": [],
+    "smallTargets": [
+      "a (Privacy)",
+      "a (contact page)"
+    ],
     "axe": []
   },
   {
@@ -1779,21 +1777,15 @@
     "axe": []
   },
   {
-    "slug": "sample-comparison",
+    "slug": "contact",
     "colorScheme": "dark",
     "width": 768,
-    "screenshot": "768-dark-6-sample-comparison.jpg",
+    "screenshot": "768-dark-5-contact.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
-    "smallTargets": [
-      "a (Open the sample resume PDF)",
-      "button (Required skills: 50% covered)",
-      "button (Preferred skills: 50% covered)",
-      "summary (How to fix this)",
-      "summary (How to fix this)"
-    ],
+    "smallTargets": [],
     "axe": []
   },
   {
@@ -1851,24 +1843,20 @@
     "axe": []
   },
   {
-    "slug": "dashboard",
+    "slug": "sample-comparison",
     "colorScheme": "dark",
     "width": 768,
-    "screenshot": "768-dark-0-dashboard.jpg",
+    "screenshot": "768-dark-6-sample-comparison.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
     "smallTargets": [
-      "a (Uploaded resumes)",
-      "a (Saved comparisons)",
-      "a (Live applications)",
-      "a (Practice applications)",
-      "a (Complete profile)",
-      "a (Run first comparison)",
-      "a (Try a guided sample comparison)",
-      "a (Open Applications)",
-      "a (Synthetic QA resume.pdf)"
+      "a (Open the sample resume PDF)",
+      "button (Required skills: 50% covered)",
+      "button (Preferred skills: 50% covered)",
+      "summary (How to fix this)",
+      "summary (How to fix this)"
     ],
     "axe": []
   },
@@ -1889,6 +1877,28 @@
       "a (Complete profile)",
       "a (Run first comparison)",
       "a (Try a guided sample comparison)",
+      "a (Synthetic QA resume.pdf)"
+    ],
+    "axe": []
+  },
+  {
+    "slug": "dashboard",
+    "colorScheme": "dark",
+    "width": 768,
+    "screenshot": "768-dark-0-dashboard.jpg",
+    "horizontalOverflow": 0,
+    "outside": [],
+    "clipped": [],
+    "missingAlt": [],
+    "smallTargets": [
+      "a (Uploaded resumes)",
+      "a (Saved comparisons)",
+      "a (Live applications)",
+      "a (Practice applications)",
+      "a (Complete profile)",
+      "a (Run first comparison)",
+      "a (Try a guided sample comparison)",
+      "a (Open Applications)",
       "a (Synthetic QA resume.pdf)"
     ],
     "axe": []
@@ -2107,6 +2117,58 @@
   {
     "slug": "resume-editor-selected-resume",
     "colorScheme": "dark",
+    "width": 375,
+    "screenshot": "375-dark-3-resume-editor-selected-resume.jpg",
+    "horizontalOverflow": 0,
+    "outside": [],
+    "clipped": [],
+    "missingAlt": [],
+    "smallTargets": [
+      "a (Dashboard)",
+      "a (Jump to live preview)",
+      "a (Download resume PDF)",
+      "a (Download resume DOCX)",
+      "summary#builder-section-skills (Skills (0))",
+      "summary#builder-section-education (Education (0))",
+      "summary#builder-section-projects (Projects (1))",
+      "summary (Add a measured achievement)",
+      "summary#builder-section-internships (Internships (0))",
+      "summary#builder-section-workExperience (Work experience (0))",
+      "summary#builder-section-certifications (Certifications (0))",
+      "a (Synthetic QA resume.pdf)",
+      "a (Compare resume versions)"
+    ],
+    "axe": []
+  },
+  {
+    "slug": "resume-editor-selected-resume",
+    "colorScheme": "dark",
+    "width": 768,
+    "screenshot": "768-dark-3-resume-editor-selected-resume.jpg",
+    "horizontalOverflow": 0,
+    "outside": [],
+    "clipped": [],
+    "missingAlt": [],
+    "smallTargets": [
+      "a (Dashboard)",
+      "a (Jump to live preview)",
+      "a (Download resume PDF)",
+      "a (Download resume DOCX)",
+      "summary#builder-section-skills (Skills (0))",
+      "summary#builder-section-education (Education (0))",
+      "summary#builder-section-projects (Projects (1))",
+      "summary (Add a measured achievement)",
+      "summary#builder-section-internships (Internships (0))",
+      "summary#builder-section-workExperience (Work experience (0))",
+      "summary#builder-section-certifications (Certifications (0))",
+      "a (Synthetic QA resume.pdf)",
+      "a (Compare resume versions)"
+    ],
+    "axe": []
+  },
+  {
+    "slug": "resume-editor-selected-resume",
+    "colorScheme": "dark",
     "width": 1280,
     "screenshot": "1280-dark-3-resume-editor-selected-resume.jpg",
     "horizontalOverflow": 0,
@@ -2165,58 +2227,6 @@
     "axe": []
   },
   {
-    "slug": "resume-editor-selected-resume",
-    "colorScheme": "dark",
-    "width": 375,
-    "screenshot": "375-dark-3-resume-editor-selected-resume.jpg",
-    "horizontalOverflow": 0,
-    "outside": [],
-    "clipped": [],
-    "missingAlt": [],
-    "smallTargets": [
-      "a (Dashboard)",
-      "a (Jump to live preview)",
-      "a (Download resume PDF)",
-      "a (Download resume DOCX)",
-      "summary#builder-section-skills (Skills (0))",
-      "summary#builder-section-education (Education (0))",
-      "summary#builder-section-projects (Projects (1))",
-      "summary (Add a measured achievement)",
-      "summary#builder-section-internships (Internships (0))",
-      "summary#builder-section-workExperience (Work experience (0))",
-      "summary#builder-section-certifications (Certifications (0))",
-      "a (Synthetic QA resume.pdf)",
-      "a (Compare resume versions)"
-    ],
-    "axe": []
-  },
-  {
-    "slug": "resume-editor-selected-resume",
-    "colorScheme": "dark",
-    "width": 768,
-    "screenshot": "768-dark-3-resume-editor-selected-resume.jpg",
-    "horizontalOverflow": 0,
-    "outside": [],
-    "clipped": [],
-    "missingAlt": [],
-    "smallTargets": [
-      "a (Dashboard)",
-      "a (Jump to live preview)",
-      "a (Download resume PDF)",
-      "a (Download resume DOCX)",
-      "summary#builder-section-skills (Skills (0))",
-      "summary#builder-section-education (Education (0))",
-      "summary#builder-section-projects (Projects (1))",
-      "summary (Add a measured achievement)",
-      "summary#builder-section-internships (Internships (0))",
-      "summary#builder-section-workExperience (Work experience (0))",
-      "summary#builder-section-certifications (Certifications (0))",
-      "a (Synthetic QA resume.pdf)",
-      "a (Compare resume versions)"
-    ],
-    "axe": []
-  },
-  {
     "slug": "jobs",
     "colorScheme": "dark",
     "width": 375,
@@ -2228,7 +2238,8 @@
     "smallTargets": [
       "a (Dashboard)",
       "a (Browse live jobs)",
-      "a (Compare a resume and job)"
+      "a (Compare a resume and job)",
+      "button (Browse sample roles)"
     ],
     "axe": []
   },
@@ -2244,7 +2255,8 @@
     "smallTargets": [
       "a (Dashboard)",
       "a (Browse live jobs)",
-      "a (Compare a resume and job)"
+      "a (Compare a resume and job)",
+      "button (Browse sample roles)"
     ],
     "axe": []
   },
@@ -2284,6 +2296,7 @@
       "input",
       "button (Submit for review)",
       "button (Add a job)",
+      "button (Browse sample roles)",
       "button (Paste a description)"
     ],
     "axe": []
@@ -2301,6 +2314,7 @@
       "a (Dashboard)",
       "a (Browse live jobs)",
       "a (Compare a resume and job)",
+      "button (Browse sample roles)",
       "input",
       "input",
       "input",
@@ -2322,6 +2336,7 @@
       "a (Dashboard)",
       "a (Browse live jobs)",
       "a (Compare a resume and job)",
+      "button (Browse sample roles)",
       "input",
       "input",
       "input",
@@ -2366,6 +2381,7 @@
       "input",
       "button (Submit for review)",
       "button (Add a job)",
+      "button (Browse sample roles)",
       "button#_r_0_-tab-0 (Paste description)",
       "input",
       "input",
@@ -2480,6 +2496,20 @@
     "axe": []
   },
   {
+    "slug": "interview-practice",
+    "colorScheme": "dark",
+    "width": 375,
+    "screenshot": "375-dark-8-interview-practice.jpg",
+    "horizontalOverflow": 0,
+    "outside": [],
+    "clipped": [],
+    "missingAlt": [],
+    "smallTargets": [
+      "a (Dashboard)"
+    ],
+    "axe": []
+  },
+  {
     "slug": "compare",
     "colorScheme": "dark",
     "width": 1280,
@@ -2495,17 +2525,16 @@
       "a (Compare Versions)",
       "a (Compare jobs and tailor resumes)",
       "a (Prepare an application)",
-      "select#compare-resume (Select a resumeSynthetic QA resume.pdf · Dec 28, 2026, 1:23 PM)",
-      "select#compare-job (Select a job)",
-      "a (Add a job description)"
+      "select#compare-resume (Select a resumeSynthetic QA resume.pdf · Dec 28, 2026, 1:31 PM)",
+      "select#compare-job (Select a jobData Analyst InternIT Support AssociateJunior DeveloperQA )"
     ],
     "axe": []
   },
   {
     "slug": "interview-practice",
     "colorScheme": "dark",
-    "width": 375,
-    "screenshot": "375-dark-8-interview-practice.jpg",
+    "width": 768,
+    "screenshot": "768-dark-8-interview-practice.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -2516,10 +2545,10 @@
     "axe": []
   },
   {
-    "slug": "interview-practice",
+    "slug": "career",
     "colorScheme": "dark",
-    "width": 768,
-    "screenshot": "768-dark-8-interview-practice.jpg",
+    "width": 375,
+    "screenshot": "375-dark-9-career.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -2543,23 +2572,23 @@
       "button (Search workspace)",
       "a (Dashboard)",
       "select#practice-resume (Select a reviewed resumeSynthetic QA resume.pdf)",
-      "select#practice-job (Select a job)",
-      "a (Add a job description)",
+      "select#practice-job (Select a jobData Analyst InternIT Support AssociateJunior DeveloperQA )",
       "select#mock-mode (MixedTechnicalHRBehavioral)"
     ],
     "axe": []
   },
   {
-    "slug": "career",
+    "slug": "applications",
     "colorScheme": "dark",
     "width": 375,
-    "screenshot": "375-dark-9-career.jpg",
+    "screenshot": "375-dark-10-applications.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
     "smallTargets": [
-      "a (Dashboard)"
+      "a (Dashboard)",
+      "a (Browse Jobs)"
     ],
     "axe": []
   },
@@ -2591,7 +2620,7 @@
       "button (Search workspace)",
       "a (Dashboard)",
       "input#career-role-new",
-      "select#career-job-new (No linked job)",
+      "select#career-job-new (No linked jobData Analyst InternIT Support AssociateJunior DeveloperQA)",
       "input#career-date-new",
       "input#career-minutes-new",
       "button (Create goal)",
@@ -2599,21 +2628,6 @@
       "button (Generate learning plans)",
       "button (Open career conversations)",
       "button (Choose progression inputs)"
-    ],
-    "axe": []
-  },
-  {
-    "slug": "applications",
-    "colorScheme": "dark",
-    "width": 375,
-    "screenshot": "375-dark-10-applications.jpg",
-    "horizontalOverflow": 0,
-    "outside": [],
-    "clipped": [],
-    "missingAlt": [],
-    "smallTargets": [
-      "a (Dashboard)",
-      "a (Browse Jobs)"
     ],
     "axe": []
   },
@@ -2629,6 +2643,23 @@
     "smallTargets": [
       "a (Dashboard)",
       "a (Browse Jobs)"
+    ],
+    "axe": []
+  },
+  {
+    "slug": "placement",
+    "colorScheme": "dark",
+    "width": 375,
+    "screenshot": "375-dark-11-placement.jpg",
+    "horizontalOverflow": 0,
+    "outside": [],
+    "clipped": [],
+    "missingAlt": [],
+    "smallTargets": [
+      "a (Dashboard)",
+      "input",
+      "a (Live recommendations)",
+      "a (Job alerts)"
     ],
     "axe": []
   },
@@ -2653,19 +2684,16 @@
     "axe": []
   },
   {
-    "slug": "placement",
+    "slug": "notifications",
     "colorScheme": "dark",
     "width": 375,
-    "screenshot": "375-dark-11-placement.jpg",
+    "screenshot": "375-dark-12-notifications.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
     "smallTargets": [
-      "a (Dashboard)",
-      "input",
-      "a (Live recommendations)",
-      "a (Job alerts)"
+      "a (Dashboard)"
     ],
     "axe": []
   },
@@ -2723,8 +2751,8 @@
   {
     "slug": "notifications",
     "colorScheme": "dark",
-    "width": 375,
-    "screenshot": "375-dark-12-notifications.jpg",
+    "width": 768,
+    "screenshot": "768-dark-12-notifications.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -2735,16 +2763,20 @@
     "axe": []
   },
   {
-    "slug": "notifications",
+    "slug": "settings",
     "colorScheme": "dark",
-    "width": 768,
-    "screenshot": "768-dark-12-notifications.jpg",
+    "width": 375,
+    "screenshot": "375-dark-13-settings.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
     "smallTargets": [
-      "a (Dashboard)"
+      "a (Dashboard)",
+      "a (Account)",
+      "a (Notifications)",
+      "a (Billing)",
+      "a (Feedback)"
     ],
     "axe": []
   },
@@ -2768,8 +2800,8 @@
   {
     "slug": "settings",
     "colorScheme": "dark",
-    "width": 375,
-    "screenshot": "375-dark-13-settings.jpg",
+    "width": 768,
+    "screenshot": "768-dark-13-settings.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -2784,10 +2816,10 @@
     "axe": []
   },
   {
-    "slug": "settings",
+    "slug": "settings-settings-billing",
     "colorScheme": "dark",
-    "width": 768,
-    "screenshot": "768-dark-13-settings.jpg",
+    "width": 375,
+    "screenshot": "375-dark-14-settings-settings-billing.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -2840,8 +2872,8 @@
   {
     "slug": "settings-settings-billing",
     "colorScheme": "dark",
-    "width": 375,
-    "screenshot": "375-dark-14-settings-settings-billing.jpg",
+    "width": 768,
+    "screenshot": "768-dark-14-settings-settings-billing.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
@@ -2856,20 +2888,17 @@
     "axe": []
   },
   {
-    "slug": "settings-settings-billing",
+    "slug": "admin",
     "colorScheme": "dark",
-    "width": 768,
-    "screenshot": "768-dark-14-settings-settings-billing.jpg",
+    "width": 375,
+    "screenshot": "375-dark-15-admin.jpg",
     "horizontalOverflow": 0,
     "outside": [],
     "clipped": [],
     "missingAlt": [],
     "smallTargets": [
       "a (Dashboard)",
-      "a (Account)",
-      "a (Notifications)",
-      "a (Billing)",
-      "a (Feedback)"
+      "input"
     ],
     "axe": []
   },
@@ -2912,21 +2941,6 @@
   {
     "slug": "admin",
     "colorScheme": "dark",
-    "width": 375,
-    "screenshot": "375-dark-15-admin.jpg",
-    "horizontalOverflow": 0,
-    "outside": [],
-    "clipped": [],
-    "missingAlt": [],
-    "smallTargets": [
-      "a (Dashboard)",
-      "input"
-    ],
-    "axe": []
-  },
-  {
-    "slug": "admin",
-    "colorScheme": "dark",
     "width": 768,
     "screenshot": "768-dark-15-admin.jpg",
     "horizontalOverflow": 0,
@@ -2956,6 +2970,14 @@
       "input",
       "select (All recorded activityresume analysisproject coachinterview practiceres)",
       "button (Apply filters)",
+      "select (Choose a reasonPolicy violationSecurity reviewResolved reviewAdministr)",
+      "button (Suspend)",
+      "select (Choose a reasonPolicy violationSecurity reviewResolved reviewAdministr)",
+      "button (Suspend)",
+      "select (Choose a reasonPolicy violationSecurity reviewResolved reviewAdministr)",
+      "button (Suspend)",
+      "select (Choose a reasonPolicy violationSecurity reviewResolved reviewAdministr)",
+      "button (Suspend)",
       "select (Choose a reasonPolicy violationSecurity reviewResolved reviewAdministr)",
       "button (Suspend)",
       "select (All statesOpenIn ReviewResolved)",

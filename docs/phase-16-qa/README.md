@@ -13,7 +13,7 @@ sweep found duplicate landmark labels on Sample comparison. The skills
 breakdown now has a distinct label from the gap groups.
 
 On the 84 comparable phone and tablet states, the count of elements
-reported below 44 px dropped from 954 to 344. Remaining findings include
+reported below 44 px dropped from 954 to 348. Remaining findings include
 inline links, compact standalone links, checkbox inputs, chart controls
 and editor actions. The report measures element bounds and does not infer
 the effective tap area of associated labels or adjacent targets. See
