@@ -1,3 +1,4 @@
+import { PublicFooter } from "../components/public-information";
 import { Reveal } from "../components/reveal";
 import { SkipLink } from "../components/skip-link";
 import { ArrowUpRight, BriefcaseBusiness, Check, Columns2, FileCheck, ListChecks, Upload } from "lucide-react";
@@ -143,7 +144,7 @@ export default function Home() {
           </div>
         </Reveal>
       </main>
-      <footer className="mx-auto max-w-[82rem] px-4 py-6 sm:px-10"><Brand /></footer>
+      <PublicFooter />
     </div>
   );
 }
