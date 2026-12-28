@@ -4,6 +4,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 
+if (process.env.NODE_ENV === "production" && process.env.ALLOW_FIXTURES_IN_PRODUCTION !== "true") {
+  throw new Error("Refusing browser fixtures in production mode without ALLOW_FIXTURES_IN_PRODUCTION=true.");
+}
+
 const apiOrigin = "http://127.0.0.1:44009";
 const localOrigin = "http://localhost:33009";
 const stagingOrigin = process.env.E2E_BASE_URL;
