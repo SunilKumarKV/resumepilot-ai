@@ -21,7 +21,7 @@ export class Billing {
   readonly gateways: BillingGateways;
   constructor(@Inject(DatabaseService) private readonly db: DatabaseService,
     @Inject(Allowance) private readonly allowance: Allowance,
-    @Inject(API_ENVIRONMENT) env: Environment) {
+    @Inject(API_ENVIRONMENT) private readonly env: Environment) {
     this.gateways = new BillingGateways(env);
   }
 
@@ -34,11 +34,11 @@ export class Billing {
       this.db.billingPayment.findMany({ where: { subscription: { userId } }, select: safePayments,
         orderBy: [{ occurredAt: "desc" }, { id: "desc" }], take: 30 }),
     ]);
-    const offers = this.gateways.offers().map(({ provider, interval, amount, currency, totalCount }) => ({
+    const offers = (this.env.NODE_ENV === "production" ? [] : this.gateways.offers()).map(({ provider, interval, amount, currency, totalCount }) => ({
       provider, interval, amount, currency, totalCount: provider === "razorpay" ? totalCount ?? (interval === "month" ? 12 : 3) : null,
     }));
     return { ...allowance, offers, payments, subscriptions: subscriptions.map(({ checkoutUrl, externalId, checkoutId, slot, ...row }) => ({
-      ...row, checkoutUrl: slot && row.state === "pending" ? checkoutUrl : null,
+      ...row, checkoutUrl: this.env.NODE_ENV !== "production" && slot && row.state === "pending" ? checkoutUrl : null,
       canCancel: Boolean(slot && (externalId || (row.provider === "stripe" && checkoutId)) && this.gateways.accepts(row.provider) && !terminal.includes(row.state)),
       blocksCheckout: Boolean(slot && (!terminal.includes(row.state) || (row.paidThrough && row.paidThrough > new Date()))),
     })) };

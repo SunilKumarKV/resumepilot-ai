@@ -22,7 +22,7 @@ export function createAccountMail(env: Environment): AccountMail {
     });
     return { async send(message) { await transport.sendMail({ from: env.SMTP_FROM, ...message }); } };
   }
-  if (driver === "disabled") return { async send() {} };
+  if (driver === "disabled" || driver === "off") return { async send() {} };
 
   // Log delivery metadata only. The actual message goes into a private local
   // mailbox, since printing a working recovery URL would expose a credential.

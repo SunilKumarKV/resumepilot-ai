@@ -33,7 +33,7 @@ const environmentSchema = z
           Number(bits) <= (protocol === 4 ? 32 : 128)));
       }), "Expected comma-separated ingress CIDRs or addresses"),
     TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(8).default(0),
-    MAIL_DRIVER: z.enum(["disabled", "console", "smtp"]).optional(),
+    MAIL_DRIVER: z.enum(["disabled", "off", "console", "smtp"]).optional(),
     MAIL_OUTBOX_DIR: z.string().trim().min(1).optional(),
     SMTP_HOST: z.string().trim().min(1).optional(),
     SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
@@ -117,6 +117,32 @@ export function loadEnvironment(): Environment {
       issue.path.join("."),
     );
     throw new Error(`Invalid API environment: ${fields.join(", ")}`);
+  }
+  if (result.data.NODE_ENV === "production") {
+    const env = result.data;
+    const missing: string[] = [];
+    if (!process.env.WEB_ORIGIN) missing.push("WEB_ORIGIN");
+    const publicUrl = URL.canParse(process.env.PUBLIC_SITE_URL ?? "") ? new URL(process.env.PUBLIC_SITE_URL!) : null;
+    if (!publicUrl || publicUrl.protocol !== "https:" || publicUrl.href !== `${publicUrl.origin}/`) missing.push("PUBLIC_SITE_URL");
+    if ((process.env.SESSION_SECRET?.trim().length ?? 0) < 32) missing.push("SESSION_SECRET");
+    if (!process.env.AI_PROVIDER) missing.push("AI_PROVIDER");
+    if (!process.env.JOB_EMBEDDINGS) missing.push("JOB_EMBEDDINGS");
+    if ((env.AI_PROVIDER === "gemini" || env.JOB_EMBEDDINGS === "gemini") && !env.GEMINI_API_KEY) missing.push("GEMINI_API_KEY");
+    if (env.JOB_EMBEDDINGS === "fake" && process.env.ALLOW_FAKE_EMBEDDINGS_IN_PRODUCTION !== "true") {
+      missing.push("ALLOW_FAKE_EMBEDDINGS_IN_PRODUCTION");
+    }
+    if (env.MAIL_DRIVER !== "smtp" && !(env.MAIL_DRIVER === "off" && process.env.ALLOW_NO_EMAIL_IN_PRODUCTION === "true")) {
+      missing.push("MAIL_DRIVER", "ALLOW_NO_EMAIL_IN_PRODUCTION");
+    }
+    if (!process.env.BILLING_MODE) missing.push("BILLING_MODE");
+    if (env.BILLING_MODE === "sandbox" && process.env.ALLOW_SANDBOX_BILLING_IN_PRODUCTION !== "true") {
+      missing.push("ALLOW_SANDBOX_BILLING_IN_PRODUCTION");
+    }
+    if (missing.length) throw new Error(`Invalid API environment: ${missing.join(", ")}`);
+    const logger = new Logger("Environment");
+    if (env.JOB_EMBEDDINGS === "fake") logger.warn("Test embeddings are explicitly enabled in production.");
+    if (env.BILLING_MODE === "sandbox") logger.warn("Sandbox billing is explicitly enabled in production.");
+    if (env.MAIL_DRIVER === "off") logger.warn("Email delivery is explicitly disabled in production.");
   }
   if (result.data.NODE_ENV === "production" && result.data.AI_PROVIDER === "fake") {
     new Logger("Environment").warn("Test AI mode is explicitly enabled in production.");

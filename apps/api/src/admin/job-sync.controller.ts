@@ -59,6 +59,28 @@ export class JobSyncController {
     }));
   }
 
+  @Get("readiness")
+  @Header("Cache-Control", "private, no-store")
+  async readiness() {
+    const env = process.env;
+    const sources = await this.sources();
+    const enabled = sources.filter((source) => source.enabled).map(({ source }) => source);
+    const lastSuccess = await this.db.jobSyncRun.findFirst({
+      where: { provider: { in: enabled }, outcome: "complete" },
+      orderBy: { completedAt: "desc" }, select: { completedAt: true },
+    });
+    return {
+      "AI provider": env.AI_PROVIDER === "gemini" && Boolean(env.GEMINI_API_KEY?.trim()),
+      Embeddings: env.JOB_EMBEDDINGS === "gemini" && Boolean(env.GEMINI_API_KEY?.trim()),
+      Mail: env.MAIL_DRIVER === "smtp" && Boolean(env.SMTP_HOST && env.SMTP_FROM),
+      "Billing mode": false,
+      "Job sync enabled": enabled.length > 0,
+      "Last successful job sync": Boolean(lastSuccess),
+      "Public site URL": /^https:\/\//.test(env.PUBLIC_SITE_URL ?? ""),
+      "Indexing enabled": env.WEB_INDEXABLE === "true",
+    };
+  }
+
   @Get("health")
   @Header("Cache-Control", "private, no-store")
   async health() {
