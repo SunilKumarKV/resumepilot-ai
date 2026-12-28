@@ -1,6 +1,9 @@
+import { publicMetadata } from "../../../site-config";
 import Link from "next/link";
 import { PublicInformation, publicOperator } from "../../components/public-information";
 import { linkClass } from "../../components/form-feedback";
+
+export const metadata = publicMetadata("/privacy", "Privacy", "Learn what ResumePilot AI stores and how to manage your account data.");
 
 export default function PrivacyPage() {
   const { name } = publicOperator();

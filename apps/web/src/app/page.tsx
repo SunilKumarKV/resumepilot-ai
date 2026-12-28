@@ -1,32 +1,21 @@
-import { PublicFooter } from "../components/public-information";
+import { PublicFooter, publicOperator } from "../components/public-information";
 import { Reveal } from "../components/reveal";
 import { SkipLink } from "../components/skip-link";
 import { ArrowUpRight, BriefcaseBusiness, Check, Columns2, FileCheck, ListChecks, Upload } from "lucide-react";
-import type { Metadata } from "next";
 import Link from "next/link";
 import { ThemeToggle } from "../components/theme-toggle";
 import { buttonStyles } from "../components/ui/styles";
 import { Brand } from "../components/brand";
 import { JsonLd } from "../components/json-ld";
 import { LandingPreview } from "./landing-preview";
-import { publicSite, showSampleContent, siteDescription, siteName } from "../../site-config";
+import { publicMetadata, publicSite, showSampleContent, siteDescription, siteName } from "../../site-config";
 
-const { indexable, origin } = publicSite();
+const { origin } = publicSite();
 const title = "Know what to improve before you apply";
 
-export const metadata: Metadata = {
+export const metadata = {
+  ...publicMetadata("/", title, siteDescription),
   title: { absolute: `${siteName} | Resume analysis and job matching` },
-  description: siteDescription,
-  robots: { index: indexable, follow: indexable },
-  alternates: indexable && origin ? { canonical: `${origin}/` } : undefined,
-  openGraph: {
-    type: "website", siteName, title: `${title} | ${siteName}`, description: siteDescription,
-    url: indexable && origin ? `${origin}/` : undefined, images: ["/opengraph-image/dark"],
-  },
-  twitter: {
-    card: "summary_large_image", title: `${title} | ${siteName}`, description: siteDescription,
-    images: ["/opengraph-image/light"],
-  },
 };
 
 const features = [
@@ -52,17 +41,17 @@ const questions = [
 ];
 
 export default function Home() {
+  const operator = publicOperator();
   return (
     <div className="bg-canvas">
       <SkipLink />
       <JsonLd data={{
         "@context": "https://schema.org",
-        "@type": "WebApplication",
+        "@type": "WebSite",
         name: siteName,
         description: siteDescription,
         url: origin ? `${origin}/` : undefined,
-        applicationCategory: "EducationalApplication",
-        operatingSystem: "Any",
+        ...(operator.name && { publisher: { "@type": "Organization", name: operator.name } }),
       }} />
       <header className="sticky top-0 z-30 border-b glass-surface">
         <div className="mx-auto flex max-w-[82rem] flex-wrap items-center justify-between gap-2 px-3 py-3 sm:px-10">

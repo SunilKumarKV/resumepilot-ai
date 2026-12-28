@@ -12,13 +12,12 @@ import example from "./sample-result.json";
 
 const title = "Sample resume comparison";
 const description = "See how ResumePilot compares a synthetic MCA resume with a practice job description.";
-const { origin, indexable } = publicSite();
+const { origin } = publicSite();
 const url = origin ? `${origin}/sample-comparison` : undefined;
 
 export const metadata: Metadata = {
   title, description,
-  robots: { index: indexable, follow: indexable },
-  alternates: indexable && url ? { canonical: url } : undefined,
+  robots: { index: false, follow: false },
   openGraph: { type: "website", title, description, siteName, url, images: ["/opengraph-image/dark"] },
   twitter: { card: "summary_large_image", title, description, images: ["/opengraph-image/light"] },
 };

@@ -1,5 +1,8 @@
+import { publicMetadata } from "../../../site-config";
 import { PublicInformation, publicOperator } from "../../components/public-information";
 import { linkClass } from "../../components/form-feedback";
+
+export const metadata = publicMetadata("/contact", "Contact", "Find contact information for ResumePilot AI support and privacy questions.");
 
 export default function ContactPage() {
   const { name, address, email } = publicOperator();

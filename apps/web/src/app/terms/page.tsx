@@ -1,6 +1,9 @@
+import { publicMetadata } from "../../../site-config";
 import Link from "next/link";
 import { PublicInformation, publicOperator } from "../../components/public-information";
 import { linkClass } from "../../components/form-feedback";
+
+export const metadata = publicMetadata("/terms", "Terms", "Read about ResumePilot AI guidance and how it presents third-party job listings.");
 
 export default function TermsPage() {
   const { name } = publicOperator();

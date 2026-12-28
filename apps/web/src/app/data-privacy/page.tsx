@@ -1,9 +1,9 @@
+import { publicMetadata } from "../../../site-config";
 import { LoadingCrossfade } from "../../components/loading-crossfade";
 import { Reveal } from "../../components/reveal";
-import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata: Metadata = { title: "Resume data and privacy", robots: { index: false, follow: false } };
+export const metadata = publicMetadata("/data-privacy", "Resume data and privacy", "See what ResumePilot stores and which details it sends when you request an AI action.");
 
 export default function DataPrivacyPage() {
   return <main className="mx-auto max-w-3xl space-y-5 p-4 sm:p-6">
