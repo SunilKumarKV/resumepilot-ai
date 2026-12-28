@@ -61,3 +61,16 @@
 - Run `node scripts/verify-production-ready.mjs`. It uses synthetic
   environment settings and loopback HTTP. Provider, SMTP and job-source
   checks that need external services belong in authorized staging.
+
+## Content Security Policy rollout
+
+Leave `CSP_ENFORCE` unset on the first deployment. Open DevTools Console on staging
+and look for CSP report-only violations while testing sign-in, theme changes,
+client navigation, resume uploads and shared links. Inspect the rejected directive
+and origin locally. Avoid copying full URLs or console dumps into tickets, since
+they may include private paths or tokens.
+
+Once the real flows are clear of unexpected violations, set `CSP_ENFORCE=true`
+on staging and repeat the checks before enabling it on the live site. Unset it
+and redeploy to return to report-only mode. Next.js renders nonce-bearing pages
+per request. Avoid caching HTML at the CDN independently of the response headers.
