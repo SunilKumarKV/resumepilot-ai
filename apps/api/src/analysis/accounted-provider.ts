@@ -40,9 +40,11 @@ export async function accountProvider<T>(
     outcome = error instanceof GatewayTimeoutException ? "timeout" : metrics.failure ?? "invalid";
     throw error;
   } finally {
+    const durationMs = Math.max(0, Math.round(performance.now() - started));
+    console.info(JSON.stringify({ event: "ai_call", task, provider, outcome, durationMs, attempts: 1, unsupported: metrics.unsupported }));
     await db.aiProviderAttempt.create({ data: {
       userId, task, provider, model, promptVersion: prompts[task].version, claim: 1, outcome,
-      durationMs: Math.max(0, Math.round(performance.now() - started)),
+      durationMs,
       ...metrics.usage, unsupported: metrics.unsupported,
       estimatedUsd: estimateCost(model, metrics.usage, env.AI_MODEL_RATES_USD),
     } }).catch(() => undefined);

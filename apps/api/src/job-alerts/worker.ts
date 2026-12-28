@@ -17,17 +17,17 @@ export async function serial<T>(db: PrismaClient, run: (tx: Prisma.TransactionCl
   }
 }
 
-export async function matchingIds(tx: Prisma.TransactionClient, userId: string, filters: LiveFilters, now = new Date()) {
+export async function matchingIds(tx: Prisma.TransactionClient, userId: string, filters: LiveFilters, now = new Date(), jobIds?: string[]) {
   const where = await filteredCampusJobs(tx, userId, filters, now);
-  const jobs = await tx.campusJob.findMany({ where, orderBy: { id: "asc" }, select: { id: true } });
+  const jobs = await tx.campusJob.findMany({ where: { ...where, ...(jobIds && { id: { in: jobIds } }), duplicateOfId: null }, orderBy: { id: "asc" }, select: { id: true } });
   return jobs.map(({ id }) => id);
 }
 
-async function checkSearch(db: PrismaClient, id: string, now: Date) {
+async function checkSearch(db: PrismaClient, id: string, now: Date, published?: string[]) {
   return serial(db, async (tx) => {
     const search = await tx.savedJobSearch.findUnique({ where: { id } });
-    if (!search?.frequency || !search.nextCheckAt || search.nextCheckAt > now) return 0;
-    const matches = await matchingIds(tx, search.userId, storedLiveFilters.parse(search.filters), now);
+    if (!search?.frequency || !search.nextCheckAt || (!published && search.nextCheckAt > now)) return 0;
+    const matches = await matchingIds(tx, search.userId, storedLiveFilters.parse(search.filters), now, published);
     const previous = new Set(search.matchedJobIds);
     const newIds = matches.filter((value) => !previous.has(value));
     const { userId } = search;
@@ -43,6 +43,10 @@ async function checkSearch(db: PrismaClient, id: string, now: Date) {
         where: { userId, eventKey, jobId: { in: newIds }, NOT: { searchIds: { has: id } } },
         data: { searchIds: { push: id } },
       });
+    }
+    if (published) {
+      if (newIds.length) await tx.savedJobSearch.update({ where: { id }, data: { matchedJobIds: { push: newIds } } });
+      return added;
     }
     let nextCheckAt = nextDigest(search.nextCheckAt, search.frequency, search.timezone);
     while (nextCheckAt <= now) nextCheckAt = nextDigest(nextCheckAt, search.frequency, search.timezone);
@@ -82,6 +86,14 @@ async function checkDeadlines(db: PrismaClient, userId: string, now: Date) {
     }) : { count: 0 };
     return { deadlines: notifications.count, interviews: notices.count };
   });
+}
+
+export async function alertNewListings(db: PrismaClient, ids: string[], now = new Date()) {
+  if (!ids.length) return 0;
+  const searches = await db.savedJobSearch.findMany({ where: { frequency: { not: null }, nextCheckAt: { not: null } }, select: { id: true } });
+  let added = 0;
+  for (const { id } of searches) added += await checkSearch(db, id, now, ids);
+  return added;
 }
 
 export async function runJobAlerts(db: PrismaClient, now = new Date()) {

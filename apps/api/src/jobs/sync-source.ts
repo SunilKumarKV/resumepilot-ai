@@ -43,7 +43,7 @@ async function checkPage(adapter: JobSourceAdapter, cursor: string | undefined, 
 }
 
 export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter, now = new Date(),
-  options: { minimumIntervalMs?: number; collectCounts?: boolean; force?: boolean } = {}) {
+  options: { minimumIntervalMs?: number; collectCounts?: boolean; force?: boolean; collectChanges?: boolean } = {}) {
   const provider = sourceName.parse(adapter.source);
   const pageTimeoutMs = adapter.pageTimeoutMs ?? 2_000;
   const syncDeadlineMs = adapter.syncDeadlineMs ?? 15_000;
@@ -135,6 +135,8 @@ export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter,
       }
     }
 
+    const publishedIds: string[] = [];
+    const openedIds: string[] = [];
     for (const [externalId, { status, job }] of listings) {
       if (!job) {
         const closed = await tx.campusJob.updateMany({
@@ -147,17 +149,21 @@ export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter,
         postingDate: job.postingDate ?? null, closingDate: job.closingDate ?? null,
         applicationUrl: job.applicationUrl ?? null, lastCheckedAt: now,
         status: status === "closed" || (job.closingDate && job.closingDate < today) ? "closed" as const : "published" as const };
-      if (options.collectCounts) {
-        const previous = await tx.campusJob.findUnique({
+      const previous = options.collectCounts || options.collectChanges ? await tx.campusJob.findUnique({
           where: { provider_externalId: { provider, externalId } }, select: { status: true },
-        });
+      }) : null;
+      if (options.collectCounts) {
         if (fields.status === "published") counts[previous?.status === "published" ? "updated" : "opened"]++;
         else if (previous?.status === "published") counts.closed++;
       }
-      await tx.campusJob.upsert({
+      const saved = await tx.campusJob.upsert({
         where: { provider_externalId: { provider, externalId } },
         create: { provider, externalId, ...fields }, update: fields,
       });
+      if (options.collectChanges && fields.status === "published") {
+        publishedIds.push(saved.id);
+        if (previous?.status !== "published") openedIds.push(saved.id);
+      }
     }
     const expired = await tx.campusJob.updateMany({
       where: { provider, status: "published", closingDate: { lt: today } }, data: { status: "closed" },
@@ -181,6 +187,6 @@ export async function syncJobSource(db: PrismaClient, adapter: JobSourceAdapter,
       await tx.jobSourceCompany.update({ where: { id: companyId }, data: { lastSyncStatus: outcome, lastSyncAt: completedAt } });
     }
     if (options.collectCounts && outcome === "failed") await auditSyncFailure(tx, provider);
-    return result;
+    return { ...result, ...(options.collectChanges && { publishedIds, openedIds }) };
   }, { timeout: transactionTimeoutMs });
 }

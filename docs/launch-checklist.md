@@ -1,0 +1,63 @@
+> The public privacy and terms text needs legal review before launch.
+
+# Launch checklist
+
+## Configure the hosts
+
+- Deployment identity and access. Set `DATABASE_URL`, `WEB_ORIGIN`,
+  `PUBLIC_SITE_URL`, and `SESSION_SECRET`. Confirm API, worker and database
+  isolation between staging and production.
+- Public identity. Set `PUBLIC_OPERATOR_NAME` and `PUBLIC_CONTACT_EMAIL`
+  on the web host. `PUBLIC_OPERATOR_ADDRESS` is optional. Confirm
+  `WEB_INDEXABLE` is disabled on staging and enable it on the public
+  host only after review. Leave `SHOW_SAMPLE_CONTENT` disabled for launch.
+- Email. Configure `MAIL_DRIVER`, `SMTP_HOST`, `SMTP_PORT`,
+  `SMTP_FROM`, and paired `SMTP_USER` and `SMTP_PASSWORD` when required.
+  Test verification and password reset with an authorized staging account.
+- AI and embeddings. Configure `AI_PROVIDER`, `GEMINI_API_KEY`,
+  `GEMINI_MODEL`, `JOB_EMBEDDINGS`, and `JOB_EMBEDDING_MODEL` on
+  the applicable API and worker hosts. Keep the embedding model consistent
+  across sync and indexing. If enabled, provision the vector extension
+  and run the embedding worker. Check the readiness lag after the first sync.
+- Monitoring. Configure `ERROR_MONITOR_URL` for the API and scheduled sync
+  host. Use `NEXT_PUBLIC_ERROR_MONITORING` and the web monitoring
+  endpoint settings for browser events. Confirm delivery with a synthetic
+  error and check that the envelope contains no candidate content.
+- Billing and fixtures. Set `BILLING_MODE` explicitly. Keep production
+  override flags for test providers and fixture commands disabled.
+
+## Enable job sources
+
+1. Record the operator's permission for each company board or career page.
+   Review attribution, link-back and retention conditions and add the
+   approved source in Platform operations.
+2. Verify the Adzuna licence covers the planned display and retention.
+   Configure `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `ADZUNA_COUNTRY`,
+   and `ADZUNA_LICENSE_CONFIRMED` on the sync host. Configure
+   `ADZUNA_KEYWORDS` and `ADZUNA_LOCATION` if using scoped polling.
+3. Turn on only the applicable switches among `ENABLE_ADZUNA_SYNC`,
+   `ENABLE_COMPANY_BOARD_SYNC`, and `ENABLE_CAREER_PAGE_SYNC`.
+   Confirm `JOB_SYNC_MIN_INTERVAL_MINUTES` and
+   `JOB_CLOSED_RETENTION_DAYS` match the approved schedule and retention.
+4. Use **Run now** for an approved source in isolated staging or run
+   `pnpm --filter @resumepilot/api jobs:sync-all` on its configured host.
+   Verify attribution and original apply links, check alerts for a
+   staging subscription, and confirm embedding lag drains.
+5. Repeat the poll and confirm existing listings do not produce duplicate
+   notifications. Confirm failed source events reach the error monitor.
+
+## Verify before publishing
+
+- Configure DNS and verify HTTPS certificates for the public web and API
+  origins. Verify redirects, noindex on staging, and the canonical URLs,
+  robots and sitemap on the public build.
+- Review the privacy and terms drafts with legal counsel. Confirm the
+  operator name, contact, address, data transfers, retention, source
+  permissions, attribution and user rights for the intended jurisdiction.
+- Test backup restoration to a disposable database and verify representative
+  accounts, listings and saved references. Rehearse rollback using the
+  previous release artifact and verify readiness with the migrated schema.
+  Follow the [release operations runbook](release-operations.md).
+- Run `node scripts/verify-production-ready.mjs`. It uses synthetic
+  environment settings and loopback HTTP. Provider, SMTP and job-source
+  checks that need external services belong in authorized staging.

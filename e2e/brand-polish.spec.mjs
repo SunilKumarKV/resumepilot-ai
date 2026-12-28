@@ -4,9 +4,9 @@ test("public metadata serves distinct light and dark social previews", async ({ 
   for (const path of ["/", "/sample-comparison"]) {
     await page.goto(path);
     const images = await page.locator('meta[property="og:image"]').evaluateAll((tags) => tags.map((tag) => new URL(tag.content).pathname));
-    expect(images).toEqual(["/opengraph-image/dark"]);
+    expect(images).toEqual([path === "/" ? "/social-preview.png" : "/opengraph-image/dark"]);
     const twitter = await page.locator('meta[name="twitter:image"]').getAttribute("content");
-    expect(new URL(twitter, page.url()).pathname).toBe("/opengraph-image/light");
+    expect(new URL(twitter, page.url()).pathname).toBe(path === "/" ? "/social-preview.png" : "/opengraph-image/light");
   }
   const previews = await Promise.all(["dark", "light"].map(async (theme) => {
     const response = await page.request.get(`/opengraph-image/${theme}`);

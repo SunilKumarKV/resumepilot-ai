@@ -24,13 +24,18 @@ export function fakeEmbedding(text: string) {
   return vector;
 }
 
+export function embeddingVersion(env: { JOB_EMBEDDINGS?: string; GEMINI_API_KEY?: string; JOB_EMBEDDING_MODEL?: string }) {
+  if (env.JOB_EMBEDDINGS === "fake") return "fake:lexical-synonyms-v1:768";
+  return env.JOB_EMBEDDINGS === "gemini" && env.GEMINI_API_KEY?.trim()
+    ? `gemini:${env.JOB_EMBEDDING_MODEL ?? "gemini-embedding-2"}:768:v1` : null;
+}
+
 @Injectable()
 export class Embeddings {
   readonly version: string | null;
 
   constructor(@Inject(API_ENVIRONMENT) private readonly env: Environment) {
-    this.version = env.JOB_EMBEDDINGS === "fake" ? "fake:lexical-synonyms-v1:768"
-      : env.JOB_EMBEDDINGS === "gemini" && env.GEMINI_API_KEY ? `gemini:${env.JOB_EMBEDDING_MODEL}:768:v1` : null;
+    this.version = embeddingVersion(env);
   }
 
   async embed(text: string): Promise<number[]> {

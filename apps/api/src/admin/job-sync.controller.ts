@@ -1,3 +1,7 @@
+import { sendMonitoring } from "../error-monitor.js";
+import { completeJobSync, type SyncChanges } from "../jobs/after-sync.js";
+import { embeddingsWaiting } from "../semantic/job-index.js";
+import { embeddingVersion } from "../semantic/embeddings.js";
 import {
   Body, ConflictException, Controller, Get, Header, HttpCode, Inject, Param, Post, SetMetadata, UseGuards,
 } from "@nestjs/common";
@@ -77,8 +81,25 @@ export class JobSyncController {
       "Job sync enabled": enabled.length > 0,
       "Last successful job sync": Boolean(lastSuccess && Date.now() - lastSuccess.completedAt.getTime() <= 48 * 3_600_000),
       "Public site URL": /^https:\/\//.test(env.PUBLIC_SITE_URL ?? ""),
+      "Error monitoring configured": URL.canParse(env.ERROR_MONITOR_URL ?? "") && new URL(env.ERROR_MONITOR_URL!).protocol === "https:",
       "Indexing enabled": env.WEB_INDEXABLE === "true",
     };
+  }
+
+  @Get("attribution")
+  @Header("Cache-Control", "private, no-store")
+  async attribution() {
+    return (await this.sources()).filter(({ enabled }) => enabled).map(({ source, label }) => ({
+      source, label, requirements: source.startsWith("Adzuna:")
+        ? "Display the Adzuna attribution link with imported listings and follow the licence terms."
+        : "Show the company source and original posting link. Follow the company permission conditions.",
+    }));
+  }
+
+  @Get("embedding-lag")
+  @Header("Cache-Control", "private, no-store")
+  async embeddingLag() {
+    return { waiting: await embeddingsWaiting(this.db, embeddingVersion(process.env)) };
   }
 
   @Get("health")
@@ -110,9 +131,14 @@ export class JobSyncController {
     const input = validate(z.object({ force: z.boolean().default(false) }).strict(), body);
     const selected = (await this.sources()).find((entry) => entry.source === source && entry.enabled);
     if (!selected) throw new ConflictException("This job source is disabled or unavailable.");
-    void runConfiguredJobSource(this.db, source, selected.adapter, input.force ? 0 : minimumSyncIntervalMs(), undefined, input.force)
-      .then(() => reconcileProviderDuplicates(this.db)).catch(() => {
-        console.error(JSON.stringify({ source, outcome: "reconciliation_failed" }));
+    const changes: SyncChanges = { publishedIds: [], openedIds: [] };
+    void runConfiguredJobSource(this.db, source, selected.adapter, input.force ? 0 : minimumSyncIntervalMs(), undefined, input.force, changes)
+      .then(async () => {
+        await reconcileProviderDuplicates(this.db);
+        await completeJobSync(this.db, changes);
+      }).catch(async () => {
+        console.error(JSON.stringify({ event: "job_sync", source, outcome: "follow_up_failed", errors: 1 }));
+        await sendMonitoring({ service: "resumepilot-api", event: "job_sync_failure", outcome: "failed", stage: "follow_up" });
       });
     return { accepted: true };
   }

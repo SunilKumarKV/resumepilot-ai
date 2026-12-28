@@ -15,6 +15,36 @@ export const published = () => Prisma.sql`j.status = 'published'
   AND (j.closing_date IS NULL OR j.closing_date >= (now() AT TIME ZONE 'UTC')::date)
   AND (j.cell_id IS NOT NULL OR j.provider IS NOT NULL)
   AND (${showPracticeJobs()} OR j.provider IS DISTINCT FROM ${syntheticJobSource})`;
+export async function embeddingsTableExists(db: Pick<Prisma.TransactionClient, "$queryRaw">) {
+  const [row] = await db.$queryRaw<Array<{ ready: boolean }>>`
+    SELECT to_regclass('job_search.embeddings') IS NOT NULL AS ready`;
+  return Boolean(row?.ready);
+}
+
+export async function enqueueJobEmbeddings(db: Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">,
+  model: string, limit: number, jobIds?: string[]) {
+  if (!await embeddingsTableExists(db)) return 0;
+  return db.$executeRaw`
+    INSERT INTO job_search.embeddings (job_id, revision, model)
+    SELECT j.id, ${revision}, ${model}
+    FROM campus_jobs j LEFT JOIN job_search.embeddings e ON e.job_id = j.id
+    WHERE ${published()} ${jobIds ? Prisma.sql`AND j.id IN (${Prisma.join(jobIds.map((id) => Prisma.sql`${id}::uuid`))})` : Prisma.empty}
+      AND (e.job_id IS NULL OR e.revision <> ${revision} OR e.model <> ${model})
+    ORDER BY j.updated_at, j.id LIMIT ${limit}
+    ON CONFLICT (job_id) DO UPDATE SET revision = EXCLUDED.revision, model = EXCLUDED.model,
+      embedding = NULL, attempts = 0, next_attempt = now(), lease_until = NULL, lease_token = NULL, completed_at = NULL
+    WHERE job_search.embeddings.revision <> EXCLUDED.revision OR job_search.embeddings.model <> EXCLUDED.model`;
+}
+
+export async function embeddingsWaiting(db: Pick<Prisma.TransactionClient, "$queryRaw">, model: string | null) {
+  if (!model || !await embeddingsTableExists(db)) return null;
+  const [row] = await db.$queryRaw<Array<{ count: number }>>`
+    SELECT count(*)::int AS count FROM campus_jobs j LEFT JOIN job_search.embeddings e ON e.job_id = j.id
+    WHERE ${published()} AND j.duplicate_of_id IS NULL
+      AND (e.embedding IS NULL OR e.revision <> ${revision} OR e.model <> ${model})`;
+  return row?.count ?? 0;
+}
+
 export const vectorLiteral = (values: number[]) => JSON.stringify(values);
 
 @Injectable()
@@ -27,22 +57,12 @@ export class JobIndex {
 
   async available(tx: Prisma.TransactionClient = this.db) {
     if (!this.provider.version) return false;
-    const [record] = await tx.$queryRaw<Array<{ ready: boolean }>>`
-      SELECT to_regclass('job_search.embeddings') IS NOT NULL AS ready`;
-    return Boolean(record?.ready);
+    return embeddingsTableExists(tx);
   }
 
   async enqueue(limit = 100, jobId?: string) {
-    if (!this.provider.version || !await this.available()) return 0;
-    return this.db.$executeRaw`
-      INSERT INTO job_search.embeddings (job_id, revision, model)
-      SELECT j.id, ${revision}, ${this.provider.version}
-      FROM campus_jobs j LEFT JOIN job_search.embeddings e ON e.job_id = j.id
-      WHERE ${published()} ${jobId ? Prisma.sql`AND j.id = ${jobId}::uuid` : Prisma.empty} AND (e.job_id IS NULL OR e.revision <> ${revision} OR e.model <> ${this.provider.version})
-      ORDER BY j.updated_at, j.id LIMIT ${limit}
-      ON CONFLICT (job_id) DO UPDATE SET revision = EXCLUDED.revision, model = EXCLUDED.model,
-        embedding = NULL, attempts = 0, next_attempt = now(), lease_until = NULL, lease_token = NULL, completed_at = NULL
-      WHERE job_search.embeddings.revision <> EXCLUDED.revision OR job_search.embeddings.model <> EXCLUDED.model`;
+    if (!this.provider.version) return 0;
+    return enqueueJobEmbeddings(this.db, this.provider.version, limit, jobId ? [jobId] : undefined);
   }
 
   async processOne(jobId?: string) {

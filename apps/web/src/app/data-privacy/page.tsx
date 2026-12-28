@@ -1,9 +1,9 @@
+import { publicMetadata } from "../../../site-config";
 import { LoadingCrossfade } from "../../components/loading-crossfade";
 import { Reveal } from "../../components/reveal";
-import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata: Metadata = { title: "Resume data and privacy", robots: { index: false, follow: false } };
+export const metadata = publicMetadata("/data-privacy", "Resume data and privacy", "See what ResumePilot stores and which details it sends when you request an AI action.");
 
 export default function DataPrivacyPage() {
   return <main className="mx-auto max-w-3xl space-y-5 p-4 sm:p-6">
@@ -28,7 +28,7 @@ export default function DataPrivacyPage() {
         <p>Hybrid job search uses the search terms you submit. Role exploration uses your question to find eligible listings and sends selected listing topics to Gemini for guidance.
           If you request semantic relevance, the embedding provider receives only relevant reviewed skill names.
           The job index stores listing embeddings. Resume vectors and private job descriptions stay outside it.</p>
-        <p>Gemini receives these inputs when configured. Test mode works locally. Each approved AI action records its purpose, provider, policy version and time, with no input text in that record. Queued resume analysis also stores model, prompt version, timings, outcomes and available token counts. These operational records do not contain prompts, resume text or provider responses.</p>
+        <p>Gemini receives these inputs when configured. Each approved AI action records its purpose, provider, policy version and time, with no input text in that record. Queued resume analysis also stores model, prompt version, timings, outcomes and available token counts. These operational records do not contain prompts, resume text or provider responses.</p>
       </Reveal>
       <Reveal className="space-y-2">
         <h2 className="text-lg font-semibold">Links and retention</h2>
