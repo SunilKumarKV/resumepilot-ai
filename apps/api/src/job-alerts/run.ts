@@ -15,7 +15,7 @@ if (!process.env.DATABASE_URL) {
     console.log(`Job alerts: ${digests} new matches, ${deadlines} deadline reminders, ${interviews} interview reminders, ${errors} failed checks.`);
     const env = loadEnvironment();
     const driver = env.MAIL_DRIVER ?? (env.NODE_ENV === "development" ? "console" : "disabled");
-    const mailErrors = driver !== "disabled" ? await deliverJobAlertEmails(db, createAccountMail(env), env.WEB_ORIGIN) : 0;
+    const mailErrors = driver !== "disabled" && driver !== "off" ? await deliverJobAlertEmails(db, createAccountMail(env), env.WEB_ORIGIN) : 0;
     if (mailErrors) console.warn("Some job alert emails could not be delivered.");
     if (errors || mailErrors) process.exitCode = 1;
   } catch {

@@ -1,3 +1,4 @@
+import { showSampleContent } from "../../../../site-config";
 import { EmptyState } from "../../../components/ui/empty-state";
 import { TrackApplication } from "../../../components/track-application";
 import type { Metadata } from "next";
@@ -58,7 +59,7 @@ export default async function LiveRecommendationsPage({ searchParams }: {
     <AccountLayout title="Live recommendations" wide>
       <LiveJobsFreshness sync={sync} />
       <p className="text-sm text-ink-muted">Your saved preferences fill the initial search. Changes here apply only to this search.</p>
-      {showPracticeJobs && <Link href="/recommendations?practice=true" className={linkClass}>Practice recommendations</Link>}
+      {showSampleContent() && showPracticeJobs && <Link href="/recommendations?practice=true" className={linkClass}>Practice recommendations</Link>}
       {!resumes.length && <EmptyState message="No reviewed resume is available." action={{ label: "Review a resume", href: "/resumes" }} />}
       {resumes.length > 0 && <form action="/recommendations/live" className="mt-4">
         <label className="font-medium">Reviewed resume

@@ -6,8 +6,8 @@ import type { SourceBatch } from "./source-adapter.js";
 import { syncJobSource } from "./sync-source.js";
 
 const [file] = process.argv.slice(2);
-if (process.env.NODE_ENV === "production" || process.env.JOB_SOURCE_FIXTURES !== "true" || !file || !process.env.DATABASE_URL) {
-  console.error("Fixture ingestion needs JOB_SOURCE_FIXTURES=true, a fixture file, and a non-production database configuration.");
+if ((process.env.NODE_ENV === "production" && process.env.ALLOW_FIXTURES_IN_PRODUCTION !== "true") || process.env.JOB_SOURCE_FIXTURES !== "true" || !file || !process.env.DATABASE_URL) {
+  console.error("Fixture ingestion needs JOB_SOURCE_FIXTURES=true, a fixture file, and an authorized fixture environment. Production mode requires ALLOW_FIXTURES_IN_PRODUCTION=true.");
   process.exitCode = 1;
 } else {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });

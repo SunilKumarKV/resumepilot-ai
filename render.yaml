@@ -15,6 +15,24 @@ services:
         value: gemini
       - key: GEMINI_API_KEY
         sync: false
+      - key: JOB_EMBEDDINGS
+        value: disabled
+      - key: BILLING_MODE
+        value: disabled
+      - key: MAIL_DRIVER
+        value: smtp
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: PUBLIC_SITE_URL
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
       - key: WEB_ORIGIN
         sync: false
       - key: DATABASE_URL

@@ -106,7 +106,7 @@ export function MockSessions({ selected, onSelect }: { selected: string; onSelec
           setOpenFeedback(Boolean(session.feedback));
         }
       } catch (error) {
-        if (!signal.aborted) setError(error instanceof Error ? error.message : "Could not open mock interviews. Try again.");
+        if (!signal.aborted) setError(error instanceof Error ? error.message : "Could not open interview sessions. Try again.");
       }
     }
     void load();
@@ -130,7 +130,7 @@ export function MockSessions({ selected, onSelect }: { selected: string; onSelec
         setSessions((items) => items?.filter(({ id }) => id !== saved.id) ?? null);
         setDeleteOpen(false);
         select("");
-        toast.success("Mock interview deleted.");
+        toast.success("Interview session deleted.");
         return;
       }
       const updated = kind === "evaluate"
@@ -152,13 +152,13 @@ export function MockSessions({ selected, onSelect }: { selected: string; onSelec
   const completed = Boolean(session && session.position === session.totalQuestions);
   const answered = session && position < session.position;
   return <section id="mock-interviews" aria-labelledby="mock-heading" className="mt-8 space-y-4 border-t border-border pt-5">
-    <h2 id="mock-heading" tabIndex={-1} className="text-xl font-semibold">Saved mock interviews</h2>
+    <h2 id="mock-heading" tabIndex={-1} className="text-xl font-semibold">Saved interview sessions</h2>
     {error && <div role="alert" className="space-y-2">
       <p className="text-danger">{error}</p>
       {(!session || !busy) && <button type="button" className={linkClass} onClick={() => { setError(""); setReload((value) => value + 1); }}>Reload saved interviews</button>}
     </div>}
     {!sessions && !error && <p role="status">Loading saved interviews…</p>}
-    {sessions?.length === 0 && <p>Choose a reviewed resume, a job, and a mode above to start a mock interview.</p>}
+    {sessions?.length === 0 && <p>Choose a reviewed resume, a job, and a mode above to start an interview session.</p>}
     {Boolean(sessions?.length) && <div>
       <label htmlFor="saved-mock" className="font-medium">Open a saved interview</label>
       <select id="saved-mock" className={inputClass} value={selected} disabled={Boolean(busy)} onChange={(event) => select(event.target.value)}>
@@ -175,7 +175,7 @@ export function MockSessions({ selected, onSelect }: { selected: string; onSelec
         <button type="button" className="font-medium text-danger hover:underline" disabled={Boolean(busy)} onClick={() => setDeleteOpen(true)}>Delete interview</button>
       </div>
       <div aria-live="polite" className="rounded-ui-control border border-border bg-surface-muted p-4">
-        <p className="text-sm text-ink-muted">Mock question {position + 1} of {session.totalQuestions} · {mockModes[question.kind]} · {question.source.label}</p>
+        <p className="text-sm text-ink-muted">Interview question {position + 1} of {session.totalQuestions} · {mockModes[question.kind]} · {question.source.label}</p>
         <h4 className="mt-1 text-lg font-semibold">{question.question}</h4>
       </div>
       {question && question.resumeEvidence !== undefined && <div className="flex flex-wrap gap-2">
@@ -218,7 +218,7 @@ export function MockSessions({ selected, onSelect }: { selected: string; onSelec
       </div>}
       {openFeedback && session.feedback && <FeedbackPanel feedback={session.feedback} />}
     </div>}
-    <Dialog open={deleteOpen} onOpenChange={setDeleteOpen} dismissible={!busy} title="Delete mock interview?">
+    <Dialog open={deleteOpen} onOpenChange={setDeleteOpen} dismissible={!busy} title="Delete interview session?">
       {deleteOpen && error && <p role="alert" className="text-danger">{error}</p>}
       <p>This removes the saved questions, answers, and feedback.</p>
       <div className="mt-4 flex flex-wrap gap-2">

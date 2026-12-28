@@ -56,10 +56,10 @@ test("starts from Compare, resumes a mixed mock interview, and reviews feedback"
   await page.getByRole("button", { name: "Previous", exact: true }).click();
   await expect(page.getByText("Question 2 of 5")).toBeVisible();
 
-  await page.getByLabel("Mock interview mode").selectOption("mixed");
-  await page.getByRole("button", { name: "Start mock interview" }).click();
-  await expect(page.getByText(/Mock question 1 of 5/)).toBeVisible();
-  const mock = page.getByRole("region", { name: "Saved mock interviews" });
+  await page.getByLabel("Interview session mode").selectOption("mixed");
+  await page.getByRole("button", { name: "Start interview session" }).click();
+  await expect(page.getByText(/Interview question 1 of 5/)).toBeVisible();
+  const mock = page.getByRole("region", { name: "Saved interview sessions" });
   await expect(mock.getByText("Suggested answer points")).toHaveCount(0);
   await mock.getByLabel("Your answer").fill("I tested the room filter against normal and empty input and checked the expected result.");
   await mock.getByRole("button", { name: "Save answer" }).click();
@@ -68,7 +68,7 @@ test("starts from Compare, resumes a mixed mock interview, and reviews feedback"
   await mock.getByRole("button", { name: "Skip question" }).click();
   await expect(mock.getByText("Question skipped.")).toBeVisible();
   await page.reload();
-  await expect(page.getByText(/Mock question 3 of 5/)).toBeVisible();
+  await expect(page.getByText(/Interview question 3 of 5/)).toBeVisible();
   await page.getByRole("button", { name: "Skip question" }).click();
   await page.getByRole("button", { name: "Next question" }).click();
   await page.getByLabel("Your answer").fill("My team needed a timetable. I owned the room filter, checked empty inputs, and documented the results.");

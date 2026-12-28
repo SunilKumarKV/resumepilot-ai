@@ -1,8 +1,9 @@
 import { Reveal } from "../../components/reveal";
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { JsonLd } from "../../components/json-ld";
-import { publicSite, siteName } from "../../../site-config";
+import { publicSite, showSampleContent, siteName } from "../../../site-config";
 import { AccountLayout } from "../../components/account-layout";
 import { MatchResultView, type MatchResult } from "../../components/match-result";
 import { buttonStyles } from "../../components/ui/styles";
@@ -23,6 +24,7 @@ export const metadata: Metadata = {
 };
 
 export default function SampleComparisonPage() {
+  if (!showSampleContent()) notFound();
   return <AccountLayout title={title} publicPage>
     <JsonLd data={{
       "@context": "https://schema.org",

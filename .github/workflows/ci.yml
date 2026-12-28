@@ -12,6 +12,7 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     env:
+      SHOW_SAMPLE_CONTENT: "true"
       AI_PROVIDER: fake
       JOB_EMBEDDINGS: fake
       VERIFY_JOB_VECTOR: "true"
@@ -53,3 +54,16 @@ jobs:
       - run: pnpm test:e2e
       - run: pnpm --filter @resumepilot/web test:a11y
       - run: pnpm --filter @resumepilot/web test:visual
+
+  production-readiness:
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - name: Install pinned pnpm
+        run: npm install --global "$(node -p 'require("./package.json").packageManager')"
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/verify-production-ready.mjs

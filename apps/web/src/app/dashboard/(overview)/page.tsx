@@ -10,6 +10,7 @@ import { RetryPanel } from "../../../components/retry-panel";
 import { AccountLayout } from "../../../components/account-layout";
 import { linkClass } from "../../../components/form-feedback";
 import { dashboardRequest, historyRequest, reportDate } from "../history-api";
+import { showSampleContent } from "../../../../site-config";
 import { OnboardingChecklist } from "./onboarding-checklist";
 import { ApplicationAnalyticsPanel } from "./application-analytics-panel";
 import { Suspense } from "react";
@@ -85,7 +86,7 @@ async function Onboarding({ overview, identity, profile }: {
   const [account, profileResponse] = await Promise.all([identity, profile]);
   if (!overview || !account || !profileResponse?.ok) return null;
   const career: { targetRoles: string[]; experience: string | null } = await profileResponse.json();
-  return <OnboardingChecklist accountId={account.id}
+  return <OnboardingChecklist accountId={account.id} sampleEnabled={showSampleContent()}
     resumeUploaded={overview.counts.resumes > 0} profileComplete={career.targetRoles.length > 0 && career.experience !== null}
     savedAnalysis={overview.counts.savedAnalyses > 0} />;
 }

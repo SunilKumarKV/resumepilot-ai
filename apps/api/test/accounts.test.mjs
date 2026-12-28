@@ -199,7 +199,8 @@ test("invalid input and unexpected or missing Origins are rejected", async (t) =
 
 test("production issues and clears a Secure host-only session cookie", async (t) => {
   const productionOrigin = "https://resume.example.test";
-  const environment = { NODE_ENV: "production", AI_PROVIDER: "disabled", WEB_ORIGIN: productionOrigin };
+  const environment = { NODE_ENV: "production", AI_PROVIDER: "disabled", WEB_ORIGIN: productionOrigin, PUBLIC_SITE_URL: "https://example.test", SESSION_SECRET: "synthetic-test-session-secret-000000", JOB_EMBEDDINGS: "disabled",
+    BILLING_MODE: "disabled", MAIL_DRIVER: "off", ALLOW_NO_EMAIL_IN_PRODUCTION: "true" };
   const originalEnvironment = Object.fromEntries(
     Object.keys(environment).map((key) => [key, process.env[key]]),
   );

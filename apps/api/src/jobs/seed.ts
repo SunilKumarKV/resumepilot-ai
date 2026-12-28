@@ -3,7 +3,10 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client.js";
 import { seedJobCatalog } from "./catalog.seed.js";
 
-if (!showPracticeJobs()) console.log("Practice job seeding is disabled.");
+if (process.env.NODE_ENV === "production" && process.env.ALLOW_FIXTURES_IN_PRODUCTION !== "true") {
+  console.error("Refusing to seed a production-mode database without ALLOW_FIXTURES_IN_PRODUCTION=true.");
+  process.exitCode = 1;
+} else if (!showPracticeJobs()) console.log("Practice job seeding is disabled.");
 else await seed();
 
 async function seed() {

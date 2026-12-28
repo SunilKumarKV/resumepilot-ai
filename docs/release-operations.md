@@ -124,3 +124,42 @@ cannot be read by the previous build, route to a compatible build and
 forward-fix the schema instead of reversing it on live data. Observe readiness
 through the public URL during cutover and verify report and queued-job behavior
 afterward. Verify monitoring delivery with a synthetic event only.
+
+## Production configuration checks
+
+Deploy the API with `DATABASE_URL`, an HTTPS `WEB_ORIGIN` and
+`PUBLIC_SITE_URL`, and a `SESSION_SECRET` of at least 32 characters.
+Sessions continue to use the database-backed opaque session tokens.
+Choose `AI_PROVIDER`, `JOB_EMBEDDINGS`, and `BILLING_MODE` explicitly.
+Gemini requires `GEMINI_API_KEY`. Set staging secrets in the Render
+dashboard. The storage path uses the existing database-backed service.
+
+Set `MAIL_DRIVER=smtp` with `SMTP_HOST` and `SMTP_FROM`. If the SMTP
+server requires authentication, supply both `SMTP_USER` and
+`SMTP_PASSWORD`. An isolated non-email deployment needs
+`MAIL_DRIVER=off` and `ALLOW_NO_EMAIL_IN_PRODUCTION=true`. Password reset
+and email verification depend on delivery.
+
+Keep `ALLOW_FAKE_AI_IN_PRODUCTION`,
+`ALLOW_FAKE_EMBEDDINGS_IN_PRODUCTION`, and
+`ALLOW_SANDBOX_BILLING_IN_PRODUCTION` disabled on the live site. Fake
+billing remains restricted to test mode. Sandbox billing only accepts
+test credentials. Paid checkout is hidden on production-mode deployments.
+The admin **Production readiness** panel reports configuration and recent
+sync status without displaying environment values.
+
+The web production build hides sample content by default. Set
+`SHOW_SAMPLE_CONTENT=true` at build and runtime only on hosts intended to
+show labelled samples. A production API also needs
+`SHOW_PRACTICE_JOBS=true` to expose practice catalog entries. The normal
+CI browser suite explicitly enables sample content to test that path.
+
+Seed, fixture sync and Playwright commands refuse production mode without
+`ALLOW_FIXTURES_IN_PRODUCTION=true`. This override is for disposable
+test databases. The Render API runs migrations on deploy and its cron runs
+the configured source sync.
+
+Run `node scripts/verify-production-ready.mjs` from the repository root.
+It builds with synthetic production settings, checks startup validation
+in child processes, and checks the local web routes and sitemap with
+samples disabled. CI runs this verifier in a non-blocking job.

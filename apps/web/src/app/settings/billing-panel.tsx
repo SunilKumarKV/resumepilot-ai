@@ -85,7 +85,7 @@ export function BillingPanel({ pendingReturn }: { pendingReturn: boolean }) {
           Resets {date(billing.resetsAt)} at 00:00 UTC.</p>
         <ValueMeter label="AI requests remaining" value={billing.remaining} maximum={billing.limit} />
       </div>
-      {(pendingReturn || subscription?.state === "pending") && billing.plan !== "Premium" &&
+      {billing.offers.length > 0 && (pendingReturn || subscription?.state === "pending") && billing.plan !== "Premium" &&
         <p>Checkout pending. Premium is available after the provider confirms payment.</p>}
       {subscription && <p>{providerNames[subscription.provider]} · {subscription.state.replaceAll("_", " ")}
         {subscription.paidThrough && <> · {subscription.state === "active" ? "Paid through / next renewal" : "Premium access through"} {date(subscription.paidThrough)} UTC</>}</p>}
@@ -97,14 +97,14 @@ export function BillingPanel({ pendingReturn }: { pendingReturn: boolean }) {
           Cancel subscription
         </Button>}
       </div>
-      {!subscription?.blocksCheckout && <div className="grid gap-2 sm:grid-cols-2">
+      {(!subscription?.blocksCheckout || billing.offers.length === 0) && <div className="grid gap-2 sm:grid-cols-2">
         {billing.offers.length ? billing.offers.map((offer) => <div key={offer.provider + offer.interval} className="grid gap-2 rounded-lg border border-border p-3">
           <p><strong>{providerNames[offer.provider]}</strong> · {money(offer.amount, offer.currency)} per {offer.interval}</p>
           {offer.totalCount && <p className="text-sm text-ink-muted">Up to {offer.totalCount} billing cycles.</p>}
           <Button variant="secondary" onClick={() => setConfirmation({ offer })}>
             Sandbox {offer.interval === "month" ? "monthly" : "yearly"} checkout
           </Button>
-        </div>) : <p>You can’t start a sandbox checkout right now.</p>}
+        </div>) : <p>Paid plans are not available yet.</p>}
       </div>}
       <h3 className="font-semibold">Payment history</h3>
       {billing.payments.length ? <ul className="grid gap-2">{billing.payments.map((payment) =>
