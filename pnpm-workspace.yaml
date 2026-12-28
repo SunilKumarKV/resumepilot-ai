@@ -6,3 +6,8 @@ allowBuilds:
   prisma: true
   sharp: true
   esbuild: true
+
+# pnpm 11 reads workspace overrides here.
+overrides:
+  '@prisma/config>effect': 3.22.1
+  'prisma>mysql2': 3.25.0
