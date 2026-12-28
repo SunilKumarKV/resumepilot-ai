@@ -76,7 +76,7 @@ function ChangeForm({ mode, value }: { mode: keyof typeof sections; value?: stri
       {mode === "password" && <Field label="New password" error={validation.fields.password} hint="Use at least 12 characters.">
         <PasswordInput id="new-password" name="password" autoComplete="new-password" minLength={12} maxLength={128} required />
       </Field>}
-      <Button type="submit" variant={mode === "remove" ? "danger" : "primary"} loading={pending}>{button}</Button>
+      <Button type="submit" variant={mode === "remove" ? "danger" : isName ? "primary" : "secondary"} loading={pending}>{button}</Button>
     </fieldset>
     {error && <p role="alert" className="text-danger">{error.message}</p>}
   </form>;
@@ -106,6 +106,7 @@ export function SettingsForm({ account }: { account: AccountDetails }) {
         link.href = url;
         link.download = "resumepilot-data.json";
         link.click();
+        toast.success("Data export ready.");
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
     } catch {
@@ -124,13 +125,14 @@ export function SettingsForm({ account }: { account: AccountDetails }) {
     </section>
     <section aria-labelledby="active-sessions">
       <h2 id="active-sessions" className="text-lg font-semibold">Active sessions</h2>
-      <ul className="my-3 space-y-2">
+      {!account.sessions.length && <p className="my-3 text-ink-muted">No active sessions are listed. Refresh this page to check again.</p>}
+      {account.sessions.length > 0 && <ul className="my-3 space-y-2">
         {account.sessions.map((session, index) => <li key={`${session.createdAt}-${index}`} className="rounded-lg border border-border p-3 text-sm">
           <p className="font-semibold">{session.current ? "This session" : "Other session"}</p>
           <p>Started <time dateTime={session.createdAt}>{date.format(new Date(session.createdAt))} UTC</time></p>
           <p>Expires <time dateTime={session.expiresAt}>{date.format(new Date(session.expiresAt))} UTC</time></p>
         </li>)}
-      </ul>
+      </ul>}
       <Button variant="secondary" disabled={Boolean(working) || !account.sessions.some((session) => !session.current)}
         loading={working === "sessions"} onClick={() => void action("sessions")}>Sign out other sessions</Button>
     </section>

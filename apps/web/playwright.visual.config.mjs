@@ -14,7 +14,7 @@ export default defineConfig({
     ...base.use,
     locale: "en-US",
     timezoneId: "UTC",
-    reducedMotion: "reduce",
+    contextOptions: { ...base.use?.contextOptions, reducedMotion: "reduce" },
     deviceScaleFactor: 1,
   },
   projects: [
