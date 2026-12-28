@@ -12,6 +12,7 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     env:
+      SHOW_SAMPLE_CONTENT: "true"
       AI_PROVIDER: fake
       JOB_EMBEDDINGS: fake
       VERIFY_JOB_VECTOR: "true"

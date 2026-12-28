@@ -8,8 +8,8 @@ import { linkClass } from "../../../components/form-feedback";
 import { Illustration } from "../../../components/illustrations/illustration";
 import { Button } from "../../../components/ui/button";
 
-export function OnboardingChecklist({ accountId, resumeUploaded, profileComplete, savedAnalysis }: {
-  accountId: string; resumeUploaded: boolean; profileComplete: boolean; savedAnalysis: boolean;
+export function OnboardingChecklist({ accountId, resumeUploaded, profileComplete, savedAnalysis, sampleEnabled = false }: {
+  accountId: string; resumeUploaded: boolean; profileComplete: boolean; savedAnalysis: boolean; sampleEnabled?: boolean;
 }) {
   const flags = useSyncExternalStore(subscribeOnboarding, () => onboardingSnapshot(accountId), () => 0);
   const items = [
@@ -40,6 +40,6 @@ export function OnboardingChecklist({ accountId, resumeUploaded, profileComplete
       </li>)}
     </ul>
     <p className="text-sm text-ink-muted">The profile step uses a target role and experience level.</p>
-    <Link href="/sample-comparison" className={`${linkClass} mt-2 inline-block text-sm`}>Try a guided sample comparison</Link>
+    {sampleEnabled && <Link href="/sample-comparison" className={`${linkClass} mt-2 inline-block text-sm`}>Try a guided sample comparison</Link>}
   </section>;
 }

@@ -1,7 +1,13 @@
 export const siteName = "ResumePilot AI";
 export const siteDescription = "Analyze your resume, compare it with a job description, and see what to improve before you apply.";
 
-export const publicPages = ["/", "/sample-comparison"] as const;
+export function showSampleContent(env = process.env) {
+  return env.SHOW_SAMPLE_CONTENT === "true" || (env.SHOW_SAMPLE_CONTENT === undefined && env.NODE_ENV !== "production");
+}
+
+export function publicPages() {
+  return showSampleContent() ? ["/", "/sample-comparison"] : ["/"];
+}
 
 export const privateRoutes = [
   "/preparation",

@@ -292,7 +292,7 @@ test("production hides previously seeded practice jobs, copies and fixture impor
     title: "Synthetic discovery fixture", description: "Fixture", status: "published",
     provider: "Synthetic feed", externalId: randomUUID(), requiredSkills: [], preferredSkills: [],
   } });
-  const previous = { NODE_ENV: process.env.NODE_ENV, SHOW_PRACTICE_JOBS: process.env.SHOW_PRACTICE_JOBS };
+  const previous = { NODE_ENV: process.env.NODE_ENV, SHOW_PRACTICE_JOBS: process.env.SHOW_PRACTICE_JOBS, SHOW_SAMPLE_CONTENT: process.env.SHOW_SAMPLE_CONTENT };
   process.env.NODE_ENV = "production";
   delete process.env.SHOW_PRACTICE_JOBS;
   try {
@@ -305,6 +305,7 @@ test("production hides previously seeded practice jobs, copies and fixture impor
     assert.ok(!(await (await request("/jobs", { cookie })).json()).some(({ id }) => id === privateCopyId));
     assert.ok(!(await (await request("/campus-jobs", { cookie })).json()).some(({ id }) => id === synthetic.id));
     assert.deepEqual((await (await request("/live-jobs?q=Synthetic%20discovery%20fixture", { cookie })).json()).listings, []);
+    process.env.SHOW_SAMPLE_CONTENT = "true";
     process.env.SHOW_PRACTICE_JOBS = "true";
     const restored = await request(`/job-catalog/${practice.id}`, { cookie });
     assert.equal(restored.status, 200);

@@ -8,7 +8,7 @@ import { buttonStyles } from "../components/ui/styles";
 import { Brand } from "../components/brand";
 import { JsonLd } from "../components/json-ld";
 import { LandingPreview } from "./landing-preview";
-import { publicSite, siteDescription, siteName } from "../../site-config";
+import { publicSite, showSampleContent, siteDescription, siteName } from "../../site-config";
 
 const { indexable, origin } = publicSite();
 const title = "Know what to improve before you apply";
@@ -42,7 +42,7 @@ const steps = [
 ];
 
 const questions = [
-  { question: "Can I try it without uploading my resume?", answer: "Yes. Open the sample comparison to see a synthetic resume, the job requirements, and the resulting match report without creating an account." },
+  ...(showSampleContent() ? [{ question: "Can I try it without uploading my resume?", answer: "Open the sample comparison to see a precomputed match report without creating an account." }] : []),
   { question: "What does the match score mean?", answer: "It summarizes the evidence in a reviewed resume against one job’s requirements. The breakdown shows what contributed to the score." },
   { question: "What kind of PDF should I upload?", answer: "Use a text-based PDF up to 5 MiB. If yours contains scanned images, export a text-based PDF from the original document." },
   { question: "How do placement cells work?", answer: "Join using your coordinator’s invitation to see published campus jobs. You choose whether to share a saved comparison summary and can revoke access later." },
@@ -87,10 +87,10 @@ export default function Home() {
                 <Link href="/start" prefetch={false} className={buttonStyles({ size: "lg", className: "rounded-full" })}>
                   Analyze your resume <ArrowUpRight aria-hidden="true" className="size-5" />
                 </Link>
-                <Link href="/sample-comparison" prefetch={false} className={buttonStyles({ variant: "secondary", size: "lg", className: "rounded-full" })}>Try a sample</Link>
+                {showSampleContent() && <Link href="/sample-comparison" prefetch={false} className={buttonStyles({ variant: "secondary", size: "lg", className: "rounded-full" })}>Try a sample</Link>}
               </div>
             </div>
-            <LandingPreview />
+            {showSampleContent() && <LandingPreview />}
           </section>
         </div>
 
