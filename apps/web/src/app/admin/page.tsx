@@ -1,3 +1,4 @@
+import { publicSite } from "../../../site-config";
 import type { Metadata } from "next";
 import { AccountLayout } from "../../components/account-layout";
 import { RetryPanel } from "../../components/retry-panel";
@@ -25,7 +26,7 @@ export default async function AdminPage() {
     {access?.status === 403 ? <p>Platform administrator access is required.</p>
       : access?.ok ? <><section className="mb-6 rounded-lg border border-border p-4" aria-labelledby="readiness-heading">
         <h2 id="readiness-heading" className="text-lg font-semibold">Production readiness</h2>
-        {checks ? <ul>{Object.entries(checks).map(([name, ok]) => <li key={name}>{name} · {ok ? "OK" : "Needs attention"}</li>)}</ul>
+        {checks ? <ul>{Object.entries({ ...checks, "Indexing enabled": publicSite().indexable }).map(([name, ok]) => <li key={name}>{name} · {ok ? "OK" : "Needs attention"}</li>)}</ul>
           : <p>Readiness checks are unavailable.</p>}
       </section><AdminWorkspace /><JobSourceCompanies key={companies?.map(({ id }) => id).join(",")} initial={companies} /><CompanySuggestionsQueue initial={suggestions} /><JobSyncStatus initial={syncItems} /></> : <RetryPanel message="Platform access could not be checked." />}
   </AccountLayout>;

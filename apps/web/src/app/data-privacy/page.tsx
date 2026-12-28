@@ -10,7 +10,6 @@ export default function DataPrivacyPage() {
     <Link href="/" className="font-semibold text-link underline">ResumePilot AI</Link>
     <h1 className="text-2xl font-semibold">Resume data and privacy</h1>
     <LoadingCrossfade title="Resume data and privacy" className="space-y-5">
-      <p className="text-sm text-ink-muted">Policy version 2026-12-17.1</p>
       <Reveal className="space-y-2">
         <h2 className="text-lg font-semibold">What ResumePilot stores</h2>
         <p>Uploaded files are scanned when a scanner is configured and parsed in memory. ResumePilot keeps file metadata, extracted text, reviewed fields, builder drafts and saved versions. The original PDF or DOCX bytes are released after processing.</p>
@@ -19,7 +18,7 @@ export default function DataPrivacyPage() {
       <Reveal className="space-y-2">
         <h2 className="text-lg font-semibold">What AI actions send</h2>
         <ul className="list-disc space-y-1 pl-5">
-          <li>Resume analysis sends up to 20,000 characters after filtering common contact details. Other personal details may remain. If you explicitly allow a fallback, the same filtered text may be sent to one other Gemini model after a transient failure or timeout. Fallback disclosure version 2026-12-19.1.</li>
+          <li>Resume analysis sends bounded resume text after filtering common contact details. Other personal details may remain. If you explicitly allow a fallback, the same filtered text may be sent to one other Gemini model after a transient failure or timeout.</li>
           <li>Editorial feedback sends selected excerpts. Project Coach sends the project facts you enter.</li>
           <li>Tailoring and cover letters send selected reviewed facts or excerpts and relevant job requirements.</li>
           <li>Interview practice sends the job title, company, skill requirements and up to 600 characters of the stored job description. It also sends selected projects and bounded reviewed skills, work and internship facts. Common email addresses and phone numbers are filtered before the prompt is built.</li>

@@ -44,7 +44,7 @@ const steps = [
 const questions = [
   ...(showSampleContent() ? [{ question: "Can I try it without uploading my resume?", answer: "Open the sample comparison to see a precomputed match report without creating an account." }] : []),
   { question: "What does the match score mean?", answer: "It summarizes the evidence in a reviewed resume against one job’s requirements. The breakdown shows what contributed to the score." },
-  { question: "What kind of PDF should I upload?", answer: "Use a text-based PDF up to 5 MiB. If yours contains scanned images, export a text-based PDF from the original document." },
+  { question: "What kind of PDF should I upload?", answer: "Use a text-based PDF. If yours contains scanned images, export a text-based PDF from the original document." },
   { question: "How do placement cells work?", answer: "Join using your coordinator’s invitation to see published campus jobs. You choose whether to share a saved comparison summary and can revoke access later." },
 ];
 
