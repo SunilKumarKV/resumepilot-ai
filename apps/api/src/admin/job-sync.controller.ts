@@ -75,7 +75,7 @@ export class JobSyncController {
       Mail: env.MAIL_DRIVER === "smtp" && Boolean(env.SMTP_HOST && env.SMTP_FROM),
       "Billing mode": false,
       "Job sync enabled": enabled.length > 0,
-      "Last successful job sync": Boolean(lastSuccess),
+      "Last successful job sync": Boolean(lastSuccess && Date.now() - lastSuccess.completedAt.getTime() <= 48 * 3_600_000),
       "Public site URL": /^https:\/\//.test(env.PUBLIC_SITE_URL ?? ""),
       "Indexing enabled": env.WEB_INDEXABLE === "true",
     };

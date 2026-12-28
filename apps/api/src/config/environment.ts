@@ -99,9 +99,13 @@ const environmentSchema = z
   .refine(({ NODE_ENV, MAIL_DRIVER }) => NODE_ENV !== "production" || MAIL_DRIVER !== "console", {
     path: ["MAIL_DRIVER"], message: "Development outbox unavailable in production",
   })
-  .refine(({ MAIL_DRIVER, SMTP_HOST, SMTP_FROM, SMTP_USER, SMTP_PASSWORD }) =>
-    MAIL_DRIVER !== "smtp" || Boolean(SMTP_HOST && SMTP_FROM && Boolean(SMTP_USER) === Boolean(SMTP_PASSWORD)), {
-    path: ["SMTP_HOST"], message: "Configure SMTP host, sender, and paired credentials",
+  .superRefine(({ MAIL_DRIVER, SMTP_HOST, SMTP_FROM, SMTP_USER, SMTP_PASSWORD }, context) => {
+    if (MAIL_DRIVER !== "smtp") return;
+    const requireSetting = (name: string) => context.addIssue({ code: "custom", path: [name], message: "Required for SMTP" });
+    if (!SMTP_HOST) requireSetting("SMTP_HOST");
+    if (!SMTP_FROM) requireSetting("SMTP_FROM");
+    if (SMTP_USER && !SMTP_PASSWORD) requireSetting("SMTP_PASSWORD");
+    if (SMTP_PASSWORD && !SMTP_USER) requireSetting("SMTP_USER");
   });
 
 export const API_ENVIRONMENT = Symbol("API_ENVIRONMENT");
