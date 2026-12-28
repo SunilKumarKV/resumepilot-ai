@@ -59,7 +59,7 @@ export function Letters({ options, initial }: { options: NonNullable<Awaited<Ret
             {options.resumes.map(({ id, fileName }) => <option key={id} value={id}>{fileName}</option>)}</Select></Field>
           <Field label="Job"><Select value={job} required onChange={(event) => setJob(event.target.value)}>
             <option value="">Choose a job</option><option value="paste">Paste a job description</option>
-            {(["private", "sample", "campus"] as const).map((source) => <optgroup key={source} label={source}>
+            {(["private", "sample", "campus"] as const).filter((source) => options[source === "private" ? "jobs" : source === "sample" ? "samples" : "campusJobs"].length > 0).map((source) => <optgroup key={source} label={{ private: "Saved jobs", sample: "Sample jobs", campus: "Live jobs" }[source]}>
               {options[source === "private" ? "jobs" : source === "sample" ? "samples" : "campusJobs"].map(({ id, title }) =>
                 <option value={`${source}:${id}`} key={id}>{title}</option>)}
             </optgroup>)}

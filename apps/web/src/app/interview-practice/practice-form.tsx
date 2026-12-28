@@ -189,7 +189,7 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
             </fieldset>
           )}
           <div>
-            <label className="font-medium" htmlFor="mock-mode">Mock interview mode</label>
+            <label className="font-medium" htmlFor="mock-mode">Interview session mode</label>
             <select id="mock-mode" className={inputClass} value={mode} onChange={(event) => setMode(event.target.value as typeof mode)}>
               {Object.entries(mockModes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
@@ -204,7 +204,7 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
         </button>
         <button type="submit" value="mock" className={`${buttonClass} ms-2 mt-4`}
           disabled={loading || !reviewed || !jobChoice || profile?.provider === "disabled"}>
-          Start mock interview
+          Start interview session
         </button>
       </form>
       {error && <p role="alert" className="mt-4 text-sm font-medium text-danger">{error}</p>}

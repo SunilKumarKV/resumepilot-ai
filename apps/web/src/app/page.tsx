@@ -37,7 +37,7 @@ const features = [
 
 const steps = [
   { icon: Upload, title: "Upload a text-based PDF", detail: "Review the extracted text and correct the structured profile if needed." },
-  { icon: Columns2, title: "Choose a job to compare", detail: "Paste a job description, try a practice example, or choose an available campus listing." },
+  { icon: Columns2, title: "Choose a job to compare", detail: "Paste a job description or choose an available listing." },
   { icon: Check, title: "Decide what to improve", detail: "Review prioritized gaps and save the comparison to revisit later." },
 ];
 

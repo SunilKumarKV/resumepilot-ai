@@ -84,7 +84,7 @@ export function LandingPreview() {
     <figcaption className="mt-2 grid min-h-11 md:min-h-10 grid-cols-[minmax(0,1fr)_7rem] items-center gap-x-2 text-sm leading-5 font-medium text-ink-muted">
       <span>Example match report · Sample data</span>
       {ready && <button type="button" className={buttonStyles({ className: "landing-demo-control", size: "sm", variant: "ghost" })}
-        onClick={() => setPaused((current) => !current)}>{paused ? "Play demo" : "Pause demo"}</button>}
+        onClick={() => setPaused((current) => !current)}>{paused ? "Play preview" : "Pause preview"}</button>}
     </figcaption>
   </figure>;
 }

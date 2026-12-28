@@ -19,10 +19,10 @@ test("landing demo waits until visible, keeps its frame stable, and pauses by ke
   expect(after.height).toBe(size.height);
   expect(after.width).toBe(size.width);
 
-  await page.getByRole("button", { name: "Pause demo" }).focus();
+  await page.getByRole("button", { name: "Pause preview" }).focus();
   await page.keyboard.press("Enter");
   await expect(layer).toHaveCSS("animation-play-state", "paused");
-  await page.getByRole("button", { name: "Play demo" }).press("Enter");
+  await page.getByRole("button", { name: "Play preview" }).press("Enter");
   await expect(layer).toHaveCSS("animation-play-state", "running");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(layer).toHaveCount(0);
@@ -45,5 +45,5 @@ test("dark poster remains available without JavaScript and under reduced motion"
   await page.goto("/");
   await expect.poll(() => page.locator("main picture img").evaluate((image) => decodeURIComponent(image.currentSrc))).toContain("comparison-preview-dark.webp");
   await expect(page.locator(".landing-demo-layer")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Pause demo" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Pause preview" })).toHaveCount(0);
 });
