@@ -42,6 +42,7 @@ const nextConfig: NextConfig = {
       "/admin/access",
       "/admin/job-sync",
       "/admin/job-sync/health",
+      "/admin/job-sync/attribution",
       "/admin/job-sync/embedding-lag",
       "/admin/job-sync/readiness",
       "/admin/job-sync/:source",

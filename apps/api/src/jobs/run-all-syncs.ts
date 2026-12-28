@@ -1,3 +1,4 @@
+import { sendMonitoring } from "../error-monitor.js";
 import { completeJobSync, type SyncChanges } from "./after-sync.js";
 import { reconcileProviderDuplicates } from "./provider-deduplication.js";
 import { pruneClosedProviderJobs } from "./closed-job-retention.js";
@@ -17,18 +18,24 @@ export function minimumSyncIntervalMs(env = process.env) {
 
 export async function runConfiguredJobSource(db: PrismaClient, source: string, makeAdapter: () => JobSourceAdapter | null,
   minimumIntervalMs: number, log = console.log, force = false, changes?: SyncChanges) {
+  const started = performance.now();
+  const durationMs = () => Math.round(performance.now() - started);
   try {
     const adapter = makeAdapter();
     const result = adapter ? await syncJobSource(db, { ...adapter, closeMissing: true }, new Date(), {
       minimumIntervalMs, collectCounts: true, collectChanges: Boolean(changes), force,
-    }) : { outcome: "skipped", checked: 0 };
+    }) : { outcome: "skipped", checked: 0, errors: [] };
     const outcome = ["busy", "disabled"].includes(result.outcome) ? "skipped" : result.outcome;
     const { publishedIds, openedIds, ...summary } = result as typeof result & Partial<SyncChanges>;
     if (changes) {
       changes.publishedIds.push(...(publishedIds ?? []));
       changes.openedIds.push(...(openedIds ?? []));
     }
-    log(JSON.stringify({ ...emptySyncCounts(), ...summary, errors: undefined, source, outcome }));
+    log(JSON.stringify({ event: "job_sync", ...emptySyncCounts(), ...summary,
+      errors: summary.errors?.length ?? 0, source, outcome, durationMs: durationMs() }));
+    if (result.outcome === "failed" || result.outcome === "partial") {
+      await sendMonitoring({ service: "resumepilot-api", event: "job_sync_failure", outcome, durationMs: durationMs() });
+    }
     return result.outcome === "failed" || result.outcome === "partial";
   } catch {
     try {
@@ -40,7 +47,9 @@ export async function runConfiguredJobSource(db: PrismaClient, source: string, m
         await auditSyncFailure(tx, source);
       });
     } catch { /* A database outage cannot be written to that database. */ }
-    log(JSON.stringify({ source, outcome: "failed", checked: 0, ...emptySyncCounts() }));
+    log(JSON.stringify({ event: "job_sync", source, outcome: "failed", checked: 0, errors: 1,
+      ...emptySyncCounts(), durationMs: durationMs() }));
+    await sendMonitoring({ service: "resumepilot-api", event: "job_sync_failure", outcome: "failed", durationMs: durationMs() });
     return true;
   }
 }
@@ -84,7 +93,8 @@ if (import.meta.main && ["ENABLE_ADZUNA_SYNC", "ENABLE_COMPANY_BOARD_SYNC", "ENA
   try {
     if (await runAllSyncs(db)) process.exitCode = 1;
   } catch {
-    console.error(JSON.stringify({ source: "scheduler", outcome: "failed", checked: 0 }));
+    console.error(JSON.stringify({ event: "job_sync", source: "scheduler", outcome: "failed", checked: 0, errors: 1 }));
+    await sendMonitoring({ service: "resumepilot-api", event: "job_sync_failure", outcome: "failed", stage: "scheduler" });
     process.exitCode = 1;
   } finally {
     await db.$disconnect();

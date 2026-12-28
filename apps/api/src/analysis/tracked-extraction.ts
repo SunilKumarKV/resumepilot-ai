@@ -150,6 +150,7 @@ export class TrackedExtraction {
       const written = await this.db.aiProviderAttempt.updateMany({ where: { id: row.id, outcome: "started" },
         data: { outcome, durationMs, ...usage, unsupported, estimatedUsd: estimateCost(provenance.model, usage, this.env.AI_MODEL_RATES_USD) } });
       if (written.count) {
+        console.info(JSON.stringify({ event: "ai_call", task: resumeTask, provider: provenance.provider, outcome, durationMs, attempts: 1, unsupported }));
         this.metrics.attempts++;
         this.metrics[outcome === "succeeded" ? "succeeded" : "failures"]++;
         if (outcome === "invalid") this.metrics.invalid++;

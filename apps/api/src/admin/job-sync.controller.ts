@@ -1,3 +1,4 @@
+import { sendMonitoring } from "../error-monitor.js";
 import { completeJobSync, type SyncChanges } from "../jobs/after-sync.js";
 import { embeddingsWaiting } from "../semantic/job-index.js";
 import { embeddingVersion } from "../semantic/embeddings.js";
@@ -80,8 +81,19 @@ export class JobSyncController {
       "Job sync enabled": enabled.length > 0,
       "Last successful job sync": Boolean(lastSuccess && Date.now() - lastSuccess.completedAt.getTime() <= 48 * 3_600_000),
       "Public site URL": /^https:\/\//.test(env.PUBLIC_SITE_URL ?? ""),
+      "Error monitoring configured": URL.canParse(env.ERROR_MONITOR_URL ?? "") && new URL(env.ERROR_MONITOR_URL!).protocol === "https:",
       "Indexing enabled": env.WEB_INDEXABLE === "true",
     };
+  }
+
+  @Get("attribution")
+  @Header("Cache-Control", "private, no-store")
+  async attribution() {
+    return (await this.sources()).filter(({ enabled }) => enabled).map(({ source, label }) => ({
+      source, label, requirements: source.startsWith("Adzuna:")
+        ? "Display the Adzuna attribution link with imported listings and follow the licence terms."
+        : "Show the company source and original posting link. Follow the company permission conditions.",
+    }));
   }
 
   @Get("embedding-lag")
@@ -124,8 +136,9 @@ export class JobSyncController {
       .then(async () => {
         await reconcileProviderDuplicates(this.db);
         await completeJobSync(this.db, changes);
-      }).catch(() => {
-        console.error(JSON.stringify({ source, outcome: "reconciliation_failed" }));
+      }).catch(async () => {
+        console.error(JSON.stringify({ event: "job_sync", source, outcome: "follow_up_failed", errors: 1 }));
+        await sendMonitoring({ service: "resumepilot-api", event: "job_sync_failure", outcome: "failed", stage: "follow_up" });
       });
     return { accepted: true };
   }
