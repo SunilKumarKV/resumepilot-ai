@@ -49,7 +49,7 @@ export async function qaAccount(request, baseURL) {
     const { id } = await upload.json();
     const analysis = await request.post(`/api/resumes/${id}/analysis`, { headers, data: { consent: true, provider: "fake" } });
     if (!analysis.ok()) throw new Error(`QA fake analysis returned ${analysis.status()}`);
-    return { id, cleanup };
+    return { id, login, cleanup };
   } catch (error) {
     await cleanup();
     throw error;
