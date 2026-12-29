@@ -221,6 +221,9 @@ try {
   for (const include of JSON.parse(await readFile(webTsconfig, "utf8")).include ?? []) {
     originalTypeIncludes.add(include);
   }
+  const build = spawnSync("pnpm", ["build"], { cwd: root, env, stdio: "inherit" });
+  assert.equal(build.status, 0, "Production build failed");
+
   assert.equal(checkConfig().status, 0, "Valid synthetic configuration should start");
   assert.equal(checkConfig({ MAIL_DRIVER: "off", ALLOW_NO_EMAIL_IN_PRODUCTION: "true" }).status, 0);
   for (const [overrides, variable] of bad) {
@@ -229,9 +232,6 @@ try {
     assert.ok(result.stderr.includes(variable), `Expected an error naming ${variable}`);
     assert.ok(!result.stderr.includes(valid.GEMINI_API_KEY) && !result.stderr.includes(valid.SESSION_SECRET));
   }
-
-  const build = spawnSync("pnpm", ["build"], { cwd: root, env, stdio: "inherit" });
-  assert.equal(build.status, 0, "Production build failed");
 
   await verifyApi();
   await verifySite(env, true);
