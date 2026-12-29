@@ -38,6 +38,6 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   workers: 1,
   reporter: "list",
-  use: { baseURL, ...devices["Desktop Chrome"] },
+  use: { ...devices["Desktop Chrome"], baseURL },
   webServer: stagingOrigin ? undefined : localServers,
 });
