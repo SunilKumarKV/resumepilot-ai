@@ -346,6 +346,8 @@ pnpm build
 
 To run the Chromium suite locally, start PostgreSQL and point `DATABASE_URL` at a dedicated test database. Apply the migrations and seed as above, then build both apps for the test API origin. The runner starts the built web app on port 33009 and the API on port 44009. CI uses a fresh PostgreSQL service and installs Chromium with its system dependencies.
 
+For local browser tests, run `SHOW_SAMPLE_CONTENT=true API_INTERNAL_ORIGIN=http://127.0.0.1:44009 pnpm build` immediately before `SHOW_SAMPLE_CONTENT=true pnpm test:e2e`.
+
 ```sh
 pnpm exec playwright install chromium
 API_INTERNAL_ORIGIN=http://127.0.0.1:44009 pnpm build

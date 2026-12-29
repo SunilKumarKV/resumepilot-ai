@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -8,6 +9,8 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const apiMain = fileURLToPath(new URL("../apps/api/dist/main.js", import.meta.url));
 const apiEnvironment = new URL("../apps/api/dist/config/environment.js", import.meta.url).href;
+const webDistDir = fileURLToPath(new URL("../apps/web/.next-verify", import.meta.url));
+const webTsconfig = fileURLToPath(new URL("../apps/web/tsconfig.json", import.meta.url));
 const valid = {
   NODE_ENV: "production",
   DATABASE_URL: "postgresql://fixture@127.0.0.1:1/unused",
@@ -46,26 +49,15 @@ const bad = [
 const env = {
   ...process.env, ...valid, API_INTERNAL_ORIGIN: "http://127.0.0.1:1",
   SHOW_SAMPLE_CONTENT: "false", WEB_INDEXABLE: "true", VERCEL_ENV: "production", CSP_ENFORCE: "false",
+  NEXT_DIST_DIR: ".next-verify",
   NEXT_TELEMETRY_DISABLED: "1", PUBLIC_OPERATOR_NAME: "Verification operator",
   PUBLIC_CONTACT_EMAIL: "launch-contact@example.test",
 };
-const build = spawnSync("pnpm", ["build"], { cwd: root, env, stdio: "inherit" });
-assert.equal(build.status, 0, "Production build failed");
-
 function checkConfig(overrides = {}) {
   const settings = Object.fromEntries(Object.entries({ ...valid, ...overrides }).filter(([, value]) => value !== undefined));
   return spawnSync(process.execPath, ["--input-type=module", "-e",
     `import { loadEnvironment } from ${JSON.stringify(apiEnvironment)}; loadEnvironment();`],
   { cwd: root, env: settings, encoding: "utf8", timeout: 10_000 });
-}
-
-assert.equal(checkConfig().status, 0, "Valid synthetic configuration should start");
-assert.equal(checkConfig({ MAIL_DRIVER: "off", ALLOW_NO_EMAIL_IN_PRODUCTION: "true" }).status, 0);
-for (const [overrides, variable] of bad) {
-  const result = checkConfig(overrides);
-  assert.equal(result.status, 1, `Expected startup to reject ${variable}`);
-  assert.ok(result.stderr.includes(variable), `Expected an error naming ${variable}`);
-  assert.ok(!result.stderr.includes(valid.GEMINI_API_KEY) && !result.stderr.includes(valid.SESSION_SECRET));
 }
 
 async function freePort() {
@@ -223,12 +215,43 @@ async function verifySite(env, indexable) {
   }
 }
 
-await verifyApi();
-await verifySite(env, true);
-const staging = { ...env, WEB_INDEXABLE: "false", CSP_ENFORCE: "true" };
-const stagingBuild = spawnSync("pnpm", ["--filter", "@resumepilot/web", "build"], {
-  cwd: root, env: staging, stdio: "inherit",
-});
-assert.equal(stagingBuild.status, 0, "Staging web build failed");
-await verifySite(staging, false);
-console.log("Production guards, public metadata, sitemap, sample availability, staging noindex, security headers and both CSP modes passed.");
+const originalTypeIncludes = new Set();
+try {
+  await rm(webDistDir, { recursive: true, force: true });
+  for (const include of JSON.parse(await readFile(webTsconfig, "utf8")).include ?? []) {
+    originalTypeIncludes.add(include);
+  }
+  assert.equal(checkConfig().status, 0, "Valid synthetic configuration should start");
+  assert.equal(checkConfig({ MAIL_DRIVER: "off", ALLOW_NO_EMAIL_IN_PRODUCTION: "true" }).status, 0);
+  for (const [overrides, variable] of bad) {
+    const result = checkConfig(overrides);
+    assert.equal(result.status, 1, `Expected startup to reject ${variable}`);
+    assert.ok(result.stderr.includes(variable), `Expected an error naming ${variable}`);
+    assert.ok(!result.stderr.includes(valid.GEMINI_API_KEY) && !result.stderr.includes(valid.SESSION_SECRET));
+  }
+
+  const build = spawnSync("pnpm", ["build"], { cwd: root, env, stdio: "inherit" });
+  assert.equal(build.status, 0, "Production build failed");
+
+  await verifyApi();
+  await verifySite(env, true);
+  const staging = { ...env, WEB_INDEXABLE: "false", CSP_ENFORCE: "true" };
+  const stagingBuild = spawnSync("pnpm", ["--filter", "@resumepilot/web", "build"], {
+    cwd: root, env: staging, stdio: "inherit",
+  });
+  assert.equal(stagingBuild.status, 0, "Staging web build failed");
+  await verifySite(staging, false);
+  console.log("Production guards, public metadata, sitemap, sample availability, staging noindex, security headers and both CSP modes passed.");
+} finally {
+  await rm(webDistDir, { recursive: true, force: true });
+  const tsconfig = JSON.parse(await readFile(webTsconfig, "utf8"));
+  const includes = tsconfig.include;
+  if (Array.isArray(includes)) {
+    const retained = includes.filter((include) =>
+      originalTypeIncludes.has(include) || !include.startsWith(".next-verify/"));
+    if (retained.length !== includes.length) {
+      tsconfig.include = retained;
+      await writeFile(webTsconfig, `${JSON.stringify(tsconfig, null, 2)}\n`);
+    }
+  }
+}
