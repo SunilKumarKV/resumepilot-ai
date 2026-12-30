@@ -215,7 +215,7 @@ export function PracticeForm({ resumes, jobs, samples, campusJobs, initialResume
             <h2 id="practice-question" className="mt-1 text-xl font-semibold">{current.question}</h2>
             <p className="mt-1 text-sm text-ink-muted">{sourceLabels[current.source.kind]} · {current.source.label}</p>
           </div>
-          <p className="text-sm text-ink-muted">{current.resumeEvidence === undefined ? "Test mode" : "AI-written from your resume and this job"}</p>
+          <p className="text-sm text-ink-muted">{current.resumeEvidence === undefined ? "Test mode" : "AI-written from your resume and this job. Use these questions as practice guidance."}</p>
           {current.resumeEvidence !== undefined && <div className="flex flex-wrap gap-3">
             <EvidenceChip subject="Why this question is asked" excerpts={[{ source: "Job fact", excerpt: current.source.label }]} />
             <EvidenceChip subject="Resume evidence" excerpts={current.resumeEvidence ? [{ source: current.resumeEvidence.label, excerpt: current.resumeEvidence.excerpt }] : []}

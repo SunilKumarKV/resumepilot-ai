@@ -179,7 +179,7 @@ export function MockSessions({ selected, onSelect }: { selected: string; onSelec
         <h4 className="mt-1 text-lg font-semibold">{question.question}</h4>
       </div>
       {question && question.resumeEvidence !== undefined && <div className="flex flex-wrap gap-2">
-        <p className="text-sm text-ink-muted">AI-written from your resume and this job</p>
+        <p className="text-sm text-ink-muted">AI-written from your resume and this job. Use these questions as practice guidance.</p>
         <EvidenceChip subject="Why this question is asked" excerpts={[{ source: "Job fact", excerpt: question.source.label }]} />
         <EvidenceChip subject="Resume evidence" excerpts={question.resumeEvidence
           ? [{ source: question.resumeEvidence.label, excerpt: question.resumeEvidence.excerpt }] : []}

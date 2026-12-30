@@ -39,7 +39,9 @@ test("tracks a sample job, updates the resume and stage, and downloads the saved
   await page.getByRole("button", { name: "Junior Developer", exact: true }).click();
   await page.getByRole("button", { name: "Track application" }).click();
   await page.getByRole("link", { name: "Open Applications" }).click();
-  await expect(page.getByText(/Practice job/)).toBeVisible();
+  await expect(page).toHaveURL(/\/applications#application-[a-f0-9-]+$/);
+  const application = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Junior Developer", exact: true }) });
+  await expect(application.getByText(/Practice job/)).toBeVisible();
   await page.getByRole("combobox", { name: "Resume version", exact: true }).selectOption(id);
   await expect(page.getByRole("status").filter({ hasText: "Application updated." })).toBeVisible();
   await page.getByRole("combobox", { name: "Stage", exact: true }).selectOption("interview");
@@ -52,8 +54,7 @@ test("tracks a sample job, updates the resume and stage, and downloads the saved
   const move = page.getByRole("button", { name: "Move Junior Developer" });
   await move.press("Space");
   await expect(page.getByText("Over Interview.", { exact: true })).toBeAttached();
-  // The sensor installs its document key handler on the next task after lift.
-  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  await expect(page.locator("[data-application-overlay]")).toBeVisible();
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByText("Over Applied.", { exact: true })).toBeAttached();
   await page.keyboard.press("Space");
