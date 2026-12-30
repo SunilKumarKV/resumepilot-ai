@@ -54,6 +54,11 @@ export class LiveRecommendationsController {
       const [listings, saved] = await Promise.all([
         filteredCampusJobs(db, userId, filters).then((where) => db.campusJob.findMany({
           where,
+          // Match ranking only scores the newest 2,000 filtered listings.
+          ...(sort === "match" && {
+            orderBy: [{ postingDate: { sort: "desc" as const, nulls: "last" as const } }, { id: "asc" as const }],
+            take: 2_000,
+          }),
           select: {
             id: true, company: true, location: true, workMode: true, employmentType: true,
             postingDate: true, closingDate: true, lastCheckedAt: true, applicationUrl: true, provider: true, alternates: liveAlternates(), cell: { select: { name: true } }, ...jobFields,

@@ -1,5 +1,17 @@
 import { linkClass } from "../../components/form-feedback";
 
+const adzuna = {
+  label: "Adzuna",
+  site: "https://www.adzuna.co.uk/",
+  countryHosts: new Map(Object.entries({
+    gb: "www.adzuna.co.uk", us: "www.adzuna.com", at: "www.adzuna.at", au: "www.adzuna.com.au",
+    be: "www.adzuna.be", br: "www.adzuna.com.br", ca: "www.adzuna.ca", ch: "www.adzuna.ch",
+    de: "www.adzuna.de", es: "www.adzuna.es", fr: "www.adzuna.fr", in: "www.adzuna.in",
+    it: "www.adzuna.it", mx: "www.adzuna.com.mx", nl: "www.adzuna.nl", nz: "www.adzuna.co.nz",
+    pl: "www.adzuna.pl", sg: "www.adzuna.sg", za: "www.adzuna.co.za",
+  })),
+};
+
 const launch = "noopener noreferrer nofollow";
 const providerNames: Record<string, string> = {
   greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", smartrecruiters: "SmartRecruiters",
@@ -10,14 +22,16 @@ export type JobOrigin = { provider?: string | null; providerKind?: string | null
 export type JobAlternate = JobOrigin & { applicationUrl: string | null };
 
 export function providerLabel({ provider, providerKind }: JobOrigin) {
-  if (provider?.startsWith("Adzuna:")) return "Adzuna";
+  if (provider?.startsWith("Adzuna:")) return adzuna.label;
   return (providerKind && providerNames[providerKind]) || "company job board";
 }
 
 export function AdzunaAttribution({ provider }: JobOrigin) {
   if (!provider?.startsWith("Adzuna:")) return null;
+  // The source key carries the sync host's ADZUNA_COUNTRY for this listing.
+  const host = adzuna.countryHosts.get(provider.slice("Adzuna:".length));
   return <a className={`${linkClass} inline-flex min-h-[44px] min-w-[116px] items-center`}
-    href="https://www.adzuna.co.uk/" target="_blank" rel={launch}>Adzuna</a>;
+    href={host ? `https://${host}/` : adzuna.site} target="_blank" rel={launch}>{adzuna.label}</a>;
 }
 
 export function JobPostingLinks({ applicationUrl, alternates = [], ...origin }: JobOrigin & {

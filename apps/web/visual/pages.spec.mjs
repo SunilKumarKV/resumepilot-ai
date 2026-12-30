@@ -11,6 +11,8 @@ for (const { path, title, snapshot } of [
     await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     if (path === "/") {
+      expect(await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)).toBe(true);
+      await expect(page.locator(".landing-demo-layer")).toHaveCount(0);
       await page.locator("main picture img").evaluate((image) => image.decode());
     }
     await expect(page).toHaveScreenshot(snapshot, { fullPage: true });

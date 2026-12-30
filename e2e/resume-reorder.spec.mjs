@@ -38,6 +38,11 @@ test("reorders resume sections with a pointer and entries with a keyboard, then 
   await page.keyboard.press("Space");
   await expect(entry).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Position 1 of 2.", { exact: true })).toBeAttached();
+  // The announcement can render before the keyboard sensor attaches its document listener.
+  // Up at the first position cannot reorder anything, but the attached sensor consumes it.
+  await expect.poll(() => page.evaluate(() => !document.dispatchEvent(new KeyboardEvent("keydown", {
+    key: "ArrowUp", code: "ArrowUp", bubbles: true, cancelable: true,
+  })))).toBe(true);
   await page.keyboard.press("ArrowDown");
   await expect(page.getByText("Position 2 of 2.", { exact: true })).toBeAttached();
   await page.keyboard.press("Space");

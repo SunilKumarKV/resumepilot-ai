@@ -16,9 +16,9 @@ export function PublicFooter() {
   return <footer className="mx-auto flex max-w-[82rem] flex-wrap items-center justify-between gap-4 px-4 py-6 sm:px-10">
     <Brand />
     <nav aria-label="Site information" className="flex flex-wrap gap-4 text-sm">
-      <Link className={linkClass} href="/privacy">Privacy</Link>
-      <Link className={linkClass} href="/terms">Terms</Link>
-      <Link className={linkClass} href="/contact">Contact</Link>
+      <Link className={`${linkClass} inline-flex min-h-11 min-w-11 items-center justify-center lg:min-h-0`} href="/privacy">Privacy</Link>
+      <Link className={`${linkClass} inline-flex min-h-11 min-w-11 items-center justify-center lg:min-h-0`} href="/terms">Terms</Link>
+      <Link className={`${linkClass} inline-flex min-h-11 min-w-11 items-center justify-center lg:min-h-0`} href="/contact">Contact</Link>
     </nav>
   </footer>;
 }
