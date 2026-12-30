@@ -51,7 +51,7 @@ export function EvidenceChip({ subject, excerpts = [], note }: {
       onFocus={() => { setFocused(true); setDismissed(false); }}
       onBlur={() => setFocused(false)}
       onClick={() => { setPinned(!pinned); setDismissed(pinned); }}
-      className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border border-field-border bg-surface px-3 text-left text-xs font-semibold text-link hover:bg-surface-hover">
+      className="inline-flex min-h-11 lg:min-h-9 max-w-full items-center gap-1.5 rounded-full border border-field-border bg-surface px-3 text-left text-xs font-semibold text-link hover:bg-surface-hover">
       <Quote aria-hidden="true" className="size-3.5 shrink-0" />{label}
     </button>
     <div id={id} hidden={!open} className="absolute start-0 top-full w-full max-w-sm rounded-ui-control border border-field-border bg-surface p-3 text-sm font-normal text-ink shadow-ui-raised">

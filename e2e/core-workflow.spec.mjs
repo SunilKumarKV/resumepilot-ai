@@ -38,13 +38,16 @@ test("resume review, recommendations, comparison, and private saved report", asy
   const origin = new URL(baseURL).origin;
   await test.step("check health and ready through the web proxy", async () => {
     for (const [path, status] of [["health", "ok"], ["ready", "ready"]]) {
+      const expected = path === "health"
+        ? { status, ai: { configured: process.env.E2E_BASE_URL ? expect.any(Boolean) : false } }
+        : { status };
       const proxied = await page.request.get(`/api/${path}`);
       await expect(proxied).toBeOK();
-      expect(await proxied.json()).toEqual({ status });
+      expect(await proxied.json()).toEqual(expected);
       if (process.env.E2E_API_BASE_URL) {
         const direct = await page.request.get(new URL(`/${path}`, process.env.E2E_API_BASE_URL).href);
         await expect(direct).toBeOK();
-        expect(await direct.json()).toEqual({ status });
+        expect(await direct.json()).toEqual(expected);
       }
     }
   });
@@ -85,7 +88,7 @@ test("resume review, recommendations, comparison, and private saved report", asy
     resumeId = saved.id;
 
     await page.getByRole("button", { name: `Preview ${filename}`, exact: true }).click();
-    await expect(page.getByText(/No resume text is sent to an external provider/)).toBeVisible();
+    await expect(page.getByRole("region", { name: "Resume analysis" }).getByText(/^Test mode\. Resume analysis runs locally\./)).toBeVisible();
     const accepted = page.waitForResponse((response) => /\/analysis\/jobs$/.test(response.url()) && response.request().method() === "POST");
     await page.getByRole("button", { name: "Analyze Resume", exact: true }).click();
     const enqueue = await accepted;

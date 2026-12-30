@@ -57,9 +57,9 @@ export default function Home() {
         <div className="mx-auto flex max-w-[82rem] flex-wrap items-center justify-between gap-2 px-3 py-3 sm:px-10">
           <Brand />
           <nav aria-label="Public navigation" className="flex flex-wrap items-center gap-2 text-sm font-semibold sm:gap-4">
-            <a href="#how-it-works" className="hidden hover:underline md:inline">How it works</a>
-            <a href="#faq" className="hidden hover:underline md:inline">FAQ</a>
-            <Link href="/login" prefetch={false} className={buttonStyles({ variant: "secondary", size: "sm", className: "min-h-10" })}>Sign in</Link>
+            <a href="#how-it-works" className="hidden hover:underline md:inline-flex md:min-h-11 md:items-center lg:min-h-0">How it works</a>
+            <a href="#faq" className="hidden hover:underline md:inline-flex md:min-h-11 md:items-center lg:min-h-0">FAQ</a>
+            <Link href="/login" prefetch={false} className={buttonStyles({ variant: "secondary", size: "sm", className: "lg:min-h-10" })}>Sign in</Link>
             <ThemeToggle />
           </nav>
         </div>
@@ -119,7 +119,7 @@ export default function Home() {
             <h2 className="text-3xl font-semibold tracking-tight">Frequently asked questions</h2>
             <div className="mt-6 divide-y divide-border rounded-xl border border-border">
               {questions.map(({ question, answer }) => <details key={question} className="px-4 py-3">
-                <summary className="cursor-pointer font-semibold">{question}</summary>
+                <summary className="min-h-11 cursor-pointer content-center font-semibold lg:min-h-0">{question}</summary>
                 <p className="mt-3 max-w-prose leading-relaxed text-ink-muted">{answer}</p>
               </details>)}
             </div>
