@@ -27,7 +27,7 @@ const localServers = [
   {
     command: "pnpm --filter @resumepilot/web exec next start --port 33009",
     url: `${localOrigin}/login`,
-    env: { API_INTERNAL_ORIGIN: apiOrigin },
+    env: { API_INTERNAL_ORIGIN: apiOrigin, SHOW_SAMPLE_CONTENT: "true", NEXT_DIST_DIR: ".next" },
   },
 ];
 
