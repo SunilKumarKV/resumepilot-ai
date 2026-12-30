@@ -33,7 +33,7 @@ test("publishes only public metadata and keeps the mobile landing page keyboard 
   expect(favicon.ok()).toBeTruthy();
   expect(favicon.headers()["content-type"]).toContain("image/png");
   const social = await page.locator('meta[property="og:image"]').getAttribute("content");
-  expect(social).toContain("/opengraph-image");
+  expect(new URL(social).pathname).toBe("/social-preview.png");
   const preview = await page.request.get(new URL(social).pathname);
   expect(preview.ok()).toBeTruthy();
   expect(preview.headers()["content-type"]).toContain("image/png");
@@ -44,10 +44,9 @@ test("publishes only public metadata and keeps the mobile landing page keyboard 
     expect(new URL(canonical).href).toBe(new URL(process.env.PUBLIC_SITE_URL).href);
     const sitemap = await page.request.get("/sitemap.xml");
     const xml = await sitemap.text();
-    expect(xml).toContain(`<loc>${new URL(process.env.PUBLIC_SITE_URL).origin}/</loc>`);
-    expect(xml).toContain(`<loc>${new URL(process.env.PUBLIC_SITE_URL).origin}/privacy</loc>`);
-    expect(xml).not.toContain("/sample-comparison");
-    expect(xml.match(/<loc>/g)).toHaveLength(2);
+    const publicUrls = ["/", "/privacy", "/terms", "/contact", "/data-privacy"]
+      .map((path) => new URL(path, process.env.PUBLIC_SITE_URL).href).sort();
+    expect(Array.from(xml.matchAll(/<loc>([^<]+)<\/loc>/g), ([, url]) => url).sort()).toEqual(publicUrls);
   } else if (!process.env.E2E_BASE_URL) {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   }

@@ -232,14 +232,15 @@ export function ResumeLibrary({ initialResumes, initialPreview = null }: {
   }
 
   function resumeActions(resume: ResumeMetadata) {
+    const actionTarget = "flex min-h-11 items-center lg:min-h-0";
     return <>
-        {!resume.archivedAt && !resume.builderDraft && <Link className={linkClass} onClick={() => setMenuId("")} href={`/compare?resumeId=${resume.id}`}>Compare resume</Link>}
-        <Link className={linkClass} onClick={() => setMenuId("")} href={`/resume-editor?resumeId=${resume.id}`}>Open in resume builder</Link>
-        <button type="button" className={`${linkClass} text-left`}
+        {!resume.archivedAt && !resume.builderDraft && <Link className={`${linkClass} ${actionTarget}`} onClick={() => setMenuId("")} href={`/compare?resumeId=${resume.id}`}>Compare resume</Link>}
+        <Link className={`${linkClass} ${actionTarget}`} onClick={() => setMenuId("")} href={`/resume-editor?resumeId=${resume.id}`}>Open in resume builder</Link>
+        <button type="button" className={`${linkClass} ${actionTarget} text-left`}
         disabled={busy || Boolean(confirmation)} onClick={() => { setMenuId(""); void changeArchive(resume); }}>
         {resume.archivedAt ? "Restore" : "Archive"}
         </button>
-        <button type="button" className="text-left font-semibold text-danger hover:underline"
+        <button type="button" className={`${actionTarget} text-left font-semibold text-danger hover:underline`}
         disabled={busy || Boolean(confirmation)} aria-label={`Delete ${resume.fileName}`}
         onClick={() => { setMenuId(""); setConfirmation(resume); }}>Delete</button>
     </>;

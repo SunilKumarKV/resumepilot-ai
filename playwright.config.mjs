@@ -27,7 +27,7 @@ const localServers = [
   {
     command: "pnpm --filter @resumepilot/web exec next start --port 33009",
     url: `${localOrigin}/login`,
-    env: { API_INTERNAL_ORIGIN: apiOrigin },
+    env: { API_INTERNAL_ORIGIN: apiOrigin, SHOW_SAMPLE_CONTENT: "true", NEXT_DIST_DIR: ".next" },
   },
 ];
 
@@ -38,6 +38,6 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   workers: 1,
   reporter: "list",
-  use: { baseURL, ...devices["Desktop Chrome"] },
+  use: { ...devices["Desktop Chrome"], baseURL },
   webServer: stagingOrigin ? undefined : localServers,
 });

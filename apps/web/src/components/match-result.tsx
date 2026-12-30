@@ -63,7 +63,7 @@ function EvidenceDetail({ evidence }: { evidence: Evidence }) {
 
 function SkillBreakdown({ title, component }: { title: string; component: SkillComponent }) {
   return (
-    <section className="rounded-lg border border-border p-4" aria-label={title}>
+    <section className="rounded-lg border border-border p-4" aria-label={`${title} breakdown`}>
       <h3 className="font-semibold">{title}</h3>
       {component.coverage === null ? (
         <p className="mt-1 text-sm text-ink-muted">No skills specified. This component is excluded.</p>
