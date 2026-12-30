@@ -64,7 +64,8 @@ export class CampusJobsController {
       const resume = await ownedResume(this.db, resumeId, userId);
       if (!resume || resume.archivedAt || resume.builderDraft) throw new NotFoundException("Reviewed resume not found.");
       const { profile } = effectiveProfile(resume.analysis);
-      const candidates = await this.db.campusJob.findMany({ where, orderBy, select: { id: true, ...jobFields } });
+      // Bound match scoring to the newest 2,000 eligible listings after filters.
+      const candidates = await this.db.campusJob.findMany({ where, orderBy, take: 2_000, select: { id: true, ...jobFields } });
       const ids = candidates.map((job) => ({ id: job.id, score: scoreMatch(profile, job).unroundedScore ?? -1 }))
         .sort((left, right) => right.score - left.score).slice(start, start + size + 1).map(({ id }) => id);
       const details = await this.db.campusJob.findMany({ where: { ...where, id: { in: ids } }, select: liveCampusFields() });
