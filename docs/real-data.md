@@ -234,3 +234,8 @@ skill or evidence topic names. The app calculates counts and listing links
 and attaches supported official documentation from the maintained
 learning-resources configuration. Plans are guidance. Current counts
 describe the user's saved jobs.
+
+Best-match ordering in Live Jobs and live recommendations scores at most the
+newest 2,000 listings after visibility and search filters are applied. Posting
+date orders that window, with undated listings last and listing ID breaking
+ties. Narrow the filters to include older listings in the ranking window.

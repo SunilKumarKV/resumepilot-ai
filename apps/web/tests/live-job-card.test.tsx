@@ -27,6 +27,11 @@ describe("live job presentation", () => {
     expect(apply.getAttribute("rel")).toBe("noopener noreferrer nofollow");
   });
 
+  it("links to the catalog country recorded on the listing", () => {
+    render(<LiveJobCard job={{ ...job, provider: "Adzuna:in" }} />);
+    expect(screen.getByRole("link", { name: "Adzuna", exact: true }).getAttribute("href")).toBe("https://www.adzuna.in/");
+  });
+
   it("attributes Adzuna when used as an alternate source", () => {
     render(<JobPostingLinks applicationUrl={null} alternates={[{ provider: job.provider, applicationUrl: job.applicationUrl }]} />);
     expect(screen.getAllByRole("link", { name: "Adzuna" }).map((link) => link.getAttribute("href")))

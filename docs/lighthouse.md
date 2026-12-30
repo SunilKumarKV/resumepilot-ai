@@ -43,3 +43,24 @@ Measured on **December 21, 2026** using Lighthouse 13.8.0, Chromium 149.0.7827.5
 | Sample comparison Phase 13 | 98, 99, 96 | 98 | 100 | 100 | 0.77 s | 165 ms | 0.000 |
 
 The landing median stayed at 99. Sample comparison dropped by one point at the median, and its run ranges overlap. Its median blocking time was 20 ms higher in this set. All runs met the performance, accessibility, SEO, and CLS targets. These local measurements do not establish production field performance.
+
+## Phase 16 public route recheck
+
+Measured on **December 28, 2026** against local production main (`d377b43`)
+with the nonce CSP in report-only mode. Lighthouse 13.8.0 used simulated
+mobile throttling, three sequential runs per route, and the same indexable
+site setting as the earlier lab runs.
+
+| Route | Performance runs | Median performance | Accessibility | SEO | LCP | TBT | CLS |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Landing, Phase 13 baseline | 99, 99, 99 | 99 | 100 | 100 | 1.07 s | 107 ms | 0.000 |
+| Landing, Phase 16 | 90, 99, 99 | 99 | 100 | 100 | 0.77 s | 93 ms | 0.000 |
+| /privacy | 100, 100, 100 | 100 | 100 | 100 | 0.76 s | 80 ms | 0.000 |
+| /terms | 100, 100, 100 | 100 | 100 | 100 | 0.76 s | 80 ms | 0.000 |
+| /contact | 100, 100, 100 | 100 | 100 | 100 | 0.76 s | 79 ms | 0.000 |
+
+The landing retained the prior median performance score and neither median
+LCP nor TBT regressed. The earlier report contains no baseline for the
+three legal and contact pages. The measured result did not trigger a
+switch to a static policy. These are localhost measurements without CDN
+or production traffic.
