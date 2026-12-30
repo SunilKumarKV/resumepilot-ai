@@ -15,10 +15,10 @@ for (const [colorScheme, width] of [["light", 360], ["dark", 1440]]) {
     await page.emulateMedia({ colorScheme, reducedMotion: "no-preference" });
     await page.goto("/");
     await page.locator(".landing-hero figure").scrollIntoViewIfNeeded();
-    const pause = page.getByRole("button", { name: "Pause demo" });
+    const pause = page.getByRole("button", { name: "Pause preview", exact: true });
     await pause.focus();
     await pause.press("Enter");
-    await expect(page.getByRole("button", { name: "Play demo" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Play preview", exact: true })).toBeFocused();
     await audit(page, ".landing-hero");
 
     await page.emulateMedia({ reducedMotion: "reduce" });
