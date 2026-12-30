@@ -17,7 +17,7 @@ export function PasswordInput({ showStrength = false, ...props }: ComponentProps
       <Input {...props} type={visible ? "text" : "password"} spellCheck={false} autoCapitalize="none" className="pr-16" />
       <Button type="button" variant="ghost" size="sm" aria-label={visible ? "Hide password" : "Show password"}
         aria-controls={props.id} onClick={() => setVisible((show) => !show)}
-        className="absolute inset-e-1 top-1/2 min-h-9 -translate-y-1/2">
+        className="absolute inset-e-1 top-[calc(50%+0.125rem)] lg:min-h-9 -translate-y-1/2">
         {visible ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
       </Button>
     </div>
