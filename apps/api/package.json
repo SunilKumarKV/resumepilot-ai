@@ -7,7 +7,7 @@
     "start": "node --env-file-if-exists=../../.env dist/main.js",
     "lint": "eslint .",
     "typecheck": "pnpm db:generate && tsc --noEmit",
-    "test": "pnpm build && node --env-file-if-exists=../../.env --test test/*.test.mjs",
+    "test": "pnpm build && node --env-file-if-exists=../../.env --test --test-concurrency=1 test/*.test.mjs",
     "build": "pnpm db:generate && tsc",
     "db:generate": "prisma generate",
     "jobs:index": "node --env-file-if-exists=../../.env dist/semantic/backfill.js",

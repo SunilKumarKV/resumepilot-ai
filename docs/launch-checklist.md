@@ -62,6 +62,21 @@
   environment settings and loopback HTTP. Provider, SMTP and job-source
   checks that need external services belong in authorized staging.
 
+## Phase 16 local regression checks
+
+- For local browser tests, run
+  `SHOW_SAMPLE_CONTENT=true API_INTERNAL_ORIGIN=http://127.0.0.1:44009 pnpm build`
+  immediately before `SHOW_SAMPLE_CONTENT=true pnpm test:e2e`.
+- See the [mobile Lighthouse measurements](lighthouse.md#phase-16-public-route-recheck)
+  for the decision to retain nonce CSP.
+- Run `CSP_SMOKE_URL=http://localhost:33009 node scripts/csp-smoke.mjs`
+  against a report-only build. Use `CSP_SMOKE_AUTH=true` with the disposable
+  fixture database and fake provider to include signed-in pages.
+- Run the [visual sweep](phase-16-qa/README.md) on the same fixture setup.
+  The report includes the remaining compact tap targets.
+- Run `pnpm --filter @resumepilot/web test:a11y phase-16-routes.spec.mjs`
+  for the serious/critical axe gate and the keyboard checks.
+
 ## Security verification
 
 - Verify HSTS on HTTPS responses from the published web and API origins. Keep its

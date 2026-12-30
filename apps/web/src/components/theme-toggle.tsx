@@ -58,7 +58,7 @@ export function ThemeToggle() {
   return <label className="inline-flex min-w-0 items-center gap-1.5">
     <Monitor aria-hidden="true" className="hidden size-4 shrink-0 text-ink-muted sm:block" />
     <span className="sr-only">Color theme</span>
-    <Select className="mt-0 min-h-10 w-auto px-2 text-sm font-semibold" value={theme}
+    <Select className="mt-0 min-h-11 lg:min-h-10 w-auto px-2 text-sm font-semibold" value={theme}
       onChange={(event) => setPreference(event.target.value as ThemePreference)}>
       <option value="light">Light</option>
       <option value="system">System</option>
