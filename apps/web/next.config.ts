@@ -5,6 +5,7 @@ import { privateRoutes, publicSite } from "./site-config";
 import { webSecurityHeaders } from "./security-headers";
 
 const nextConfig: NextConfig = {
+  distDir: process.env.NEXT_DIST_DIR ?? ".next",
   agentRules: false,
   experimental: { agentUpgrade: false, proxyTimeout: 120_000 },
   async headers() {

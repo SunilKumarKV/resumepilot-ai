@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { loadEnvFile } from "node:process";
+import { fileURLToPath } from "node:url";
 
 export function loopback(value, protocols = ["http:", "https:"]) {
   const url = new URL(value);
@@ -20,6 +23,8 @@ export function privateRoutes(resumeId) {
 
 export async function qaAccount(request, baseURL) {
   loopback(baseURL);
+  const envFile = fileURLToPath(new URL("../.env", import.meta.url));
+  if (!process.env.DATABASE_URL && existsSync(envFile)) loadEnvFile(envFile);
   const database = loopback(process.env.DATABASE_URL, ["postgres:", "postgresql:"]);
   if (database.pathname !== "/resumepilot" && !/^\/rp16_qa(?:_[a-z0-9]+)?$/.test(database.pathname)) {
     throw new Error("Use a disposable resumepilot or rp16_qa database.");
