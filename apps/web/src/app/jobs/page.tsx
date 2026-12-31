@@ -91,7 +91,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
           : <RetryPanel message="Live jobs could not be loaded." />) :
           liveJobs.length ? <ul className="grid gap-3 lg:grid-cols-2">
             {liveJobs.map((job) => <li key={job.id} className="min-w-0 rounded-xl border border-border p-4"><LiveJobCard job={job} /></li>)}
-          </ul> : <LiveJobsEmpty filtered={Object.values(filters).some(Boolean)} />}
+          </ul> : <LiveJobsEmpty filtered={sync?.hasEligibleListings !== false && Object.values(filters).some(Boolean)} />}
         <nav aria-label="Live job pages" className="flex flex-wrap gap-3">
           {Number(page) > 1 && <Link className={linkClass} href={`/jobs?${new URLSearchParams({ ...params, page: String(Number(page) - 1) })}#live-jobs`}>Previous page</Link>}
           {discovery?.nextPage && <Link className={linkClass} href={`/jobs?${new URLSearchParams({ ...params, page: String(discovery.nextPage) })}#live-jobs`}>Next page</Link>}

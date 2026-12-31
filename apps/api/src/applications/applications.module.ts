@@ -1,3 +1,4 @@
+import { productionApplicationVisibility } from "../jobs/production-visibility.js";
 import { showPracticeJobs } from "../jobs/job-source-kind.js";
 import {
   BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, HttpCode, Inject,
@@ -85,7 +86,7 @@ class ApplicationsController {
   list(@Req() request: SessionRequest) {
     const userId = request.candidate.id;
     return this.db.$transaction(async (tx) => currentListings(tx, userId, await tx.application.findMany({
-      where: { userId }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], select,
+      where: { userId, ...productionApplicationVisibility() }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], select,
     })), { isolationLevel: "RepeatableRead" });
   }
 
@@ -93,7 +94,7 @@ class ApplicationsController {
   @Header("Cache-Control", "private, no-store")
   async history(@Req() request: SessionRequest, @Param("id") id: string) {
     const application = await this.db.application.findUnique({
-      where: { id: applicationId(id), userId: request.candidate.id },
+      where: { id: applicationId(id), userId: request.candidate.id, ...productionApplicationVisibility() },
       select: { events: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 100,
         select: { id: true, kind: true, details: true, createdAt: true } } },
     });
@@ -119,6 +120,9 @@ class ApplicationsController {
             where: { userId_requestId: { userId, requestId } }, select: { id: true, requestFingerprint: true },
           });
           if (previous) {
+            if (!await transaction.application.findUnique({ where: { id: previous.id, ...productionApplicationVisibility() }, select: { id: true } })) {
+              throw applicationMissing();
+            }
             if (previous.requestFingerprint !== requestFingerprint) {
               throw new ConflictException("This tracking request was used for a different selection.");
             }
@@ -163,7 +167,7 @@ class ApplicationsController {
     const interviewTimezone = interview?.timezone ?? null;
     const interviewNotes = interview?.notes || null;
     const userId = request.candidate.id;
-    const where = { id: applicationId(id), userId };
+    const where = { id: applicationId(id), userId, ...productionApplicationVisibility() };
     try {
       return await serial(this.db, async (transaction) => {
         const application = await transaction.application.findUnique({ where, select: {
@@ -215,7 +219,7 @@ class ApplicationsController {
   @Header("Cache-Control", "private, no-store")
   @HttpCode(204)
   async remove(@Req() request: SessionRequest, @Param("id") id: string) {
-    const { count } = await this.db.application.deleteMany({ where: { id: applicationId(id), userId: request.candidate.id } });
+    const { count } = await this.db.application.deleteMany({ where: { id: applicationId(id), userId: request.candidate.id, ...productionApplicationVisibility() } });
     if (!count) throw applicationMissing();
   }
 }

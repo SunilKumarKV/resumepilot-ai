@@ -2,6 +2,7 @@ import { redirectExpiredSession } from "../../lib/expired-session";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { showSampleContent } from "../../../site-config";
 import { apiOrigin } from "../../../api-origin";
 import { RetryPanel } from "../../components/retry-panel";
 import { AccountLayout } from "../../components/account-layout";
@@ -24,7 +25,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   return (
     <AccountLayout title="Applications" wide>
       {applications?.ok && resumes?.ok && reviewed?.ok
-        ? <ApplicationTrackerPanel initial={await applications.json()} resumes={await resumes.json()} reviewed={(await reviewed.json()).resumes} initialSource={source === "practice" ? "practice" : "all"} />
+        ? <ApplicationTrackerPanel initial={await applications.json()} resumes={await resumes.json()} reviewed={(await reviewed.json()).resumes} showPractice={showSampleContent()} initialSource={showSampleContent() && source === "practice" ? "practice" : "all"} />
         : <RetryPanel message="Applications could not be loaded." />}
     </AccountLayout>
   );

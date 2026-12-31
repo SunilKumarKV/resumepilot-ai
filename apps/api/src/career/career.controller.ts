@@ -1,3 +1,4 @@
+import { productionReportVisibility } from "../jobs/production-visibility.js";
 import {
   BadRequestException, Body, ConflictException, Controller, Get, Header, Inject, NotFoundException,
   Param, Patch, Post, Req, UseFilters, UseGuards,
@@ -62,7 +63,7 @@ export class CareerController {
       this.db.resume.findMany({ where: { userId, builderDraft: false, archivedAt: null, analysis: { is: { OR: [
         { extraction: { not: Prisma.AnyNull } }, { edits: { not: Prisma.AnyNull } },
       ] } } }, orderBy: { createdAt: "desc" }, take: 50, select: { id: true, fileName: true } }),
-      this.db.savedAnalysis.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 50,
+      this.db.savedAnalysis.findMany({ where: { userId, ...await productionReportVisibility(this.db) }, orderBy: { createdAt: "desc" }, take: 50,
         select: { id: true, jobTitle: true, createdAt: true } }),
       this.db.mockInterview.findMany({ where: { userId, feedback: { not: Prisma.DbNull } }, orderBy: { createdAt: "desc" }, take: 50,
         select: { id: true, role: true, createdAt: true } }),
@@ -194,7 +195,7 @@ export class CareerController {
     const [resume, comparison, interview] = await Promise.all([
       selection.resumeId ? ownedResume(this.db, selection.resumeId, userId) : null,
       selection.comparisonId ? this.db.savedAnalysis.findUnique({
-        where: { id: selection.comparisonId, userId }, select: { jobTitle: true, snapshot: true },
+        where: { id: selection.comparisonId, userId, ...await productionReportVisibility(this.db) }, select: { jobTitle: true, snapshot: true },
       }) : null,
       selection.interviewId ? this.db.mockInterview.findUnique({
         where: { id: selection.interviewId, userId, feedback: { not: Prisma.DbNull } }, select: { role: true, feedback: true },

@@ -1,3 +1,4 @@
+import { productionBillingVisibility } from "./production-billing.js";
 import { HttpException, Inject, Injectable } from "@nestjs/common";
 import { API_ENVIRONMENT, type Environment } from "../config/environment.js";
 import { DatabaseService } from "../database/database.module.js";
@@ -16,7 +17,8 @@ export class Allowance {
 
   private async plan(tx: Prisma.TransactionClient, userId: string, now: Date) {
     const active = await tx.billingSubscription.findFirst({
-      where: { userId, paidThrough: { gt: now }, ...(this.env.BILLING_MODE !== "fake" && { provider: { not: "fake" } }) }, select: { paidThrough: true },
+      where: { userId, paidThrough: { gt: now }, ...productionBillingVisibility(this.env.NODE_ENV === "production"),
+        ...(this.env.BILLING_MODE !== "fake" && { provider: { not: "fake" } }) }, select: { paidThrough: true },
     });
     return active ? { plan: "Premium", limit: this.env.AI_PREMIUM_MONTHLY } :
       { plan: "Free", limit: this.env.AI_FREE_MONTHLY };

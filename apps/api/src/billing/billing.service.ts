@@ -1,3 +1,4 @@
+import { productionBillingVisibility } from "./production-billing.js";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { z } from "zod";
 import { validate } from "../accounts/validation.js";
@@ -26,12 +27,14 @@ export class Billing {
   }
 
   async status(userId: string) {
+    const production = this.env.NODE_ENV === "production";
+    const subscription = { userId, ...productionBillingVisibility(production) };
     const [allowance, subscriptions, payments] = await Promise.all([
       this.allowance.status(userId),
-      this.db.billingSubscription.findMany({ where: { userId }, select: {
+      this.db.billingSubscription.findMany({ where: subscription, select: {
         ...publicSubscription, checkoutUrl: true, externalId: true, checkoutId: true, slot: true,
       }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 5 }),
-      this.db.billingPayment.findMany({ where: { subscription: { userId } }, select: safePayments,
+      this.db.billingPayment.findMany({ where: { subscription, ...(production && { NOT: { invoice: { is: { sandbox: true } } } }) }, select: safePayments,
         orderBy: [{ occurredAt: "desc" }, { id: "desc" }], take: 30 }),
     ]);
     const offers = (this.env.NODE_ENV === "production" ? [] : this.gateways.offers()).map(({ provider, interval, amount, currency, totalCount }) => ({

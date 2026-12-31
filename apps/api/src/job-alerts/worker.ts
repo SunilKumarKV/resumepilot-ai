@@ -1,3 +1,4 @@
+import { productionApplicationVisibility } from "../jobs/production-visibility.js";
 import { Prisma } from "../generated/prisma/client.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { filteredCampusJobs, storedLiveFilters } from "../jobs/live-filters.js";
@@ -63,7 +64,7 @@ async function checkDeadlines(db: PrismaClient, userId: string, now: Date) {
     const through = new Date(today);
     through.setUTCDate(today.getUTCDate() + 3);
     const jobs = await tx.campusJob.findMany({
-      where: { ...campusJobWhere(userId, now), applications: { some: { userId, stage: { not: "closed" } } },
+      where: { ...campusJobWhere(userId, now), applications: { some: { userId, ...productionApplicationVisibility(), stage: { not: "closed" } } },
         closingDate: { gte: today, lte: through } },
       select: { id: true, closingDate: true },
     });
@@ -74,7 +75,7 @@ async function checkDeadlines(db: PrismaClient, userId: string, now: Date) {
       skipDuplicates: true,
     }) : { count: 0 };
     const interviews = await tx.application.findMany({
-      where: { userId, stage: { not: "closed" }, outcome: null,
+      where: { userId, ...productionApplicationVisibility(), stage: { not: "closed" }, outcome: null,
         interviewAt: { gt: now, lte: new Date(+now + 24 * 60 * 60 * 1000) } },
       select: { id: true, interviewAt: true },
     });

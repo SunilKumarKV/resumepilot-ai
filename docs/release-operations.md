@@ -107,9 +107,8 @@ The local stop/start topology can produce downtime. Its results cannot
 establish hosted rolling-deployment behavior.
 
 The Render staging API uses Gemini. Set `GEMINI_API_KEY` in the Render
-dashboard before deploying. Fake AI on a production-mode host requires
-`ALLOW_FAKE_AI_IN_PRODUCTION=true`. Reserve that override for isolated test
-hosts and keep it disabled on the live site.
+dashboard before deploying. Fake AI is available for isolated local and CI
+runs. Production-mode API hosts reject it.
 
 For staging, record the exact deployed SHA for web, API, and worker, check
 provider health and HTTPS ingress, and verify worker use of the same database
@@ -140,24 +139,27 @@ server requires authentication, supply both `SMTP_USER` and
 `MAIL_DRIVER=off` and `ALLOW_NO_EMAIL_IN_PRODUCTION=true`. Password reset
 and email verification depend on delivery.
 
-Keep `ALLOW_FAKE_AI_IN_PRODUCTION`,
-`ALLOW_FAKE_EMBEDDINGS_IN_PRODUCTION`, and
-`ALLOW_SANDBOX_BILLING_IN_PRODUCTION` disabled on the live site. Fake
-billing remains restricted to test mode. Sandbox billing only accepts
-test credentials. Paid checkout is hidden on production-mode deployments.
-The admin **Production readiness** panel reports configuration and recent
-sync status without displaying environment values.
+Production refuses fake AI, fake embeddings, sandbox or fake billing,
+sample content, practice catalog access and fixture ingestion. The former
+production overrides no longer grant access. Paid checkout is hidden on
+production-mode deployments. The admin **Production readiness** panel
+reports configuration and recent sync status without displaying values.
 
-The web production build hides sample content by default. Set
-`SHOW_SAMPLE_CONTENT=true` at build and runtime only on hosts intended to
-show labelled samples. A production API also needs
-`SHOW_PRACTICE_JOBS=true` to expose practice catalog entries. The normal
-CI browser suite explicitly enables sample content to test that path.
+Run `pnpm test:e2e` with a disposable database. It builds the fixture web
+app for the test-only loopback API on port 44009. Sample content is
+unavailable in indexable, Vercel and Render builds. Production-mode seed,
+fixture sync and browser fixture commands refuse to run. The Render API
+applies migrations on deploy and its cron runs the configured source sync.
 
-Seed, fixture sync and Playwright commands refuse production mode without
-`ALLOW_FIXTURES_IN_PRODUCTION=true`. This override is for disposable
-test databases. The Render API runs migrations on deploy and its cron runs
-the configured source sync.
+Production filters positively marked records at read time. This includes
+practice copies, reports marked as practice or linked to an existing
+fixture job, fixture-source applications, sandbox invoices and payments
+with a sandbox invoice. Fake subscriptions and subscriptions whose only
+recorded invoices are sandbox invoices cannot grant Premium in production.
+There is no data migration. Reports without a
+practice marker whose fixture job has been deleted, user-entered job
+links, and historical artifacts without trusted provenance require manual
+review. A campus name or a title is insufficient to identify fixture data.
 
 Run `node scripts/verify-production-ready.mjs` from the repository root.
 It builds with synthetic production settings, checks startup validation

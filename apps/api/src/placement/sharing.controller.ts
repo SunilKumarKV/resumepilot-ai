@@ -1,3 +1,4 @@
+import { productionReportVisibility } from "../jobs/production-visibility.js";
 import {
   Controller, Delete, Get, Header, HttpCode, Inject, NotFoundException, Param, Put, Req, UseGuards,
 } from "@nestjs/common";
@@ -21,7 +22,7 @@ export class SharingController {
   async preview(@Req() request: SessionRequest, @Param("id") id: string) {
     const userId = request.candidate.id;
     const report = await this.db.savedAnalysis.findUnique({
-      where: { id: placementId(id), userId }, select: { ...sharedReportFields, placementGrants: { select: { cellId: true } } },
+      where: { id: placementId(id), userId, ...await productionReportVisibility(this.db) }, select: { ...sharedReportFields, placementGrants: { select: { cellId: true } } },
     });
     if (!report) throw missingReport();
     const membership = await this.db.placementMembership.findMany({
@@ -44,7 +45,7 @@ export class SharingController {
     const cellId = placementId(cell);
     try {
       await this.db.$transaction(async (tx) => {
-        const report = await tx.savedAnalysis.findUnique({ where: { id: reportId, userId: studentId }, select: { id: true } });
+        const report = await tx.savedAnalysis.findUnique({ where: { id: reportId, userId: studentId, ...await productionReportVisibility(tx) }, select: { id: true } });
         if (!report) throw missingReport();
         const member = await tx.placementMembership.findUnique({
           where: { cellId_userId: { cellId, userId: studentId }, role: "student" }, select: { cellId: true },
@@ -65,7 +66,7 @@ export class SharingController {
   async revoke(@Req() request: SessionRequest, @Param("id") id: string, @Param("cellId") cell: string) {
     const studentId = request.candidate.id;
     await this.db.reportSharingGrant.deleteMany({
-      where: { reportId: placementId(id), cellId: placementId(cell), studentId, report: { userId: studentId } },
+      where: { reportId: placementId(id), cellId: placementId(cell), studentId, report: { userId: studentId, ...await productionReportVisibility(this.db) } },
     });
   }
 
@@ -74,7 +75,7 @@ export class SharingController {
   list(@Req() request: SessionRequest, @Param("cellId") cellId: string) {
     return asCoordinator(this.db, cellId, request.candidate.id, async (tx) => {
       const grants = await tx.reportSharingGrant.findMany({
-        where: { cellId, student: { role: "student" } },
+        where: { cellId, student: { role: "student" }, report: await productionReportVisibility(this.db) },
         orderBy: [{ createdAt: "desc" }, { reportId: "asc" }],
         select: { reportId: true, report: { select: sharedReportFields } },
       });
@@ -90,7 +91,7 @@ export class SharingController {
   detail(@Req() request: SessionRequest, @Param("cellId") cellId: string, @Param("id") id: string) {
     return asCoordinator(this.db, cellId, request.candidate.id, async (tx) => {
       const grant = await tx.reportSharingGrant.findUnique({
-        where: { reportId_cellId: { reportId: placementId(id), cellId }, student: { role: "student" } },
+        where: { reportId_cellId: { reportId: placementId(id), cellId }, student: { role: "student" }, report: await productionReportVisibility(this.db) },
         select: { report: { select: sharedReportFields } },
       });
       if (!grant) throw missingReport();

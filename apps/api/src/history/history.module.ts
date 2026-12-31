@@ -1,3 +1,4 @@
+import { productionReportVisibility } from "../jobs/production-visibility.js";
 import {
   BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, HttpCode, HttpException, Inject, InternalServerErrorException,
   Module, NotFoundException, Param, Post, Query, Req, StreamableFile, UseGuards,
@@ -62,6 +63,9 @@ class HistoryController {
             where: { userId_requestId: { userId, requestId } }, select: savedIdentity,
           });
           if (previous) {
+            if (!await transaction.savedAnalysis.findUnique({ where: { id: previous.id, ...await productionReportVisibility(transaction) }, select: { id: true } })) {
+              throw new NotFoundException("Saved report not found.");
+            }
             if (previous.resumeId !== selection.resumeId || previous.jobId !== selection.jobId ||
                 previous.jobSource !== selection.jobSource || previous.comparisonToken !== comparisonToken) {
               throw new ConflictException("This save request belongs to another comparison.");
@@ -106,7 +110,7 @@ class HistoryController {
     const after = cursor(parsed.data.cursor);
     const rows = await this.db.savedAnalysis.findMany({
       where: {
-        userId: request.candidate.id,
+        userId: request.candidate.id, ...await productionReportVisibility(this.db),
         ...(after && { OR: [
           { createdAt: { lt: after.createdAt } },
           { createdAt: after.createdAt, id: { lt: after.id } },
@@ -126,7 +130,7 @@ class HistoryController {
 
   private async ownedReport(id: string, userId: string) {
     const report = await this.db.savedAnalysis.findUnique({
-      where: { id: reportId(id), userId },
+      where: { id: reportId(id), userId, ...await productionReportVisibility(this.db) },
       select: { ...summary, resumeId: true, jobId: true, snapshot: true },
     });
     if (!report) throw new NotFoundException("Saved report not found.");
@@ -168,7 +172,7 @@ class HistoryController {
   @Header("Cache-Control", "private, no-store")
   async remove(@Req() request: SessionRequest, @Param("id") id: string) {
     const { count } = await this.db.savedAnalysis.deleteMany({
-      where: { id: reportId(id), userId: request.candidate.id },
+      where: { id: reportId(id), userId: request.candidate.id, ...await productionReportVisibility(this.db) },
     });
     if (!count) throw new NotFoundException("Saved report not found.");
   }

@@ -70,7 +70,7 @@ function ApplicationCard({ id, title, stage, busy, onActions, children }: {
   </li>;
 }
 
-export function ApplicationTracker({ initial, resumes, reviewed, initialSource }: { initial: Application[]; resumes: ResumeOption[]; reviewed: { id: string }[]; initialSource: "all" | "practice" }) {
+export function ApplicationTracker({ initial, resumes, reviewed, initialSource, showPractice = true }: { initial: Application[]; resumes: ResumeOption[]; reviewed: { id: string }[]; initialSource: "all" | "practice"; showPractice?: boolean }) {
   const [applications, setApplications] = useState(initial);
   const [visibleApplications, previewStage] = useOptimistic(applications, (items, update: { id: string; stage: Stage }) =>
     items.map((item) => item.id === update.id ? { ...item, stage: update.stage } : item));
@@ -181,7 +181,7 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource }
             onChange={(event) => { const value = event.target.value as typeof source; transitionList(() => setSource(value)); }}>
             <option value="all">All sources</option>
             <option value="live">Live applications</option>
-            <option value="practice">Practice applications</option>
+            {showPractice && <option value="practice">Practice applications</option>}
           </select>
         </div>
     </>;

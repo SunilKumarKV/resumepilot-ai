@@ -79,7 +79,7 @@ export default async function LiveRecommendationsPage({ searchParams }: {
         <p role="alert" className="mt-4">Choose an available reviewed resume and check your filters.</p> :
         <RetryPanel message="Live recommendations could not be loaded." />)}
       {data && <section className="mt-5" aria-label="Ranked live jobs">
-        {!data.eligibleCount ? <LiveJobsEmpty filtered={Object.values(filters).some(Boolean)} /> :
+        {!data.eligibleCount ? <LiveJobsEmpty filtered={sync?.hasEligibleListings !== false && Object.values(filters).some(Boolean)} /> :
           !data.scorableCount ? <EmptyState message="Eligible listings do not provide enough requirements to calculate a match." action={{ label: "Browse Live Jobs", href: "/placement#live-jobs" }} /> :
             <p>{data.scorableCount} scorable of {data.eligibleCount} eligible listings</p>}
         {data.matches.length > 0 && <ul className="space-y-3">

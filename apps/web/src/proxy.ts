@@ -3,14 +3,27 @@ import { NextResponse, type NextRequest } from "next/server";
 import { pagePolicy } from "../security-headers";
 import { showSampleContent } from "../site-config";
 
+const sampleAssets = new Set([
+  "/sample-resume.pdf", "/comparison-preview-light.webp", "/comparison-preview-dark.webp", "/resumepilot-preview.webp",
+]);
+
 export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  const sampleAsset = ["/sample-resume.pdf", "/comparison-preview-light.webp", "/comparison-preview-dark.webp"].includes(path);
+  const imageOptimizer = path === "/_next/image";
+  const image = request.nextUrl.searchParams.get("url");
+  let assetPath = path;
+  try {
+    if (imageOptimizer && image) assetPath = new URL(image, request.nextUrl.origin).pathname;
+    assetPath = decodeURIComponent(assetPath);
+  } catch {
+    return new NextResponse(null, { status: 400 });
+  }
+  const sampleAsset = sampleAssets.has(assetPath);
   const practiceRecommendations = path === "/recommendations" && request.nextUrl.searchParams.get("practice") === "true";
-  if ((sampleAsset || practiceRecommendations) && !showSampleContent()) {
+  if ((sampleAsset || practiceRecommendations || assetPath === "/sample-comparison") && !showSampleContent()) {
     return new NextResponse(null, { status: 404 });
   }
-  if (sampleAsset) return NextResponse.next();
+  if (sampleAsset || imageOptimizer || /\.[^/]+$/.test(path)) return NextResponse.next();
   const headers = new Headers(request.headers);
   headers.set("x-resumepilot-return-path", request.nextUrl.pathname + request.nextUrl.search);
   const nonce = crypto.randomUUID();
@@ -26,7 +39,7 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/sample-resume.pdf", "/comparison-preview-light.webp", "/comparison-preview-dark.webp",
-    "/((?!api(?:/|$)|_next(?:/|$)|.*\\.[^/]+$).*)",
+    "/_next/image",
+    "/((?!api(?:/|$)|_next(?:/|$)).*)",
   ],
 };

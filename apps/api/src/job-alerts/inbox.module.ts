@@ -1,3 +1,4 @@
+import { productionApplicationVisibility } from "../jobs/production-visibility.js";
 import {
   Controller, ForbiddenException, Get, Header, HttpCode, Inject, Module, NotFoundException, Patch, Post, Req, Body, Param, UseGuards,
 } from "@nestjs/common";
@@ -19,7 +20,7 @@ const visibleNotices = (userId: string, now = new Date()) => ({
   userId,
   OR: [
     { applicationId: null },
-    { application: { is: { userId, stage: { not: "closed" as const }, outcome: null, interviewAt: { gt: now } } },
+    { application: { is: { userId, ...productionApplicationVisibility(), stage: { not: "closed" as const }, outcome: null, interviewAt: { gt: now } } },
       user: { savedJobSearches: { some: { deadlineReminders: true } } } },
   ],
 });
@@ -78,7 +79,7 @@ class InboxController {
     await this.db.$transaction(async (tx) => {
       const alerts = await visibleJobAlerts(tx, userId);
       await tx.jobNotification.updateMany({ where: { userId, id: { in: alerts.map(({ id }) => id) }, readAt: null }, data: { readAt: now } });
-      await tx.accountNotice.updateMany({ where: { userId, readAt: null }, data: { readAt: now } });
+      await tx.accountNotice.updateMany({ where: { userId, readAt: null, OR: [{ applicationId: null }, { application: productionApplicationVisibility() }] }, data: { readAt: now } });
     });
   }
 

@@ -113,12 +113,21 @@ export class CampusJobsController {
 
   @Get("live-jobs/status")
   @Header("Cache-Control", "private, no-store")
-  async status() {
-    const latest = await this.db.jobSyncRun.findFirst({
-      where: { outcome: "complete", OR: [{ provider: { startsWith: "company:" } }, { provider: { startsWith: "Adzuna:" } }] },
-      orderBy: { completedAt: "desc" }, select: { completedAt: true },
-    });
-    return { lastSuccessfulSyncAt: latest?.completedAt ?? null, checkedAt: new Date() };
+  async status(@Req() request: SessionRequest) {
+    const source = { OR: [{ provider: { startsWith: "company:" } }, { provider: { startsWith: "Adzuna:" } }] };
+    const orderBy = [{ completedAt: "desc" as const }, { id: "desc" as const }];
+    const [successful, latest, visibleJob] = await Promise.all([
+      this.db.jobSyncRun.findFirst({ where: { ...source, outcome: "complete" }, orderBy, select: { completedAt: true } }),
+      this.db.jobSyncRun.findFirst({ where: { ...source, outcome: { in: ["complete", "partial", "failed"] } }, orderBy, select: { outcome: true } }),
+      process.env.NODE_ENV === "production"
+        ? this.db.campusJob.findFirst({ where: { ...campusJobWhere(request.candidate.id), duplicateOfId: null }, select: { id: true } })
+        : undefined,
+    ]);
+    return {
+      lastSuccessfulSyncAt: successful?.completedAt ?? null, checkedAt: new Date(),
+      latestSyncIssue: latest?.outcome === "partial" || latest?.outcome === "failed" ? latest.outcome : null,
+      ...(visibleJob !== undefined && { hasEligibleListings: Boolean(visibleJob) }),
+    };
   }
 
   @Get("live-jobs/:id")
