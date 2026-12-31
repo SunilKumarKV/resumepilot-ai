@@ -2,7 +2,7 @@ import Link from "next/link";
 import { WorkspaceLink } from "../../components/workspace-link";
 import { linkClass } from "../../components/form-feedback";
 import { TrackApplication } from "../../components/track-application";
-import { AdzunaAttribution, JobPostingLinks, jobFreshness, providerLabel } from "./live-job-source";
+import { AdzunaAttribution, JobPostingLinks, ListingCheck, providerLabel } from "./live-job-source";
 import type { CampusJob } from "./placement-api";
 
 export function LiveJobCard({ job }: { job: CampusJob }) {
@@ -16,7 +16,7 @@ export function LiveJobCard({ job }: { job: CampusJob }) {
     <p className="text-sm">{[location, workMode, employmentType].filter(Boolean).join(" · ") || "Location and work details unspecified"}</p>
     <p className="text-sm">{postingDate && `Posted ${postingDate.slice(0, 10)}`}{postingDate && closingDate && " · "}
       {closingDate && `Closes ${closingDate.slice(0, 10)} UTC`}</p>
-    {job.lastCheckedAt && <p className="text-sm text-ink-muted"><time dateTime={job.lastCheckedAt}>{jobFreshness(job.lastCheckedAt)}</time></p>}
+    <ListingCheck {...job} />
     {(requiredSkills.length > 0 || preferredSkills.length > 0) && <p className="wrap-anywhere text-sm">
       Skills: {[...requiredSkills, ...preferredSkills].join(", ")}
     </p>}

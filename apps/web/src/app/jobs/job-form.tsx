@@ -209,6 +209,7 @@ export function JobForm({ job, draftFields, campus, saving, error, onSave, onClo
               onChange={(event) => setDetails({ ...details, [key]: event.target.value })}
               {...fieldFeedback(key, fieldErrors)} />
             <FieldError name={key} error={fieldErrors.fields[key]} />
+            {key === "applicationUrl" && <p className="text-sm text-ink-muted">Add the application page students should use for this campus listing.</p>}
           </div>)}
         </div>}
       </fieldset>

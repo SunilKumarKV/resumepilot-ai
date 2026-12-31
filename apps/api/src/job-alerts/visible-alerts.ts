@@ -1,3 +1,4 @@
+import { freshListings } from "../jobs/listing-freshness.js";
 import { productionApplicationVisibility } from "../jobs/production-visibility.js";
 import { withLiveSourceKind } from "../jobs/job-source-kind.js";
 import type { Prisma } from "../generated/prisma/client.js";
@@ -9,7 +10,8 @@ export async function visibleJobAlerts(tx: Prisma.TransactionClient, userId: str
   const searches = await tx.savedJobSearch.findMany({ where: { userId }, select: { id: true, frequency: true, deadlineReminders: true } });
   const active = searches.filter(({ frequency }) => frequency).map(({ id }) => id);
   const reminders = searches.some(({ deadlineReminders }) => deadlineReminders);
-  const job = campusJobWhere(userId, now);
+  const scope = campusJobWhere(userId, now);
+  const job = { ...scope, AND: [...scope.AND, freshListings(now)], duplicateOfId: null };
   const branches: Prisma.JobNotificationWhereInput[] = [];
   if (active.length) branches.push({ eventKey: "new-match", searchIds: { hasSome: active } });
   if (reminders) branches.push({ eventKey: { startsWith: "deadline:" }, job: {

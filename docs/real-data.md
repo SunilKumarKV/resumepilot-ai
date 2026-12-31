@@ -239,3 +239,59 @@ Best-match ordering in Live Jobs and live recommendations scores at most the
 newest 2,000 listings after visibility and search filters are applied. Posting
 date orders that window, with undated listings last and listing ID breaking
 ties. Narrow the filters to include older listings in the ranking window.
+
+## Provider health and listing freshness
+
+Each enabled source shows its own last completed attempt and successful sync.
+**Never synced** means there is no recorded attempt. **Current** means the last
+attempt completed successfully within the freshness window. **Delayed** means
+the last successful run is older than that window. **Unavailable** means the
+most recent attempt failed or was incomplete. Skipped runs do not advance
+either timestamp. Source health describes the feed. An individual posting can
+still have a recent check during an incomplete run if the provider returned it.
+
+Set `JOB_LISTING_FRESHNESS_HOURS` on the API and alert worker together. The
+default is 48 hours, and accepted values are whole hours from 1 through 720.
+Live Jobs and Recommendations keep open provider listings visible with their
+own check time. A stale or unchecked provider listing has no primary Apply on
+Source action and cannot produce or surface a saved-search or deadline alert.
+A fresh alternate keeps its own source label and check time. Campus listings
+use the coordinator-provided application URL and the existing publication,
+closing date, and membership rules. A campus posting without a URL tells the
+candidate to contact the placement cell. Saved reports and application
+history remain available. An incomplete or failed run does not close omitted
+rows. Explicit closure, expiry, and the complete-sync missing-listing policy
+continue to apply.
+
+### First authorized staging sync with Greenhouse
+
+1. Obtain written approval for one named employer and board token. Record
+   permission to retrieve, store and display the agreed fields, attribution,
+   link to the original posting, polling cadence, retention and withdrawal
+   process. Record the approver, scope, reference and review date in Platform
+   operations using `company_permission`. Public GET access does not establish
+   republication permission. The existing adapter uses the Job Board API's
+   listing GET and `absolute_url`. It submits no applications. [Greenhouse Job Board API](https://docs.greenhouse.io/job-board.html)
+2. Obtain explicit authorization to use the dedicated staging environment
+   and to make the first live request. Verify the staging deployment runs
+   PR 41 or later, uses its staging database, preserves the production
+   fixture/provider restrictions and has indexing disabled. Register the
+   approved Greenhouse board slug. Leave every other board disabled and keep
+   Adzuna and career-page sync off.
+3. After authorization, enable the approved registry entry and set
+   `ENABLE_COMPANY_BOARD_SYNC=true` for staging only. Keep the scheduled
+   service paused for the initial check. Use Platform operations → Job
+   sources → Run now for that source. Record the deployment SHA, source key,
+   outcome, checked/opened/updated counts and timestamp. If a run is partial
+   or fails, inspect the safe error code before attempting another run.
+4. As a staging candidate, verify the correct company/Greenhouse label,
+   per-source status, listing check time and original application URL in Live
+   Jobs and Recommendations. Verify a repeat run does not duplicate the
+   listing or its alerts. Do not submit an application. Use isolated
+   fixtures for failure, staleness and closure drills so real records stay
+   intact. Enable the approved staging schedule only after review, or
+   disable the board and source flag to end the pilot.
+
+PR 41 uses a mock Greenhouse transport and disposable local PostgreSQL.
+No board permission, hosted configuration, live response or activation
+has been verified.

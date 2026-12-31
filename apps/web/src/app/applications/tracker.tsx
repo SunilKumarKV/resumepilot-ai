@@ -1,6 +1,6 @@
 "use client";
 
-import { AdzunaAttribution } from "../placement/live-job-source";
+import { AdzunaAttribution, ListingCheck, type ListingFreshness } from "../placement/live-job-source";
 import { Badge } from "../../components/ui/badge";
 
 import { transitionList } from "../../lib/workspace-transition";
@@ -25,7 +25,7 @@ const stages = { to_apply: "To Apply", applied: "Applied", interview: "Interview
 type Stage = keyof typeof stages;
 type Application = ApplicationDetails & {
   id: string; jobTitle: string; company: string | null; sample: boolean; stage: Stage; campusName: string | null; externalSource: string | null;
-  liveListing: { availability: "open" | "closed"; closingDate: string | null; applicationUrl: string | null; sourceUrl?: string | null } | null;
+  liveListing: { availability: "open" | "closed"; freshness?: ListingFreshness; lastCheckedAt?: string | null; closingDate: string | null; applicationUrl: string | null; sourceUrl?: string | null } | null;
   resumeSelected: boolean; resume: ResumeOption | null;
 };
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
@@ -251,6 +251,12 @@ export function ApplicationTracker({ initial, resumes, reviewed, initialSource, 
                       {item.liveListing?.availability === "closed" ? <Badge>No longer listed</Badge> :
                         item.liveListing ? "Listing open" : "Current listing unavailable"}
                       {item.liveListing?.closingDate && ` · Closes ${item.liveListing.closingDate.slice(0, 10)} UTC`}
+                    </p>}
+                    {item.liveListing && <ListingCheck {...item.liveListing} />}
+                    {item.liveListing?.availability === "open" && !item.liveListing.applicationUrl && <p className="text-sm text-ink-muted">
+                      {item.liveListing.freshness === "delayed" || item.liveListing.freshness === "unverified"
+                        ? "Application link paused until the listing is checked."
+                        : item.campusName ? "No application link from your placement coordinator." : "No application link from the source."}
                     </p>}
                     {item.liveListing?.applicationUrl && <a className={linkClass} href={item.liveListing.applicationUrl}
                       target="_blank" rel="noopener noreferrer">Apply on source</a>}

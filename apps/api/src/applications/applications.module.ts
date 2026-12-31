@@ -1,3 +1,4 @@
+import { canActOnFreshness, listingFreshness } from "../jobs/listing-freshness.js";
 import { productionApplicationVisibility } from "../jobs/production-visibility.js";
 import { showPracticeJobs } from "../jobs/job-source-kind.js";
 import {
@@ -60,17 +61,20 @@ async function currentListings(db: Prisma.TransactionClient, userId: string, app
   const ids = applications.flatMap(({ campusJobId }) => campusJobId ? [campusJobId] : []);
   const jobs = ids.length ? await db.campusJob.findMany({
     where: { id: { in: ids }, status: { in: ["published", "closed", "archived"] }, ...liveJobAudience(userId) },
-    select: { id: true, status: true, closingDate: true, applicationUrl: true },
+    select: { id: true, status: true, closingDate: true, applicationUrl: true, provider: true, cell: { select: { id: true } }, lastCheckedAt: true },
   }) : [];
   const byId = new Map(jobs.map((job) => [job.id, job]));
-  const today = utcDay();
+  const now = new Date();
+  const today = utcDay(now);
   return applications.map(({ campusJobId, ...application }) => {
     const job = campusJobId ? byId.get(campusJobId) : undefined;
     if (!job) return { ...application, liveListing: null };
     const open = job.status === "published" && (!job.closingDate || job.closingDate >= today);
+    const freshness = listingFreshness(job, now);
     return { ...application, liveListing: {
       id: job.id, availability: open ? "open" : "closed",
-      closingDate: job.closingDate, applicationUrl: open ? job.applicationUrl : null,
+      closingDate: job.closingDate, lastCheckedAt: job.lastCheckedAt, freshness,
+      applicationUrl: open && canActOnFreshness(freshness) ? job.applicationUrl : null,
       ...(open ? {} : { sourceUrl: job.applicationUrl }),
     } };
   });

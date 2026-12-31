@@ -76,7 +76,7 @@ test("production boot serves real history and hides marked practice data without
   async function listing(provider) {
     const row = await db.campusJob.create({ data: {
       title: "Developer vacancy", description: "JavaScript role", requiredSkills: ["JavaScript"],
-      provider, externalId: randomUUID(), status: "published",
+      provider, externalId: randomUUID(), status: "published", lastCheckedAt: new Date(),
     } });
     listings.push(row.id);
     return row;

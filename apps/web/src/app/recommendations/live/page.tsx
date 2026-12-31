@@ -9,7 +9,7 @@ import { inputClass, linkClass } from "../../../components/form-feedback";
 import { RetryPanel } from "../../../components/retry-panel";
 import { LiveFilters, readFilters } from "../../placement/live-filters";
 import { placementRequest } from "../../placement/placement-api";
-import { AdzunaAttribution, JobPostingLinks, jobFreshness, providerLabel, type JobAlternate, type JobOrigin } from "../../placement/live-job-source";
+import { AdzunaAttribution, JobPostingLinks, ListingCheck, providerLabel, type JobAlternate, type JobOrigin, type ListingFreshness } from "../../placement/live-job-source";
 import { LiveJobsEmpty, LiveJobsFreshness, type LiveSyncStatus } from "../../placement/live-job-status";
 import type { CareerProfile } from "../../profile/profile-form";
 
@@ -20,7 +20,7 @@ type Results = {
   eligibleCount: number; scorableCount: number; nextPage: number | null;
   matches: (JobOrigin & {
     id: string; title: string; company: string | null; source: string; postingDate: string | null;
-    sourceKind: "provider" | "campus" | "practice"; alternates?: JobAlternate[]; lastCheckedAt: string | null;
+    sourceKind: "provider" | "campus" | "practice"; alternates?: JobAlternate[]; lastCheckedAt: string | null; freshness?: ListingFreshness;
     location: string | null; workMode: string | null; employmentType: string | null; closingDate: string | null;
     requiredSkills: string[]; preferredSkills: string[];
     applicationUrl: string | null; score: number; strongestMatches: string[];
@@ -90,7 +90,7 @@ export default async function LiveRecommendationsPage({ searchParams }: {
               job.sourceKind === "provider" ? `via ${providerLabel(job)}` : job.source}
               {job.company ? ` · ${job.company}` : ""}{job.postingDate ? ` · Posted ${job.postingDate.slice(0, 10)}` : ""}</p>
             <p>{[job.location, job.workMode, job.employmentType].filter(Boolean).join(" · ")}</p>
-            {job.lastCheckedAt && <p><time dateTime={job.lastCheckedAt}>{jobFreshness(job.lastCheckedAt)}</time></p>}
+            <ListingCheck {...job} />
             {(job.requiredSkills.length > 0 || job.preferredSkills.length > 0) && <p className="wrap-anywhere">
               Skills: {[...job.requiredSkills, ...job.preferredSkills].join(", ")}
             </p>}
@@ -99,7 +99,7 @@ export default async function LiveRecommendationsPage({ searchParams }: {
             <p>Matching saved preferences: {job.matchingPreferences.join(", ") || "None"}</p>
             <WorkspaceLink className={linkClass} sharedKey={`job:campus:${job.id}`} href={`/compare?${new URLSearchParams({ jobId: job.id, jobSource: "campus", resumeId })}`}>Compare {job.title}</WorkspaceLink>
             <Link className={`${linkClass} ml-3`} href={`/compare/workspace?${new URLSearchParams({ jobId: job.id, resumeId })}`}>Compare alongside other jobs</Link>
-            <JobPostingLinks {...job} />
+            <JobPostingLinks {...job} cell={job.sourceKind === "campus"} />
             <TrackApplication jobId={job.id} jobSource="campus" />
           </li>)}
         </ul>}

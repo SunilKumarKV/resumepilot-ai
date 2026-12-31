@@ -22,9 +22,9 @@ import { SemanticRelevance } from "./semantic-relevance";
 export type ResumeOption = { id: string; fileName: string; createdAt: string; sourceResumeId?: string | null };
 export type JobOption = { id: string; title: string; company: string | null; practice?: boolean };
 
-import { AdzunaAttribution, JobPostingLinks, providerLabel, type JobAlternate, type JobOrigin } from "../placement/live-job-source";
+import { AdzunaAttribution, JobPostingLinks, ListingCheck, providerLabel, type ListingFreshness, type JobAlternate, type JobOrigin } from "../placement/live-job-source";
 
-export type CampusJobOption = JobOption & JobOrigin & { applicationUrl: string | null; cell: { id: string; name: string } | null; sourceKind?: "campus" | "provider" | "practice"; alternates?: JobAlternate[] };
+export type CampusJobOption = JobOption & JobOrigin & { freshness?: ListingFreshness; lastCheckedAt?: string | null; applicationUrl: string | null; cell: { id: string; name: string } | null; sourceKind?: "campus" | "provider" | "practice"; alternates?: JobAlternate[] };
 
 type Result = MatchResult & { comparisonToken: string };
 
@@ -155,6 +155,7 @@ export function ComparisonForm({ resumes, jobs, samples, campusJobs, initialResu
       {loading && <ProgressStages stages={compareStages} />}
       {selectedLive && <div className="mt-3 flex flex-wrap items-center gap-x-3">
         <AdzunaAttribution provider={selectedLive.provider} />
+        <ListingCheck {...selectedLive} />
         <JobPostingLinks {...selectedLive} />
       </div>}
       {jobId && (source === "sample" || source === "private" || source === "campus") && (

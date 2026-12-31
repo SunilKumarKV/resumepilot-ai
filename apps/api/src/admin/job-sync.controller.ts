@@ -1,3 +1,4 @@
+import { configuredJobSources, enabledJobSourceHealth } from "../jobs/source-health.js";
 import { sendMonitoring } from "../error-monitor.js";
 import { completeJobSync, type SyncChanges } from "../jobs/after-sync.js";
 import { embeddingsWaiting } from "../semantic/job-index.js";
@@ -12,9 +13,6 @@ import { utcDay } from "../placement/access.js";
 import { RateLimit } from "../accounts/attempt-limit.js";
 import { validate } from "../accounts/validation.js";
 import { DatabaseService } from "../database/database.module.js";
-import { adzunaAdapter } from "../jobs/providers/adzuna.js";
-import { careerPageAdapter } from "../jobs/providers/career-page.js";
-import { companyBoardAdapter } from "../jobs/providers/public-boards.js";
 import { reconcileProviderDuplicates } from "../jobs/provider-deduplication.js";
 import { minimumSyncIntervalMs, runConfiguredJobSource } from "../jobs/run-all-syncs.js";
 import { PlatformAdminGuard } from "./platform-admin.guard.js";
@@ -25,27 +23,11 @@ import { PlatformAdminGuard } from "./platform-admin.guard.js";
 export class JobSyncController {
   constructor(@Inject(DatabaseService) private readonly db: DatabaseService) {}
 
-  private async sources() {
-    const adzuna = adzunaAdapter();
-    const country = process.env.ADZUNA_COUNTRY;
-    const adzunaSource = country && /^[a-z]{2}$/.test(country) ? `Adzuna:${country}` : "Adzuna";
-    const companies = await this.db.jobSourceCompany.findMany({ orderBy: [{ displayName: "asc" }, { id: "asc" }] });
-    return [
-      { source: adzuna?.source ?? adzunaSource, label: "Adzuna", enabled: !!adzuna, adapter: () => adzuna },
-      ...companies.map((company) => ({
-        source: `company:${company.id}`, label: company.displayName,
-        enabled: company.enabled && !!company.permissionBasis && !!company.permissionNote.trim() &&
-          (company.provider !== "career_page" || Boolean(process.env.PUBLIC_SITE_URL)) &&
-          process.env[company.provider === "career_page" ? "ENABLE_CAREER_PAGE_SYNC" : "ENABLE_COMPANY_BOARD_SYNC"] === "true",
-        adapter: () => company.provider === "career_page" ? careerPageAdapter(company) : companyBoardAdapter(company),
-      })),
-    ];
-  }
 
   @Get()
   @Header("Cache-Control", "private, no-store")
   async status() {
-    const sources = await this.sources();
+    const sources = await configuredJobSources(this.db);
     return Promise.all(sources.map(async ({ source, label, enabled }) => {
       const [latest, attempted, lastError] = await Promise.all([
         this.db.jobSyncRun.findFirst({ where: { provider: source }, orderBy: [{ completedAt: "desc" }, { id: "desc" }] }),
@@ -67,19 +49,16 @@ export class JobSyncController {
   @Header("Cache-Control", "private, no-store")
   async readiness() {
     const env = process.env;
-    const sources = await this.sources();
+    const sources = await configuredJobSources(this.db);
     const enabled = sources.filter((source) => source.enabled).map(({ source }) => source);
-    const lastSuccess = await this.db.jobSyncRun.findFirst({
-      where: { provider: { in: enabled }, outcome: "complete" },
-      orderBy: { completedAt: "desc" }, select: { completedAt: true },
-    });
+    const health = await enabledJobSourceHealth(this.db, sources);
     return {
       "AI provider": env.AI_PROVIDER === "gemini" && Boolean(env.GEMINI_API_KEY?.trim()),
       Embeddings: env.JOB_EMBEDDINGS === "gemini" && Boolean(env.GEMINI_API_KEY?.trim()),
       Mail: env.MAIL_DRIVER === "smtp" && Boolean(env.SMTP_HOST && env.SMTP_FROM),
       "Billing mode": false,
       "Job sync enabled": enabled.length > 0,
-      "Last successful job sync": Boolean(lastSuccess && Date.now() - lastSuccess.completedAt.getTime() <= 48 * 3_600_000),
+      "Last successful job sync": health.length > 0 && health.every(({ state }) => state === "current"),
       "Public site URL": /^https:\/\//.test(env.PUBLIC_SITE_URL ?? ""),
       "Error monitoring configured": URL.canParse(env.ERROR_MONITOR_URL ?? "") && new URL(env.ERROR_MONITOR_URL!).protocol === "https:",
       "Indexing enabled": env.WEB_INDEXABLE === "true",
@@ -89,7 +68,7 @@ export class JobSyncController {
   @Get("attribution")
   @Header("Cache-Control", "private, no-store")
   async attribution() {
-    return (await this.sources()).filter(({ enabled }) => enabled).map(({ source, label }) => ({
+    return (await configuredJobSources(this.db)).filter(({ enabled }) => enabled).map(({ source, label }) => ({
       source, label, requirements: source.startsWith("Adzuna:")
         ? "Display the Adzuna attribution link with imported listings and follow the licence terms."
         : "Show the company source and original posting link. Follow the company permission conditions.",
@@ -129,7 +108,7 @@ export class JobSyncController {
   @HttpCode(202)
   async run(@Param("source") source: string, @Body() body: unknown) {
     const input = validate(z.object({ force: z.boolean().default(false) }).strict(), body);
-    const selected = (await this.sources()).find((entry) => entry.source === source && entry.enabled);
+    const selected = (await configuredJobSources(this.db)).find((entry) => entry.source === source && entry.enabled);
     if (!selected) throw new ConflictException("This job source is disabled or unavailable.");
     const changes: SyncChanges = { publishedIds: [], openedIds: [] };
     void runConfiguredJobSource(this.db, source, selected.adapter, input.force ? 0 : minimumSyncIntervalMs(), undefined, input.force, changes)

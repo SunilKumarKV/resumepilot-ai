@@ -38,6 +38,15 @@ describe("live job presentation", () => {
       .toEqual([job.applicationUrl, "https://www.adzuna.co.uk/"]);
   });
 
+  it("keeps the last check visible and suppresses the delayed source application link", () => {
+    const lastCheckedAt = "2026-12-19T10:00:00Z";
+    render(<LiveJobCard job={{ ...job, lastCheckedAt, freshness: "delayed" }} />);
+    expect(screen.getByText(/UTC$/).getAttribute("datetime")).toBe(lastCheckedAt);
+    expect(screen.getByText(/Application link paused/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Apply via Adzuna" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Adzuna", exact: true })).toBeTruthy();
+  });
+
   it("renders the description as literal text", () => {
     const { container } = render(<LiveJobCard job={job} />);
     expect(screen.getByText(job.description).textContent).toBe(job.description);

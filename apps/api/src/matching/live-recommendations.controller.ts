@@ -81,7 +81,7 @@ export class LiveRecommendationsController {
         return {
           ...match, listing: undefined, sourceKind: listing.sourceKind, provider: listing.provider, providerKind: listing.providerKind,
           company: listing.company, location: listing.location, workMode: listing.workMode, employmentType: listing.employmentType,
-          lastCheckedAt: listing.lastCheckedAt, closingDate: listing.closingDate, requiredSkills: listing.requiredSkills,
+          lastCheckedAt: listing.lastCheckedAt, freshness: listing.freshness, closingDate: listing.closingDate, requiredSkills: listing.requiredSkills,
           preferredSkills: listing.preferredSkills, alternates: listing.alternates, source: listing.cell?.name ?? (listing.provider?.startsWith("company:") ? listing.company ?? "Company job board" : listing.provider ?? "Live listing"), postingDate: listing.postingDate, applicationUrl: listing.applicationUrl,
           matchingPreferences: [
             ...(role ? [role] : []),
