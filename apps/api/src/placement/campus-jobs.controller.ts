@@ -1,3 +1,5 @@
+import { listingFreshnessHours } from "../jobs/listing-freshness.js";
+import { configuredJobSources, enabledJobSourceHealth } from "../jobs/source-health.js";
 import { liveAlternates, presentLiveJobs } from "../jobs/present-live-jobs.js";
 import { withLiveSourceKind } from "../jobs/job-source-kind.js";
 import {
@@ -114,20 +116,15 @@ export class CampusJobsController {
   @Get("live-jobs/status")
   @Header("Cache-Control", "private, no-store")
   async status(@Req() request: SessionRequest) {
-    const source = { OR: [{ provider: { startsWith: "company:" } }, { provider: { startsWith: "Adzuna:" } }] };
-    const orderBy = [{ completedAt: "desc" as const }, { id: "desc" as const }];
-    const [successful, latest, visibleJob] = await Promise.all([
-      this.db.jobSyncRun.findFirst({ where: { ...source, outcome: "complete" }, orderBy, select: { completedAt: true } }),
-      this.db.jobSyncRun.findFirst({ where: { ...source, outcome: { in: ["complete", "partial", "failed"] } }, orderBy, select: { outcome: true } }),
+    const now = new Date();
+    const [sources, visibleJob] = await Promise.all([
+      configuredJobSources(this.db).then((configured) => enabledJobSourceHealth(this.db, configured, now)),
       process.env.NODE_ENV === "production"
-        ? this.db.campusJob.findFirst({ where: { ...campusJobWhere(request.candidate.id), duplicateOfId: null }, select: { id: true } })
+        ? this.db.campusJob.findFirst({ where: { ...campusJobWhere(request.candidate.id, now), duplicateOfId: null }, select: { id: true } })
         : undefined,
     ]);
-    return {
-      lastSuccessfulSyncAt: successful?.completedAt ?? null, checkedAt: new Date(),
-      latestSyncIssue: latest?.outcome === "partial" || latest?.outcome === "failed" ? latest.outcome : null,
-      ...(visibleJob !== undefined && { hasEligibleListings: Boolean(visibleJob) }),
-    };
+    return { sources, checkedAt: now, freshnessHours: listingFreshnessHours(),
+      ...(visibleJob !== undefined && { hasEligibleListings: Boolean(visibleJob) }) };
   }
 
   @Get("live-jobs/:id")

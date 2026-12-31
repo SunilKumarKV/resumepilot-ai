@@ -106,6 +106,13 @@ export function companyBoardAdapter(board: CompanyBoard, transport = fetch, env 
       const start = ["lever", "smartrecruiters"].includes(board.provider) ? 0 : offset;
       const listings: SourceListing[] = [];
       const errors: { code: string }[] = [];
+      if (board.provider === "greenhouse") {
+        const total = row(row(data).meta).total;
+        if (total !== items.length ||
+            new Set(items.map((item) => String(row(item).id))).size !== items.length) {
+          errors.push({ code: "incomplete_greenhouse_snapshot" });
+        }
+      }
       const jobs = items.slice(start, start + 100).map(row);
       if (board.provider === "smartrecruiters") {
         for (let index = 0; index < jobs.length; index += 4) {

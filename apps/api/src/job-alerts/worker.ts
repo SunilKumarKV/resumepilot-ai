@@ -1,3 +1,4 @@
+import { freshListings } from "../jobs/listing-freshness.js";
 import { productionApplicationVisibility } from "../jobs/production-visibility.js";
 import { Prisma } from "../generated/prisma/client.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
@@ -20,7 +21,7 @@ export async function serial<T>(db: PrismaClient, run: (tx: Prisma.TransactionCl
 
 export async function matchingIds(tx: Prisma.TransactionClient, userId: string, filters: LiveFilters, now = new Date(), jobIds?: string[]) {
   const where = await filteredCampusJobs(tx, userId, filters, now);
-  const jobs = await tx.campusJob.findMany({ where: { ...where, ...(jobIds && { id: { in: jobIds } }), duplicateOfId: null }, orderBy: { id: "asc" }, select: { id: true } });
+  const jobs = await tx.campusJob.findMany({ where: { ...where, AND: [...where.AND, freshListings(now)], ...(jobIds && { id: { in: jobIds } }), duplicateOfId: null }, orderBy: { id: "asc" }, select: { id: true } });
   return jobs.map(({ id }) => id);
 }
 
@@ -63,8 +64,9 @@ async function checkDeadlines(db: PrismaClient, userId: string, now: Date) {
     const today = utcDay(now);
     const through = new Date(today);
     through.setUTCDate(today.getUTCDate() + 3);
+    const scope = campusJobWhere(userId, now);
     const jobs = await tx.campusJob.findMany({
-      where: { ...campusJobWhere(userId, now), applications: { some: { userId, ...productionApplicationVisibility(), stage: { not: "closed" } } },
+      where: { ...scope, AND: [...scope.AND, freshListings(now)], duplicateOfId: null, applications: { some: { userId, ...productionApplicationVisibility(), stage: { not: "closed" } } },
         closingDate: { gte: today, lte: through } },
       select: { id: true, closingDate: true },
     });

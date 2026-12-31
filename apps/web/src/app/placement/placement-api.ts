@@ -6,9 +6,9 @@ import type { CampusFields, Job } from "../jobs/job-form";
 
 export type Cell = { id: string; name: string };
 export type Membership = { cell: Cell; role: "student" | "coordinator" };
-import type { JobAlternate, JobOrigin } from "./live-job-source";
+import type { JobAlternate, JobOrigin, ListingFreshness } from "./live-job-source";
 
-export type CampusJob = Job & CampusFields & JobOrigin & { cell: Cell | null; sourceKind?: "practice" | "campus" | "provider"; lastCheckedAt?: string | null; alternates?: JobAlternate[]; status: "draft" | "published" | "closed" | "archived" };
+export type CampusJob = Job & CampusFields & JobOrigin & { cell: Cell | null; sourceKind?: "practice" | "campus" | "provider"; lastCheckedAt?: string | null; freshness?: ListingFreshness; alternates?: JobAlternate[]; status: "draft" | "published" | "closed" | "archived" };
 
 export async function placementRequest(path: string) {
   const jar = await cookies();

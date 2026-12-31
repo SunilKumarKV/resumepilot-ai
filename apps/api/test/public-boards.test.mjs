@@ -4,7 +4,7 @@ import { companyBoardAdapter, providerJson } from "../dist/jobs/providers/public
 
 const signal = new AbortController().signal;
 const jobs = {
-  greenhouse: { jobs: [{ id: 42, title: "Engineer", content: "&lt;p&gt;Build tools&lt;/p&gt;", absolute_url: "https://jobs.example.test/42" }] },
+  greenhouse: { meta: { total: 1 }, jobs: [{ id: 42, title: "Engineer", content: "&lt;p&gt;Build tools&lt;/p&gt;", absolute_url: "https://jobs.example.test/42" }] },
   lever: [{ id: "42", text: "Engineer", descriptionPlain: "Build tools", applyUrl: "https://jobs.example.test/42" }],
   ashby: { jobs: [{ isListed: true, title: "Engineer", descriptionPlain: "Build tools", jobUrl: "https://jobs.example.test/42", applyUrl: "https://jobs.example.test/apply" }] },
   smartrecruiters: { totalFound: 102, content: [{ id: "42", name: "Engineer", releasedDate: "2026-01-08T00:00:00Z" }] },
