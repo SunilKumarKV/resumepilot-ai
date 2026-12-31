@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadEnvironment } from "../dist/config/environment.js";
 
-test("production requires explicit opt-in for test AI", () => {
+test("production rejects test AI even with the former opt-in", () => {
   const overrides = { NODE_ENV: "production", AI_PROVIDER: "fake", ALLOW_FAKE_AI_IN_PRODUCTION: "false",
     WEB_ORIGIN: "https://example.test", DATABASE_URL: "postgresql://localhost/example",
     BILLING_MODE: "disabled", MAIL_DRIVER: "off", ALLOW_NO_EMAIL_IN_PRODUCTION: "true", PUBLIC_SITE_URL: "https://example.test", SESSION_SECRET: "synthetic-test-session-secret-000000", JOB_EMBEDDINGS: "disabled", RATE_LIMIT_BACKEND: "postgres" };
@@ -11,7 +11,7 @@ test("production requires explicit opt-in for test AI", () => {
   try {
     assert.throws(loadEnvironment, /AI_PROVIDER/);
     process.env.ALLOW_FAKE_AI_IN_PRODUCTION = "true";
-    assert.equal(loadEnvironment().AI_PROVIDER, "fake");
+    assert.throws(loadEnvironment, /AI_PROVIDER/);
     process.env.NODE_ENV = "test";
     process.env.ALLOW_FAKE_AI_IN_PRODUCTION = "false";
     assert.equal(loadEnvironment().AI_PROVIDER, "fake");

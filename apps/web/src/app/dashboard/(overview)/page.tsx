@@ -114,7 +114,7 @@ function Overview({ summary }: { summary: Summary }) {
     { title: "Uploaded resumes", count: summary.counts.resumes, href: "/resumes" },
     { title: "Saved comparisons", count: summary.counts.savedAnalyses, href: "#saved-analyses-title" },
     { title: "Live applications", count: summary.counts.liveApplications, href: "/applications" },
-    { title: "Practice applications", count: summary.counts.practiceApplications, href: "/applications?source=practice" },
+    ...(showSampleContent() ? [{ title: "Practice applications", count: summary.counts.practiceApplications, href: "/applications?source=practice" }] : []),
   ];
 
   return (

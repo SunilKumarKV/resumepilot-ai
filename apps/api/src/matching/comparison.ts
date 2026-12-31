@@ -1,4 +1,4 @@
-import { showPracticeJobs } from "../jobs/job-source-kind.js";
+import { showPracticeJobs, syntheticJobSource } from "../jobs/job-source-kind.js";
 import { NotFoundException, UnprocessableEntityException } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -92,7 +92,7 @@ export async function buildComparison(db: Prisma.TransactionClient, userId: stri
     ...(job.attribution && { attribution: job.attribution }),
     ...(reviewedRequirements ? { reviewedRequirements } : {}),
   };
-  const practice = input.jobSource === "sample" || ("practice" in job && job.practice === true);
+  const practice = input.jobSource === "sample" || ("provider" in job && job.provider === syntheticJobSource) || ("practice" in job && job.practice === true);
   const result = evaluateComparison({ id: resumeId, fileName: resume.fileName }, input, requirements, profile);
 
   // Excerpts belong in the result evidence. Preserve the profile values the

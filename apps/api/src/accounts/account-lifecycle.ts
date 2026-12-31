@@ -1,3 +1,5 @@
+import { productionBillingVisibility } from "../billing/production-billing.js";
+import { productionApplicationVisibility, productionLiveJobVisibility, productionReportVisibility } from "../jobs/production-visibility.js";
 import { lockPlatformAdmins, preventLastAdminRemoval } from "./platform-access.js";
 import { recordPrivacyEvent } from "../privacy/privacy-event.js";
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, UnauthorizedException } from "@nestjs/common";
@@ -126,19 +128,34 @@ export class AccountLifecycle {
   }
 
   async export(id: string) {
+    const production = process.env.NODE_ENV === "production";
     return this.db.user.findUniqueOrThrow({
       where: { id },
       select: {
         email: true, emailVerifiedAt: true, createdAt: true, profile: true,
-        billingSubscriptions: { select: { payments: { select: {
-          state: true, amount: true, currency: true, occurredAt: true,
-          invoice: { select: {
-            amount: true, currency: true, periodStart: true, periodEnd: true, issuedAt: true, sandbox: true,
+        billingSubscriptions: {
+          where: productionBillingVisibility(production),
+          select: { payments: {
+            where: production ? { NOT: { invoice: { is: { sandbox: true } } } } : {},
+            select: {
+              state: true, amount: true, currency: true, occurredAt: true,
+              invoice: { select: {
+                amount: true, currency: true, periodStart: true, periodEnd: true, issuedAt: true, sandbox: true,
+              } },
+            },
           } },
-        } } } },
+        },
         resumes: { select: { id: true, fileName: true, fileSize: true, format: true, createdAt: true, archivedAt: true, sourceResumeId: true, tailoring: true, editorDraft: true, editorSnapshot: true, builderDraft: true,
           analysis: { select: { extraction: true, edits: true, extractedAt: true, editedAt: true } } } },
-        careerGoals: true, careerThreads: { include: { messages: true } }, coverLetters: true, mockInterviews: { omit: { evaluationLease: true } }, accountNotices: true, emailJobAlerts: true, savedAnalyses: { omit: { comparisonToken: true, requestId: true } }, applications: { include: { events: true } }, jobs: true, savedJobSearches: true, jobNotifications: true,
+        careerGoals: true, careerThreads: { include: { messages: true } }, coverLetters: true,
+        mockInterviews: { omit: { evaluationLease: true } },
+        accountNotices: { where: { OR: [{ applicationId: null }, { application: productionApplicationVisibility() }] } },
+        emailJobAlerts: true,
+        savedAnalyses: { where: await productionReportVisibility(this.db), omit: { comparisonToken: true, requestId: true } },
+        applications: { where: productionApplicationVisibility(), include: { events: true } },
+        jobs: { where: production ? { practice: false } : {} },
+        savedJobSearches: true,
+        jobNotifications: { where: { job: productionLiveJobVisibility() } },
       },
     });
   }

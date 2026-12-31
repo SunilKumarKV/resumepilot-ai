@@ -1,8 +1,8 @@
 export const syntheticJobSource = "Synthetic feed";
 
 export function showPracticeJobs(env = process.env) {
-  if (env.SHOW_SAMPLE_CONTENT !== "true" && (env.NODE_ENV === "production" || env.SHOW_SAMPLE_CONTENT !== undefined)) return false;
-  return env.NODE_ENV !== "production" || env.SHOW_PRACTICE_JOBS === "true";
+  return env.NODE_ENV !== "production" &&
+    (env.SHOW_SAMPLE_CONTENT === undefined || env.SHOW_SAMPLE_CONTENT === "true");
 }
 
 export function liveSourceKind(job: { provider: string | null; cell: unknown }) {

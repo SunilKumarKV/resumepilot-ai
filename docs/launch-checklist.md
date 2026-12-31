@@ -64,9 +64,8 @@
 
 ## Phase 16 local regression checks
 
-- For local browser tests, run
-  `SHOW_SAMPLE_CONTENT=true API_INTERNAL_ORIGIN=http://127.0.0.1:44009 pnpm build`
-  immediately before `SHOW_SAMPLE_CONTENT=true pnpm test:e2e`.
+- For local browser tests, run `pnpm test:e2e` with a disposable database.
+  The command builds the web app for the isolated browser fixture setup.
 - See the [mobile Lighthouse measurements](lighthouse.md#phase-16-public-route-recheck)
   for the decision to retain nonce CSP.
 - Run `CSP_SMOKE_URL=http://localhost:33009 node scripts/csp-smoke.mjs`

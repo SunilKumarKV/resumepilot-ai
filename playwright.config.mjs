@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 
-if (process.env.NODE_ENV === "production" && process.env.ALLOW_FIXTURES_IN_PRODUCTION !== "true") {
-  throw new Error("Refusing browser fixtures in production mode without ALLOW_FIXTURES_IN_PRODUCTION=true.");
+if (process.env.NODE_ENV === "production") {
+  throw new Error("Refusing browser fixtures in production mode.");
 }
 
 const apiOrigin = "http://127.0.0.1:44009";
@@ -27,7 +27,7 @@ const localServers = [
   {
     command: "pnpm --filter @resumepilot/web exec next start --port 33009",
     url: `${localOrigin}/login`,
-    env: { API_INTERNAL_ORIGIN: apiOrigin, SHOW_SAMPLE_CONTENT: "true", NEXT_DIST_DIR: ".next" },
+    env: { API_INTERNAL_ORIGIN: apiOrigin, SHOW_SAMPLE_CONTENT: "true", RESUMEPILOT_LOCAL_BROWSER_TEST: "true", NEXT_DIST_DIR: ".next" },
   },
 ];
 

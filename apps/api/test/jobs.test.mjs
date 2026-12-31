@@ -307,6 +307,8 @@ test("production hides previously seeded practice jobs, copies and fixture impor
     assert.deepEqual((await (await request("/live-jobs?q=Synthetic%20discovery%20fixture", { cookie })).json()).listings, []);
     process.env.SHOW_SAMPLE_CONTENT = "true";
     process.env.SHOW_PRACTICE_JOBS = "true";
+    assert.equal((await request(`/job-catalog/${practice.id}`, { cookie })).status, 404);
+    process.env.NODE_ENV = "test";
     const restored = await request(`/job-catalog/${practice.id}`, { cookie });
     assert.equal(restored.status, 200);
     assert.equal((await restored.json()).sourceKind, "practice");

@@ -218,8 +218,8 @@ reports whether Gemini is configured. AI_TIMEOUT_MS bounds a request and
 its transport retry. Synchronous Gemini generation retries one HTTP
 429 or 5xx response after 500 ms. Existing per-minute limits and plan
 allowances apply alongside the 60-request per-account, 24-hour limit.
-The production startup guard requires ALLOW_FAKE_AI_IN_PRODUCTION=true
-to explicitly enable Test mode.
+The production startup guard rejects the fake provider. Test mode is
+available with a disposable local or CI environment.
 
 Interview requests carry the job title, company, skill requirements, a
 bounded stored excerpt and reviewed resume facts. Contact filtering runs

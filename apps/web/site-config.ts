@@ -4,7 +4,20 @@ export const siteName = "ResumePilot AI";
 export const siteDescription = "Analyze your resume, compare it with a job description, and see what to improve before you apply.";
 
 export function showSampleContent(env = process.env) {
-  return env.SHOW_SAMPLE_CONTENT === "true" || (env.SHOW_SAMPLE_CONTENT === undefined && env.NODE_ENV !== "production");
+  if (env.NODE_ENV !== "production") return env.SHOW_SAMPLE_CONTENT !== "false";
+  return env.SHOW_SAMPLE_CONTENT === "true" && isolatedBrowserBuild(env);
+}
+
+function isolatedBrowserBuild(env: NodeJS.ProcessEnv) {
+  return env.RESUMEPILOT_LOCAL_BROWSER_TEST === "true" &&
+    env.API_INTERNAL_ORIGIN === "http://127.0.0.1:44009" &&
+    env.WEB_INDEXABLE !== "true" && !env.PUBLIC_SITE_URL && !env.VERCEL_ENV && !env.RENDER;
+}
+
+export function assertProductionContentConfig(env = process.env) {
+  if (env.NODE_ENV === "production" && env.SHOW_SAMPLE_CONTENT === "true" && !isolatedBrowserBuild(env)) {
+    throw new Error("SHOW_SAMPLE_CONTENT is unavailable in production.");
+  }
 }
 
 export function publicPages() {

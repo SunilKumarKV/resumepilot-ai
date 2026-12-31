@@ -12,7 +12,6 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     env:
-      SHOW_SAMPLE_CONTENT: "true"
       AI_PROVIDER: fake
       JOB_EMBEDDINGS: fake
       VERIFY_JOB_VECTOR: "true"
@@ -51,6 +50,9 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+        env:
+          SHOW_SAMPLE_CONTENT: "true"
+          RESUMEPILOT_LOCAL_BROWSER_TEST: "true"
       - run: pnpm --filter @resumepilot/api ai:evaluate
       - run: pnpm --filter @resumepilot/web build:storybook
       - run: pnpm exec playwright install --with-deps chromium

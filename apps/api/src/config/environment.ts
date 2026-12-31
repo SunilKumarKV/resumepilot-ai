@@ -60,7 +60,6 @@ const environmentSchema = z
     RAZORPAY_TEST_KEY_SECRET: z.string().min(1).optional(),
     RAZORPAY_WEBHOOK_SECRET: z.string().min(1).optional(),
     AI_PROVIDER: z.enum(["disabled", "fake", "gemini"]).default("disabled"),
-    ALLOW_FAKE_AI_IN_PRODUCTION: z.enum(["true", "false"]).default("false"),
     AI_TIMEOUT_MS: z.coerce.number().int().min(50).max(120_000).default(90_000),
     GEMINI_API_KEY: z.string().trim().optional(),
     GEMINI_MODEL: modelName.default("gemini-3.5-flash-lite"),
@@ -73,9 +72,9 @@ const environmentSchema = z
     API_PORT: z.coerce.number().int().min(1).max(65535),
     DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/, hostname: /.+/ }),
   })
-  .refine(({ NODE_ENV, AI_PROVIDER, ALLOW_FAKE_AI_IN_PRODUCTION }) =>
-    NODE_ENV !== "production" || AI_PROVIDER !== "fake" || ALLOW_FAKE_AI_IN_PRODUCTION === "true",
-    { path: ["AI_PROVIDER"], message: "Fake AI requires explicit production opt-in" })
+  .refine(({ NODE_ENV, AI_PROVIDER }) =>
+    NODE_ENV !== "production" || AI_PROVIDER !== "fake",
+    { path: ["AI_PROVIDER"], message: "Fake AI is unavailable in production" })
   .refine(({ NODE_ENV, BILLING_MODE }) => NODE_ENV === "test" || BILLING_MODE !== "fake", {
     path: ["BILLING_MODE"], message: "Fake billing requires NODE_ENV=test",
   })
@@ -132,24 +131,18 @@ export function loadEnvironment(): Environment {
     if (!process.env.AI_PROVIDER) missing.push("AI_PROVIDER");
     if (!process.env.JOB_EMBEDDINGS) missing.push("JOB_EMBEDDINGS");
     if ((env.AI_PROVIDER === "gemini" || env.JOB_EMBEDDINGS === "gemini") && !env.GEMINI_API_KEY) missing.push("GEMINI_API_KEY");
-    if (env.JOB_EMBEDDINGS === "fake" && process.env.ALLOW_FAKE_EMBEDDINGS_IN_PRODUCTION !== "true") {
-      missing.push("ALLOW_FAKE_EMBEDDINGS_IN_PRODUCTION");
-    }
+    if (env.JOB_EMBEDDINGS === "fake") missing.push("JOB_EMBEDDINGS");
     if (env.MAIL_DRIVER !== "smtp" && !(env.MAIL_DRIVER === "off" && process.env.ALLOW_NO_EMAIL_IN_PRODUCTION === "true")) {
       missing.push("MAIL_DRIVER", "ALLOW_NO_EMAIL_IN_PRODUCTION");
     }
     if (!process.env.BILLING_MODE) missing.push("BILLING_MODE");
-    if (env.BILLING_MODE === "sandbox" && process.env.ALLOW_SANDBOX_BILLING_IN_PRODUCTION !== "true") {
-      missing.push("ALLOW_SANDBOX_BILLING_IN_PRODUCTION");
+    if (env.BILLING_MODE === "sandbox") missing.push("BILLING_MODE");
+    for (const flag of ["SHOW_SAMPLE_CONTENT", "SHOW_PRACTICE_JOBS", "JOB_SOURCE_FIXTURES"]) {
+      if (process.env[flag] === "true") missing.push(flag);
     }
     if (missing.length) throw new Error(`Invalid API environment: ${missing.join(", ")}`);
     const logger = new Logger("Environment");
-    if (env.JOB_EMBEDDINGS === "fake") logger.warn("Test embeddings are explicitly enabled in production.");
-    if (env.BILLING_MODE === "sandbox") logger.warn("Sandbox billing is explicitly enabled in production.");
     if (env.MAIL_DRIVER === "off") logger.warn("Email delivery is explicitly disabled in production.");
-  }
-  if (result.data.NODE_ENV === "production" && result.data.AI_PROVIDER === "fake") {
-    new Logger("Environment").warn("Test AI mode is explicitly enabled in production.");
   }
   return result.data;
 }

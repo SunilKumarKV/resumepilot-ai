@@ -1,3 +1,4 @@
+import { productionApplicationVisibility } from "../jobs/production-visibility.js";
 import { withLiveSourceKind } from "../jobs/job-source-kind.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { campusJobWhere, utcDay } from "../placement/access.js";
@@ -12,7 +13,7 @@ export async function visibleJobAlerts(tx: Prisma.TransactionClient, userId: str
   const branches: Prisma.JobNotificationWhereInput[] = [];
   if (active.length) branches.push({ eventKey: "new-match", searchIds: { hasSome: active } });
   if (reminders) branches.push({ eventKey: { startsWith: "deadline:" }, job: {
-    ...job, closingDate: { gte: today }, applications: { some: { userId, stage: { not: "closed" } } },
+    ...job, closingDate: { gte: today }, applications: { some: { userId, ...productionApplicationVisibility(), stage: { not: "closed" } } },
   } });
   if (!branches.length) return [];
   const rows = await tx.jobNotification.findMany({

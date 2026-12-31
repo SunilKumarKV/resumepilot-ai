@@ -20,3 +20,12 @@ test("the freshness notice appears only after 48 hours", () => {
   expect(screen.getByText(/more than 48 hours/)).toBeTruthy();
   expect(screen.getByText(/UTC$/).getAttribute("datetime")).toBe(sync.lastSuccessfulSyncAt);
 });
+
+test("a failed sync is distinct from a catalog that has never synced", () => {
+  const sync = { lastSuccessfulSyncAt: null, checkedAt: "2026-12-22T12:00:00Z" };
+  const { rerender } = render(<LiveJobsFreshness sync={sync} />);
+  expect(screen.getByText("No successful provider sync recorded yet.")).toBeTruthy();
+  expect(screen.queryByText(/latest provider sync failed/)).toBeNull();
+  rerender(<LiveJobsFreshness sync={{ ...sync, latestSyncIssue: "failed" }} />);
+  expect(screen.getByText(/latest provider sync failed/)).toBeTruthy();
+});

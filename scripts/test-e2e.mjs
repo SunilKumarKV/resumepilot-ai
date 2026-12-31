@@ -17,6 +17,9 @@ if (process.env.E2E_BASE_URL) {
     API_INTERNAL_ORIGIN: "http://127.0.0.1:44009",
     NEXT_DIST_DIR: ".next",
     SHOW_SAMPLE_CONTENT: "true",
+    RESUMEPILOT_LOCAL_BROWSER_TEST: "true",
+    PUBLIC_SITE_URL: "",
+    WEB_INDEXABLE: "false",
   };
   const buildStatus = run(["build"], env);
   if (buildStatus !== 0) {

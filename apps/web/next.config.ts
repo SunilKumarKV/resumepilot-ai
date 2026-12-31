@@ -1,8 +1,10 @@
 import type { NextConfig } from "next";
 import { apiOrigin } from "./api-origin";
-import { privateRoutes, publicSite } from "./site-config";
+import { assertProductionContentConfig, privateRoutes, publicSite } from "./site-config";
 
 import { webSecurityHeaders } from "./security-headers";
+
+assertProductionContentConfig();
 
 const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR ?? ".next",

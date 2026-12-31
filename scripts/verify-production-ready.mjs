@@ -33,7 +33,11 @@ const bad = [
   [{ AI_PROVIDER: undefined }, "AI_PROVIDER"],
   [{ JOB_EMBEDDINGS: undefined }, "JOB_EMBEDDINGS"],
   [{ AI_PROVIDER: "fake" }, "AI_PROVIDER"],
-  [{ JOB_EMBEDDINGS: "fake" }, "ALLOW_FAKE_EMBEDDINGS_IN_PRODUCTION"],
+  [{ AI_PROVIDER: "fake", ALLOW_FAKE_AI_IN_PRODUCTION: "true" }, "AI_PROVIDER"],
+  [{ JOB_EMBEDDINGS: "fake", ALLOW_FAKE_EMBEDDINGS_IN_PRODUCTION: "true" }, "JOB_EMBEDDINGS"],
+  [{ SHOW_SAMPLE_CONTENT: "true" }, "SHOW_SAMPLE_CONTENT"],
+  [{ SHOW_PRACTICE_JOBS: "true" }, "SHOW_PRACTICE_JOBS"],
+  [{ JOB_SOURCE_FIXTURES: "true", ALLOW_FIXTURES_IN_PRODUCTION: "true" }, "JOB_SOURCE_FIXTURES"],
   [{ GEMINI_API_KEY: undefined }, "GEMINI_API_KEY"],
   [{ MAIL_DRIVER: undefined }, "MAIL_DRIVER"],
   [{ MAIL_DRIVER: "console" }, "MAIL_DRIVER"],
@@ -42,7 +46,7 @@ const bad = [
   [{ SMTP_FROM: undefined }, "SMTP_FROM"],
   [{ SMTP_USER: "fixture" }, "SMTP_PASSWORD"],
   [{ BILLING_MODE: undefined }, "BILLING_MODE"],
-  [{ BILLING_MODE: "sandbox" }, "ALLOW_SANDBOX_BILLING_IN_PRODUCTION"],
+  [{ BILLING_MODE: "sandbox", ALLOW_SANDBOX_BILLING_IN_PRODUCTION: "true" }, "BILLING_MODE"],
   [{ BILLING_MODE: "fake" }, "BILLING_MODE"],
 ];
 
@@ -187,7 +191,10 @@ async function verifySite(env, indexable) {
       if (path === "/login") assert.match(html, /name="robots" content="noindex, nofollow"/);
       if (path === "/") assert.ok(!html.includes('href="/sample-comparison"'));
     }
-    for (const path of ["/sample-comparison", "/recommendations?practice=true", "/sample-resume.pdf", "/comparison-preview-light.webp", "/comparison-preview-dark.webp"]) {
+    for (const path of ["/sample-comparison", "/recommendations?practice=true", "/sample-resume.pdf", "/comparison-preview-light.webp", "/comparison-preview-dark.webp",
+      "/resumepilot-preview.webp", "/%73ample-resume.pdf", "/_next/image?url=%2Fcomparison-preview-light.webp&w=640&q=75",
+      "/_next/image?url=%2Fresumepilot-preview.webp&w=640&q=75",
+    ]) {
       const response = await request(path);
       assert.equal(response.status, 404, `${path} must be disabled`);
     }
@@ -232,6 +239,12 @@ try {
     assert.ok(result.stderr.includes(variable), `Expected an error naming ${variable}`);
     assert.ok(!result.stderr.includes(valid.GEMINI_API_KEY) && !result.stderr.includes(valid.SESSION_SECRET));
   }
+
+  const rejectedWeb = spawnSync("pnpm", ["--filter", "@resumepilot/web", "exec", "next", "start", "--hostname", "127.0.0.1", "--port", "0"], {
+    cwd: root, env: { ...env, SHOW_SAMPLE_CONTENT: "true" }, encoding: "utf8", timeout: 15_000,
+  });
+  assert.equal(rejectedWeb.status, 1, "Production Next.js must reject the sample opt-in");
+  assert.match(rejectedWeb.stderr, /SHOW_SAMPLE_CONTENT/);
 
   await verifyApi();
   await verifySite(env, true);

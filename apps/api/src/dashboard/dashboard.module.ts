@@ -1,3 +1,4 @@
+import { productionApplicationVisibility, productionReportVisibility } from "../jobs/production-visibility.js";
 import { Controller, Get, Header, Inject, Module, Req, UseGuards } from "@nestjs/common";
 import { AccountsModule } from "../accounts/accounts.module.js";
 import { ApplicationAnalyticsController } from "./application-analytics.controller.js";
@@ -20,23 +21,24 @@ class DashboardController {
     const reviewed = { ...activeResume, analysis: { is: { OR: [
       { extraction: { not: Prisma.AnyNull } }, { edits: { not: Prisma.AnyNull } },
     ] } } };
+    const reports = await productionReportVisibility(this.db);
     const [resumes, savedAnalyses, liveApplications, practiceApplications, latest, reviewedResume, latestReport, uploads, applications] =
       await this.db.$transaction([
         this.db.resume.count({ where: publishedResume }),
-        this.db.savedAnalysis.count({ where: { userId } }),
-        this.db.application.count({ where: { userId, sample: false } }),
-        this.db.application.count({ where: { userId, sample: true } }),
+        this.db.savedAnalysis.count({ where: { userId, ...reports } }),
+        this.db.application.count({ where: { userId, ...productionApplicationVisibility(), sample: false } }),
+        this.db.application.count({ where: { userId, ...productionApplicationVisibility(), sample: true } }),
         this.db.resume.findFirst({ where: activeResume, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true } }),
         this.db.resume.findFirst({ where: reviewed, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true } }),
         this.db.savedAnalysis.findFirst({
-          where: { userId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true },
+          where: { userId, ...reports }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true },
         }),
         this.db.resume.findMany({
           where: publishedResume, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 3,
           select: { id: true, fileName: true, createdAt: true },
         }),
         this.db.application.findMany({
-          where: { userId, sample: false }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], take: 3,
+          where: { userId, ...productionApplicationVisibility(), sample: false }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], take: 3,
           select: { id: true, jobTitle: true, stage: true, updatedAt: true, campusName: true },
         }),
       ], { isolationLevel: "RepeatableRead" });
