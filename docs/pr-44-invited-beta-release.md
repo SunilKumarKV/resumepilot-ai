@@ -20,9 +20,13 @@ source citations.
 On 2027-01-01 UTC, the old locator timed out locally on main
 `77ad46962128392a690785e099b14f4ae0a5695a` with CI's build settings,
 `VERIFY_JOB_VECTOR=true`, `JOB_EMBEDDINGS=fake`, and PostgreSQL 16 with
-pgvector 0.8.2. The corrected targeted test passed. See the fix PR's checks
-for the full-suite result. At review, [PR #85 CI](https://github.com/SunilKumarKV/resumepilot-ai/actions/runs/53122528949)
-had passed production readiness with its browser job still running.
+pgvector 0.8.2. The corrected targeted test passed. The full local
+`pnpm test:e2e` run on a freshly migrated disposable database passed all
+72 tests with the same feature flags, including the semantic jobs spec.
+[PR #85 CI](https://github.com/SunilKumarKV/resumepilot-ai/actions/runs/53122528949)
+passed production readiness and finished with the same stale-label failure
+(71 passed, 1 failed). Track Linux verification in the
+[fix PR checks](https://github.com/SunilKumarKV/resumepilot-ai/pull/86/checks).
 
 The campus-only beta remains on **Hold** with `JOB_EMBEDDINGS=disabled`.
 The regression uses fake embeddings in test mode and a disposable
