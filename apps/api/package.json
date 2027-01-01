@@ -20,6 +20,7 @@
     "ai:evaluate": "node --env-file-if-exists=../../.env dist/analysis/evaluation/run.js",
     "ai:evaluate:workflow": "node --env-file-if-exists=../../.env --test --test-name-pattern='synthetic workflow' test/background-analysis.test.mjs",
     "ai:usage": "node --env-file-if-exists=../../.env dist/analysis/report-usage.js",
+    "analysis:check-worker": "node --env-file-if-exists=../../.env dist/analysis/check-worker.js",
     "analysis:worker": "node --env-file-if-exists=../../.env dist/analysis/run-worker.js",
     "alerts:run": "node --env-file-if-exists=../../.env dist/job-alerts/run.js",
     "admin:provision": "pnpm db:generate && tsx --env-file-if-exists=../../.env src/admin/provision.ts",

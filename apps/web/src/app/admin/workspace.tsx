@@ -15,7 +15,10 @@ type Feedback = { id: string; content: string; state: string; createdAt: string 
 type Audit = { id: string; actorId: string | null; action: string; target: string; detail: Record<string, string | boolean>; createdAt: string };
 type Configuration = { flags: { key: string; enabled: boolean; updatedAt: string | null }[];
   prompts: { task: string; version: string; model: string | null }[] };
-type Health = { api: string; database: string; observedAt: string };
+type Health = { api: string; database: string; observedAt: string; worker?: {
+  status: string; issues: string[]; lastHeartbeatAt: string | null; queuedCount: number;
+  oldestQueuedAgeSeconds: number | null; expiredClaims: number; recentFailures: number; failureWindowMinutes: number;
+} | null };
 type Metrics = {
   asOf: string; from: string; to: string; task: string;
   jobs: { state: string; reused: boolean; _count: { _all: number } }[];
@@ -110,7 +113,15 @@ function MetricsPanel() {
     <h2 id="operations-heading" className="text-xl font-semibold">Service and activity</h2>
     <Resource resource={health}>{(data) => <div className={box}>
       <p>API {data.api} · Database {data.database}</p>
-      <p className="text-sm text-ink-muted">Checked {dateTime(data.observedAt)}. Worker health is represented by queue state.</p>
+      <p className="text-sm text-ink-muted">Checked {dateTime(data.observedAt)}</p>
+      {data.worker ? <div className="mt-3">
+        <p>Analysis worker {data.worker.status === "ready" ? "ready" : "needs attention"}</p>
+        <p>Last heartbeat {data.worker.lastHeartbeatAt ? dateTime(data.worker.lastHeartbeatAt) : "not recorded for this release"}</p>
+        <p>Queued {data.worker.queuedCount} · Oldest queued {data.worker.oldestQueuedAgeSeconds === null
+          ? "none" : `${data.worker.oldestQueuedAgeSeconds} seconds`}</p>
+        <p>Expired claims {data.worker.expiredClaims} · Failures in the last {data.worker.failureWindowMinutes} minutes {data.worker.recentFailures}</p>
+        {data.worker.issues.includes("queue_delayed") && <p>Runnable jobs have waited longer than the configured limit.</p>}
+      </div> : <p>Analysis worker status unavailable.</p>}
     </div>}</Resource>
     <form onSubmit={filter} className="flex flex-wrap items-end gap-3">
       <label className={labelStyle}>From (UTC)<Input type="date" name="from" required

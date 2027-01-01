@@ -2,6 +2,7 @@ import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundExce
 import { z } from "zod";
 import { lockPlatformAdmins, preventLastAdminRemoval } from "../accounts/platform-access.js";
 import { validate } from "../accounts/validation.js";
+import { analysisWorkerHealth } from "../analysis/worker-health.js";
 import { fakeModel, prompts, selectedModel, type AiTask } from "../analysis/prompt-registry.js";
 import { API_ENVIRONMENT, type Environment } from "../config/environment.js";
 import { DatabaseService } from "../database/database.module.js";
@@ -208,9 +209,10 @@ export class Operations {
     const observedAt = new Date();
     try {
       await this.db.checkReadiness();
-      return { api: "ok", database: "ready", observedAt };
+      const worker = await analysisWorkerHealth(this.db, observedAt).catch(() => null);
+      return { api: "ok", database: "ready", observedAt, worker };
     } catch {
-      return { api: "ok", database: "unavailable", observedAt };
+      return { api: "ok", database: "unavailable", observedAt, worker: null };
     }
   }
 }

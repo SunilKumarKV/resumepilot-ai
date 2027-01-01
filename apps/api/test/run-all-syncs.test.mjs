@@ -4,7 +4,9 @@ import { minimumSyncIntervalMs, runAllSyncs } from "../dist/jobs/run-all-syncs.j
 import { syncJobSource } from "../dist/jobs/sync-source.js";
 
 test("disabled sync stays idle and interval has a sensible floor", async () => {
-  assert.equal(await runAllSyncs({}, {}), false);
+  const lines = [];
+  assert.equal(await runAllSyncs({}, {}, (line) => lines.push(JSON.parse(line))), false);
+  assert.deepEqual(lines, [{ event: "job_sync", source: "scheduler", outcome: "skipped", reason: "sources_disabled" }]);
   assert.equal(minimumSyncIntervalMs({}), 360 * 60_000);
   assert.equal(minimumSyncIntervalMs({ JOB_SYNC_MIN_INTERVAL_MINUTES: "1" }), 15 * 60_000);
 });

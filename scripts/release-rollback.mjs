@@ -61,7 +61,8 @@ async function stop(child) {
 async function smoke() {
   await Promise.all([ready(api, "/ready"), ready(web, "/api/ready")]);
   const direct = await get(api, "/health");
-  assert.deepEqual(await direct?.json(), { status: "ok" });
+  assert.equal((await direct?.json())?.status, "ok");
+  assert.equal((await get(api, "/ready"))?.status, 200);
   const response = await get(web, "/api/auth/login", {
     method: "POST", headers: { Origin: web, "Content-Type": "application/json" },
     body: JSON.stringify({ email, password }),

@@ -165,3 +165,77 @@ Run `node scripts/verify-production-ready.mjs` from the repository root.
 It builds with synthetic production settings, checks startup validation
 in child processes, and checks the local web routes and sitemap with
 samples disabled. CI runs this production verifier as a blocking job.
+
+## Hosted API, worker, and monitor release
+
+PR 43 adds a Render background worker and a five-minute monitor cron. All
+services build from `apps/api/Dockerfile`. The API's pre-deploy step is the
+only service that runs `prisma migrate deploy`. The worker checks
+`prisma migrate status` before starting the built worker process. The status
+check reads migration state and does not apply migrations.
+
+For an authorized staging release, pin the API, worker, monitor and job-sync
+cron to the same Git SHA. Keep Render automatic deploys off and use a manual
+deploy of the specific commit. Pause the current worker before cutover, let any
+running job finish or recover through its existing lease, deploy the API and
+confirm its pre-deploy step and `/ready`, then deploy the worker at the same SHA.
+Deploy the cron artifacts at that SHA and confirm the worker probe before
+enabling the monitor. Use a compatible previous artifact for application
+rollback. Do not reverse migrations on a shared database.
+[Render deploys](https://render.com/docs/deploys) · [Blueprint reference](https://render.com/docs/blueprint-spec)
+
+The API, worker, and cron services use the same Render staging
+`DATABASE_URL` binding. The API and worker share the default Gemini provider
+configuration in `resumepilot-staging-ai`. Install the same approved
+`GEMINI_API_KEY` on both services and keep `GEMINI_MODEL`,
+`GEMINI_TASK_MODELS`, `GEMINI_RESUME_FALLBACK_MODEL`, and `AI_TIMEOUT_MS`
+aligned if customized. Use the dashboard to supply secrets and unset manual
+values, including new `sync: false` entries on an existing Blueprint. The
+worker uses the explicit mail opt-out because it does not send account mail.
+The API still requires SMTP. Fake providers, fixture ingestion, and sandbox
+billing remain forbidden on production-mode services.
+[Render environment settings](https://render.com/docs/configure-environment-variables)
+
+### Launch dependency checks
+
+| Dependency | Configuration | Acceptance check |
+| --- | --- | --- |
+| HTTPS and session ingress | `PUBLIC_SITE_URL`, `WEB_ORIGIN`, `API_INTERNAL_ORIGIN`, `SESSION_SECRET`, `WEB_INDEXABLE=false` in staging. Configure `TRUSTED_PROXY_HOPS` and `TRUSTED_PROXY_CIDRS` only for verified ingress. | Check TLS for web and API, confirm the same deployed SHA, verify production cookies and Origin handling through the web proxy, and check staging noindex. |
+| Verified-email recovery | API `MAIL_DRIVER=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` and paired `SMTP_USER`/`SMTP_PASSWORD` when authentication is required. Port 465 uses TLS and the alternate submission port requires STARTTLS. | Register a synthetic staging account, receive and redeem its verification link, request recovery, use the reset link once, sign in and check that old sessions no longer work. |
+| Required upload scanning | API `UPLOAD_SCAN_REQUIRED=true`, `CLAMD_HOST` on a private reachable scanner, `CLAMD_PORT` (3310) and `UPLOAD_SCAN_TIMEOUT_MS` (5000). Never expose the scanner protocol publicly. | Upload a benign synthetic PDF through the web proxy. In an authorized failure drill, disconnect the scanner and confirm the API returns a retryable 503 before it stores a resume. |
+| Redacted alerts | `ERROR_MONITOR_URL` on the API, worker and both cron services. Use an approved HTTPS receiver and enable Render notifications for failed cron runs. Set `ANALYSIS_WORKER_MONITOR_ENABLED=true` on the monitor only after worker verification. | Trigger a synthetic API error and an authorized worker outage. Confirm delivery of safe event types and aggregate counters. Check that resume text, prompts, tokens, credentials and raw provider responses are absent. |
+| Scheduled job sync | Keep `ENABLE_ADZUNA_SYNC`, `ENABLE_COMPANY_BOARD_SYNC`, and `ENABLE_CAREER_PAGE_SYNC` false until both source and operator authorization exist. Keep `JOB_SYNC_MIN_INTERVAL_MINUTES` and `JOB_LISTING_FRESHNESS_HOURS` aligned with the documented defaults or approved overrides. | Confirm a disabled run logs `skipped` without opening the database. Scope the first authorized staging sync to one approved board. Check the run status and safe counts. Per-source `complete` is success, `partial` and `failed` fail the cron, and interval or lock skips are logged as skipped. [Source activation runbook](real-data.md#first-authorized-staging-sync-with-greenhouse) |
+| Dependency release gate | `pnpm audit --prod --audit-level=high` in CI. | A high or critical production finding blocks the check. If a release exception is required, record its advisory ID, rationale, accountable owner, and review date before approval. PR 43 has no exceptions. |
+
+### Worker health and alerts
+
+Keep Render's web health check on `/ready` for database readiness. The
+independent `/ready/worker` probe reports only ready or unavailable. Platform
+operations shows the heartbeat, queue age, expired claims, and failures
+from the last ten minutes to admins. The worker records successful loop
+progress at most once per 15 seconds in a reserved operations flag. Render's
+`RENDER_GIT_COMMIT` scopes the heartbeat to one release. A healthy worker
+on the previous SHA cannot satisfy the candidate's probe. No schema
+migration is needed. [Render runtime variables](https://render.com/docs/environment-variables)
+
+The API and monitor use `WORKER_HEARTBEAT_MAX_AGE_SECONDS` and
+`ANALYSIS_QUEUE_MAX_AGE_SECONDS`, both defaulting to 600 seconds. An expired
+claim, missing or old heartbeat, or runnable job overdue by the configured
+threshold makes the worker probe return 503. Jobs delayed by backoff are
+reported in queue age but only enter the delay threshold when runnable.
+The five-minute monitor also alerts on recent terminal failures. Overlapping
+ten-minute failure windows can report the same incident more than once.
+The monitor logs only aggregate queue counts, timings and operational
+categories. A receiver's delivery and notification routing must be verified
+separately.
+
+Run the independent checker with the API image or the local build and a
+disposable database.
+
+```bash
+ANALYSIS_WORKER_MONITOR_ENABLED=true pnpm --filter @resumepilot/api analysis:check-worker
+```
+
+Disable the new monitor during an authorized rollback to an old release
+that does not emit a heartbeat. Validate the previous API, worker progress
+and report access independently until the monitored release is restored.

@@ -26,6 +26,7 @@ const nextConfig: NextConfig = {
       "/openapi.json",
       "/health",
       "/ready",
+      "/ready/worker",
       "/auth/register",
       "/auth/login",
       "/auth/logout",
