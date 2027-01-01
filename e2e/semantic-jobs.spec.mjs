@@ -54,7 +54,9 @@ test("alternate wording finds a live job, preserves match evidence, and cites el
 
     await page.goto("/placement");
     await page.getByLabel("Search title, company, or skills").fill(`help desk ${marker}`);
-    await page.getByLabel(/Search by meaning/).check();
+    const semanticSearch = page.getByRole("checkbox", { name: /^Include semantic results when available/ });
+    await expect(semanticSearch).toBeEnabled();
+    await semanticSearch.check();
     await page.getByRole("button", { name: "Search live jobs" }).click();
     await expect(page.getByText("Showing keyword and semantic results.")).toBeVisible();
     await page.getByRole("link", { name: `Compare with ${title}` }).click();

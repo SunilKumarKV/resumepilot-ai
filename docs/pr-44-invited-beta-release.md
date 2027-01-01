@@ -7,6 +7,28 @@ The local candidate is based on main at
 with this PR's small search-copy and regression-test changes applied. Record
 the exact merge SHA and deployed artifact in this report when hosted checks run.
 
+## Playwright release gate follow-up
+
+[PR #84 CI](https://github.com/SunilKumarKV/resumepilot-ai/actions/runs/53121762962)
+passed production readiness and failed Playwright (71 passed, 1 failed).
+The semantic jobs test waited for the former “Search by meaning” label.
+The checkbox stayed in Placement and was renamed to “Include semantic results
+when available.” The test now uses the current accessible checkbox name
+and still checks hybrid retrieval, match score and evidence, and eligible
+source citations.
+
+On 2027-01-01 UTC, the old locator timed out locally on main
+`77ad46962128392a690785e099b14f4ae0a5695a` with CI's build settings,
+`VERIFY_JOB_VECTOR=true`, `JOB_EMBEDDINGS=fake`, and PostgreSQL 16 with
+pgvector 0.8.2. The corrected targeted test passed. See the fix PR's checks
+for the full-suite result. At review, [PR #85 CI](https://github.com/SunilKumarKV/resumepilot-ai/actions/runs/53122528949)
+had passed production readiness with its browser job still running.
+
+The campus-only beta remains on **Hold** with `JOB_EMBEDDINGS=disabled`.
+The regression uses fake embeddings in test mode and a disposable
+PostgreSQL 16/pgvector database. This does not authorize hosted changes
+or enable semantic search for the cohort.
+
 ## Proposed scope
 
 - One campus with an approved coordinator. A candidate can sign up, verify
