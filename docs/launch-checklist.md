@@ -106,3 +106,7 @@ per request. Avoid caching HTML at the CDN independently of the response headers
 Record an explicit Go or Hold for the pinned candidate using the
 [invited-beta gate report](pr-44-invited-beta-release.md). Obtain separate
 authorization before deploying to staging or sending invitations.
+
+Review the [Playwright release gate follow-up](pr-44-invited-beta-release.md#playwright-release-gate-follow-up)
+for the semantic-search regression. Keep `JOB_EMBEDDINGS=disabled` for the
+campus-only cohort.
