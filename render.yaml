@@ -11,14 +11,10 @@ services:
     preDeployCommand: pnpm --filter @resumepilot/api db:deploy
     envVars:
       - fromGroup: resumepilot-job-sync
-      - key: AI_PROVIDER
-        value: gemini
+      - fromGroup: resumepilot-staging-ai
+      - fromGroup: resumepilot-staging-worker-health
       - key: GEMINI_API_KEY
         sync: false
-      - key: JOB_EMBEDDINGS
-        value: disabled
-      - key: BILLING_MODE
-        value: disabled
       - key: MAIL_DRIVER
         value: smtp
       - key: SMTP_HOST
@@ -29,6 +25,12 @@ services:
         sync: false
       - key: SMTP_PASSWORD
         sync: false
+      - key: UPLOAD_SCAN_REQUIRED
+        value: "true"
+      - key: CLAMD_HOST
+        sync: false
+      - key: ERROR_MONITOR_URL
+        sync: false
       - key: WEB_INDEXABLE
         value: "false"
       - key: PUBLIC_SITE_URL
@@ -36,6 +38,57 @@ services:
       - key: SESSION_SECRET
         generateValue: true
       - key: WEB_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: resumepilot-staging-db
+          property: connectionString
+
+  - type: worker
+    name: resumepilot-staging-analysis-worker
+    runtime: docker
+    region: oregon
+    plan: starter
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    dockerCommand: /bin/sh -c 'pnpm exec prisma migrate status && exec node dist/analysis/run-worker.js'
+    autoDeployTrigger: 'off'
+    envVars:
+      - fromGroup: resumepilot-staging-ai
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: MAIL_DRIVER
+        value: "off"
+      - key: ALLOW_NO_EMAIL_IN_PRODUCTION
+        value: "true"
+      - key: ERROR_MONITOR_URL
+        sync: false
+      - key: PUBLIC_SITE_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: resumepilot-staging-db
+          property: connectionString
+
+  - type: cron
+    name: resumepilot-staging-analysis-monitor
+    runtime: docker
+    region: oregon
+    plan: starter
+    schedule: "*/5 * * * *"
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    dockerCommand: node dist/analysis/check-worker.js
+    autoDeployTrigger: 'off'
+    envVars:
+      - fromGroup: resumepilot-staging-worker-health
+      - key: ANALYSIS_WORKER_MONITOR_ENABLED
+        value: "false"
+      - key: ERROR_MONITOR_URL
         sync: false
       - key: DATABASE_URL
         fromDatabase:
@@ -54,12 +107,28 @@ services:
     autoDeployTrigger: 'off'
     envVars:
       - fromGroup: resumepilot-job-sync
+      - key: ERROR_MONITOR_URL
+        sync: false
       - key: DATABASE_URL
         fromDatabase:
           name: resumepilot-staging-db
           property: connectionString
 
 envVarGroups:
+  - name: resumepilot-staging-ai
+    envVars:
+      - key: AI_PROVIDER
+        value: gemini
+      - key: JOB_EMBEDDINGS
+        value: disabled
+      - key: BILLING_MODE
+        value: disabled
+  - name: resumepilot-staging-worker-health
+    envVars:
+      - key: WORKER_HEARTBEAT_MAX_AGE_SECONDS
+        value: "600"
+      - key: ANALYSIS_QUEUE_MAX_AGE_SECONDS
+        value: "600"
   - name: resumepilot-job-sync
     envVars:
       - key: ENABLE_COMPANY_BOARD_SYNC

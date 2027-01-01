@@ -57,6 +57,7 @@ export class JobSyncController {
       Embeddings: env.JOB_EMBEDDINGS === "gemini" && Boolean(env.GEMINI_API_KEY?.trim()),
       Mail: env.MAIL_DRIVER === "smtp" && Boolean(env.SMTP_HOST && env.SMTP_FROM),
       "Billing mode": false,
+      "Required upload scanner configured": env.UPLOAD_SCAN_REQUIRED === "true" && Boolean(env.CLAMD_HOST),
       "Job sync enabled": enabled.length > 0,
       "Last successful job sync": health.length > 0 && health.every(({ state }) => state === "current"),
       "Public site URL": /^https:\/\//.test(env.PUBLIC_SITE_URL ?? ""),

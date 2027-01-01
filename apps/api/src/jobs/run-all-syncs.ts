@@ -54,6 +54,10 @@ export async function runConfiguredJobSource(db: PrismaClient, source: string, m
   }
 }
 
+function syncDisabled(log = console.log) {
+  log(JSON.stringify({ event: "job_sync", source: "scheduler", outcome: "skipped", reason: "sources_disabled" }));
+}
+
 export async function runAllSyncs(db: PrismaClient, env = process.env, log = console.log) {
   let failed = false;
   const changes: SyncChanges = { publishedIds: [], openedIds: [] };
@@ -64,7 +68,13 @@ export async function runAllSyncs(db: PrismaClient, env = process.env, log = con
 
   const adzuna = adzunaAdapter(env);
   if (adzuna) await run(adzuna.source, () => adzuna);
+  else if (env.ENABLE_ADZUNA_SYNC === "true") {
+    log(JSON.stringify({ event: "job_sync", source: "Adzuna", outcome: "skipped", reason: "not_configured" }));
+  }
   if (env.ENABLE_COMPANY_BOARD_SYNC !== "true" && env.ENABLE_CAREER_PAGE_SYNC !== "true") {
+    if (!adzuna && env.ENABLE_ADZUNA_SYNC !== "true") {
+      syncDisabled(log);
+    }
     if (adzuna) {
       await reconcileProviderDuplicates(db);
       await completeJobSync(db, changes, env);
@@ -74,6 +84,10 @@ export async function runAllSyncs(db: PrismaClient, env = process.env, log = con
   }
 
   const companies = await db.jobSourceCompany.findMany({ where: { enabled: true }, orderBy: { id: "asc" } });
+  if (!companies.length && !adzuna) {
+    log(JSON.stringify({ event: "job_sync", source: "scheduler", outcome: "skipped", reason: "no_enabled_boards" }));
+    return failed;
+  }
   for (const company of companies.filter(({ provider }) => provider !== "career_page")) {
     await run(`company:${company.id}`, () => companyBoardAdapter(company, undefined, env));
   }
@@ -86,8 +100,10 @@ export async function runAllSyncs(db: PrismaClient, env = process.env, log = con
   return failed;
 }
 
-if (import.meta.main && ["ENABLE_ADZUNA_SYNC", "ENABLE_COMPANY_BOARD_SYNC", "ENABLE_CAREER_PAGE_SYNC"]
+if (import.meta.main && !["ENABLE_ADZUNA_SYNC", "ENABLE_COMPANY_BOARD_SYNC", "ENABLE_CAREER_PAGE_SYNC"]
   .some((key) => process.env[key] === "true")) {
+  syncDisabled();
+} else if (import.meta.main) {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required.");
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
   try {

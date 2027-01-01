@@ -110,6 +110,10 @@ async function verifyApi() {
     const disallowed = await request("https://untrusted.example.test");
     assert.equal(disallowed.headers.get("access-control-allow-origin"), null);
     await disallowed.body?.cancel();
+    const worker = await fetch(`http://127.0.0.1:${port}/ready/worker`, { signal: AbortSignal.timeout(5_000) });
+    assert.equal(worker.status, 503);
+    assert.equal(worker.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await worker.json(), { status: "unavailable" });
   } finally {
     await stop(server);
   }

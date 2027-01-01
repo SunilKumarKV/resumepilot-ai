@@ -6,10 +6,13 @@ import { Workflows } from "../workflows/workflows.js";
 import { JobIndex } from "../semantic/job-index.js";
 import { AppModule } from "../app.module.js";
 import { TrackedExtraction } from "./tracked-extraction.js";
+import { DatabaseService } from "../database/database.module.js";
+import { heartbeatIntervalMs, recordWorkerHeartbeat } from "./worker-health.js";
 import { AnalysisJobs } from "./analysis-jobs.js";
 
 const app = await NestFactory.createApplicationContext(AppModule, { logger: ["error", "warn"] });
 const worker = app.get(AnalysisJobs);
+const db = app.get(DatabaseService);
 const billing = app.get(Billing);
 const workflows = app.get(Workflows);
 const index = app.get(JobIndex);
@@ -19,6 +22,7 @@ process.once("SIGINT", () => stopping.abort());
 
 console.log("Resume analysis worker started.");
 let nextCleanup = 0;
+let nextHeartbeat = 0;
 try {
   while (!stopping.signal.aborted) {
     try {
@@ -28,8 +32,13 @@ try {
       }
       const reconciled = await billing.processOne();
       const analyzed = await worker.processOne();
-      if (await workflows.processOne() || analyzed || reconciled) continue;
-      await index.tick();
+      const progressed = await workflows.processOne() || analyzed || reconciled;
+      if (!progressed) await index.tick();
+      if (Date.now() >= nextHeartbeat) {
+        await recordWorkerHeartbeat(db);
+        nextHeartbeat = Date.now() + heartbeatIntervalMs;
+      }
+      if (progressed) continue;
     } catch {
       console.warn("Analysis worker iteration failed. Check database connectivity and migrations.");
     }

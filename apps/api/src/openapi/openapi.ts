@@ -96,6 +96,7 @@ class ApiDocument {
               "503": { ...problem("Required service or shared limiter unavailable."), ...(rate && { headers: retryAfter }) },
             };
             if (path === "/ready") responses["503"] = problem("Database is not ready.");
+            if (path === "/ready/worker") responses["503"] = problem("Analysis worker or queue is not ready.");
             paths[path][method] = {
               operationId: `${metatype.name}_${name}`,
               tags: [path.split("/")[1] || "api"],
