@@ -46,7 +46,7 @@ export function LiveFilters({ filters, roles = false, hybrid }: { filters: Filte
       <p className="text-sm text-ink-muted sm:col-span-2">Use semicolons to search for any of several values within a filter.</p>
       {hybrid !== undefined && <label className="flex items-start gap-2 text-sm sm:col-span-2">
         <input type="checkbox" className="mt-1" name="mode" value="hybrid" defaultChecked={hybrid} />
-        Search by meaning as well as keywords. If Gemini is configured, it receives the search terms. Leave out personal information.
+        Include semantic results when available. Otherwise, search uses keywords. If Gemini is configured, it receives the search terms. Leave out personal information.
       </label>}
       <div><button className={buttonClass} type="submit">{roles ? "Find matches" : "Search live jobs"}</button></div>
     </fieldset>

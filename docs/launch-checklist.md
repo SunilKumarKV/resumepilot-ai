@@ -80,7 +80,7 @@
 
 - Verify HSTS on HTTPS responses from the published web and API origins. Keep its
   six-month duration and review any hosting-layer header overrides.
-- Review the non-blocking production dependency audit in CI and run
+- Review the blocking production dependency audit in CI and run
   `pnpm audit --prod --audit-level=high` locally before launch. Remove the
   temporary Prisma overrides when a tested upstream release resolves both advisories.
 - Confirm the vulnerability mailbox and enable private GitHub vulnerability
@@ -100,3 +100,9 @@ Once the real flows are clear of unexpected violations, set `CSP_ENFORCE=true`
 on staging and repeat the checks before enabling it on the live site. Unset it
 and redeploy to return to report-only mode. Next.js renders nonce-bearing pages
 per request. Avoid caching HTML at the CDN independently of the response headers.
+
+## Invited placement-cell beta
+
+Record an explicit Go or Hold for the pinned candidate using the
+[invited-beta gate report](pr-44-invited-beta-release.md). Obtain separate
+authorization before deploying to staging or sending invitations.

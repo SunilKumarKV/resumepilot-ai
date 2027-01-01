@@ -83,6 +83,9 @@ test("production boot serves real history and hides marked practice data without
   }
   const live = await listing("Greenhouse");
   const fixture = await listing("Synthetic feed");
+  const keywordFallback = await json("/live-jobs/hybrid?q=Developer");
+  assert.equal(keywordFallback.mode, "keyword");
+  assert.deepEqual(keywordFallback.listings.map(({ id }) => id), [live.id]);
   const selection = { resumeId: resume.id, jobId: live.id, jobSource: "campus" };
   const compared = await request("/compare", cookie, "POST", selection);
   assert.equal(compared.status, 200);
@@ -168,6 +171,8 @@ test("production boot serves real history and hides marked practice data without
   assert.equal((await request(`/billing/invoices/${sandbox.id}`, cookie)).status, 404);
   const billing = await json("/billing");
   assert.equal(billing.plan, "Free");
+  assert.deepEqual(billing.offers, []);
+  assert.ok(billing.subscriptions.every(({ checkoutUrl }) => checkoutUrl === null));
   assert.deepEqual(billing.subscriptions.map((row) => row.id), [subscription.id]);
   assert.deepEqual(billing.payments.map((row) => row.id), [issued.paymentId]);
 
