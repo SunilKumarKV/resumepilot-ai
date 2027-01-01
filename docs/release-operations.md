@@ -127,7 +127,7 @@ afterward. Verify monitoring delivery with a synthetic event only.
 ## Production configuration checks
 
 Deploy the API with `DATABASE_URL`, an HTTPS `WEB_ORIGIN` and
-`PUBLIC_SITE_URL`, and a `SESSION_SECRET` of at least 32 characters.
+`PUBLIC_SITE_URL`, and an `INTERNAL_PROXY_SECRET` of at least 32 characters.
 Sessions continue to use the database-backed opaque session tokens.
 Choose `AI_PROVIDER`, `JOB_EMBEDDINGS`, and `BILLING_MODE` explicitly.
 Gemini requires `GEMINI_API_KEY`. Set staging secrets in the Render
@@ -166,6 +166,61 @@ It builds with synthetic production settings, checks startup validation
 in child processes, and checks the local web routes and sitemap with
 samples disabled. CI runs this production verifier as a blocking job.
 
+## Client IP rate limits behind Vercel and Render
+
+The web app's external rewrites forward `/api/*` to the Render origin.
+Vercel documents forwarding `X-Forwarded-For` with the visitor address.
+At Vercel ingress, its request-header documentation describes replacing
+customer-supplied forwarding input. Its official IP helper reads `X-Real-IP`,
+which Vercel calculates at ingress. A proxy in front of Vercel can change which
+address Vercel observes. Render terminates traffic at its own edge and
+load balancers, so the API socket peer is infrastructure. The effective
+forwarding chain at the deployed API depends on both hosts. These
+findings come from documentation and the repository rewrite config.
+Hosted header delivery and bucket separation still need verification.
+[Vercel request headers](https://vercel.com/docs/headers/request-headers) ·
+[Vercel IP helper implementation](https://github.com/vercel/vercel/blob/main/packages/functions/src/headers.ts) ·
+[Vercel external rewrites](https://vercel.com/docs/routing/rewrites) ·
+[Render ingress](https://render.com/articles/how-render-handles-ddos-attacks)
+
+Next Proxy replaces any incoming `X-Client-IP-Signed` on matched API
+requests. On Vercel it signs one syntactically valid
+`X-Real-IP` address and a timestamp with HMAC-SHA256, forwarding
+the value upstream through the existing rewrite. The API uses the address
+only if the signature verifies and the timestamp is neither in the future
+nor 60 seconds old. Direct, unsigned, expired or malformed requests use the
+existing socket or explicitly trusted-hop fallback. Keep
+`TRUSTED_PROXY_HOPS=0` for this deployment unless a separate ingress chain
+has been verified. The signed header identifies the IP bucket only.
+Cookie sessions, Origin checks and per-account limits remain in force.
+
+Vercel documents a 4 MB Routing Middleware request limit. The signing
+matcher covers requests below 4,000,000 bytes with a declared length,
+ordinary JSON requests without a length, and bodyless requests with no
+body headers. Larger uploads and multipart requests without a known
+length keep the direct rewrite and existing IP fallback. This preserves
+the 5 MiB file allowance. Do not expand the matcher across those uploads
+without verifying the hosting limit.
+[Vercel Routing Middleware limits](https://vercel.com/docs/routing-middleware#limits-on-requests)
+
+A loopback Next-to-HTTPS rewrite smoke test verified the signed address
+on a small synthetic multipart request and an intact 5 MiB multipart body
+through the unsigned route. It also checked that cookies, Origin and the
+multipart boundary reached the upstream unchanged.
+
+- Set the same random `INTERNAL_PROXY_SECRET` of at least 32 characters
+  on the Vercel web and Render API, separately for each environment.
+  Use server-side secret settings only. The production worker also needs
+  a valid setting for startup. Apply the API and web together, and keep
+  their clocks synchronized. `SESSION_SECRET` remains a warned fallback
+  for this release. Remove the old setting after both sides use the new one.
+- In authorized staging, verify that two distinct ingress addresses use
+  separate login buckets and that forged forwarded headers do not change
+  either bucket. Check signed small multipart uploads and a valid 5 MiB
+  PDF through the unchanged direct rewrite. Check that signatures and
+  secrets stay out of responses and operational logs. Record only
+  statuses and aggregate evidence.
+
 ## Hosted API, worker, and monitor release
 
 PR 43 adds a Render background worker and a five-minute monitor cron. All
@@ -200,7 +255,7 @@ billing remain forbidden on production-mode services.
 
 | Dependency | Configuration | Acceptance check |
 | --- | --- | --- |
-| HTTPS and session ingress | `PUBLIC_SITE_URL`, `WEB_ORIGIN`, `API_INTERNAL_ORIGIN`, `SESSION_SECRET`, `WEB_INDEXABLE=false` in staging. Configure `TRUSTED_PROXY_HOPS` and `TRUSTED_PROXY_CIDRS` only for verified ingress. | Check TLS for web and API, confirm the same deployed SHA, verify production cookies and Origin handling through the web proxy, and check staging noindex. |
+| HTTPS and session ingress | `PUBLIC_SITE_URL`, `WEB_ORIGIN`, `API_INTERNAL_ORIGIN`, `INTERNAL_PROXY_SECRET`, `WEB_INDEXABLE=false` in staging. Configure `TRUSTED_PROXY_HOPS` and `TRUSTED_PROXY_CIDRS` only for verified ingress. | Check TLS for web and API, confirm the same deployed SHA, verify production cookies and Origin handling through the web proxy, and check staging noindex. |
 | Verified-email recovery | API `MAIL_DRIVER=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` and paired `SMTP_USER`/`SMTP_PASSWORD` when authentication is required. Port 465 uses TLS and the alternate submission port requires STARTTLS. | Register a synthetic staging account, receive and redeem its verification link, request recovery, use the reset link once, sign in and check that old sessions no longer work. |
 | Required upload scanning | API `UPLOAD_SCAN_REQUIRED=true`, `CLAMD_HOST` on a private reachable scanner, `CLAMD_PORT` (3310) and `UPLOAD_SCAN_TIMEOUT_MS` (5000). Never expose the scanner protocol publicly. | Upload a benign synthetic PDF through the web proxy. In an authorized failure drill, disconnect the scanner and confirm the API returns a retryable 503 before it stores a resume. |
 | Redacted alerts | `ERROR_MONITOR_URL` on the API, worker and both cron services. Use an approved HTTPS receiver and enable Render notifications for failed cron runs. Set `ANALYSIS_WORKER_MONITOR_ENABLED=true` on the monitor only after worker verification. | Trigger a synthetic API error and an authorized worker outage. Confirm delivery of safe event types and aggregate counters. Check that resume text, prompts, tokens, credentials and raw provider responses are absent. |

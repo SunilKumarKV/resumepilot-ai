@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { apiRequestHeaders } from "../client-ip-proxy";
 import { pagePolicy } from "../security-headers";
 import { showSampleContent } from "../site-config";
 
@@ -9,6 +10,9 @@ const sampleAssets = new Set([
 
 export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
+  if (path === "/api" || path.startsWith("/api/")) {
+    return NextResponse.next({ request: { headers: apiRequestHeaders(request.headers) } });
+  }
   const imageOptimizer = path === "/_next/image";
   const image = request.nextUrl.searchParams.get("url");
   let assetPath = path;
@@ -39,6 +43,18 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    // Vercel applies a 4 MB limit to requests matched by Proxy. Keep larger
+    // uploads and multipart bodies of unknown size on the external rewrite.
+    { source: "/api/:path*", has: [{ type: "header", key: "content-length", value: "(?:[0-9]{1,6}|[1-3][0-9]{6})" }] },
+    { source: "/api/:path*",
+      has: [{ type: "header", key: "content-type", value: "application/json(?:;.*)?" }],
+      missing: [{ type: "header", key: "content-length" }],
+    },
+    { source: "/api/:path*", missing: [
+      { type: "header", key: "content-length" },
+      { type: "header", key: "content-type" },
+      { type: "header", key: "transfer-encoding" },
+    ] },
     "/_next/image",
     "/((?!api(?:/|$)|_next(?:/|$)).*)",
   ],
