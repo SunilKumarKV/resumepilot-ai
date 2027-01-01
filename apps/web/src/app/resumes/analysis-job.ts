@@ -4,10 +4,19 @@ import { useEffect, useRef, useState } from "react";
 import { expireSession } from "../../lib/session-feedback";
 import { readError } from "../../components/form-feedback";
 
-type Job = { id: string; state: "queued" | "running" | "succeeded" | "failed"; message: string | null; reused?: boolean;
+type Job = { id: string; state: "queued" | "running" | "succeeded" | "failed"; failure?: string | null; reused?: boolean;
   provenance?: { model: string; promptVersion: string } | null;
   usage?: { providerCalls: number; fallbackCalls: number; totalTokens: number | null; estimatedUsd: string | null };
 };
+export function analysisFailureMessage(failure: string | null | undefined, canRetry: boolean) {
+  if (failure === "unusable_text") return "There was not enough readable text to analyze. You can add entries to your profile or upload a text-based resume.";
+  if (failure === "source_changed") return "Your resume profile changed during analysis. Review the saved profile before starting again.";
+  const explanation = failure === "provider_timeout"
+    ? "The analysis took too long."
+    : "We could not finish analyzing this resume.";
+  return `${explanation} Your saved profile is still available.${canRetry ? " Select Retry analysis to try again." : ""}`;
+}
+
 const active = (job: Job | null) => job?.state === "queued" || job?.state === "running";
 
 export function useAnalysisJob(resumeId: string, onComplete: () => void) {

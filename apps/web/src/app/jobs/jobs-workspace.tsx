@@ -10,24 +10,29 @@ import { toast } from "sonner";
 import { EmptyState } from "../../components/ui/empty-state";
 import { Tabs } from "../../components/ui/tabs";
 import { TrackApplication } from "../../components/track-application";
+import { RetryPanel } from "../../components/retry-panel";
 import { JobUrlImport } from "./job-url-import";
 import { experienceLabel, JobForm } from "./job-form";
 import type { Job, JobFields, JobListing } from "./job-form";
 
 type View = { type: "new"; draft?: JobFields } | { type: "edit"; job: Job } | { type: "samples" } | { type: "sample"; job: Job };
 
-export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample }: { initialJobs: JobListing[]; samples: JobListing[]; initialJob?: Job; initialSample?: boolean }) {
-  const [jobs, setJobs] = useState(initialJobs);
+export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample }: { initialJobs: JobListing[] | null; samples: JobListing[]; initialJob?: Job; initialSample?: boolean }) {
+  const [localJobs, setJobs] = useState<JobListing[] | null>(null);
+  const jobs = localJobs ?? initialJobs ?? [];
   const [shownJobs, hideJob] = useOptimistic(jobs, (items, id: string) => items.filter((item) => item.id !== id));
   const [deleting, startDelete] = useTransition();
-  const [view, setView] = useState<View | null>(initialJob ? { type: initialSample ? "sample" : "edit", job: initialJob } : null);
+  const [selectedView, setView] = useState<View | null>();
+  const view = selectedView === undefined && initialJob ? { type: initialSample ? "sample" as const : "edit" as const, job: initialJob } : selectedView;
   const [pending, setPending] = useState<"load" | "save" | "copy" | null>(null);
   const [error, setError] = useState<FormError | null>(null);
+  const [retryJob, setRetryJob] = useState<{ id: string; sample: boolean } | null>(null);
   const [notice, setNotice] = useState("");
   const [intakeTab, setIntakeTab] = useState("paste");
 
   function show(next: View | null) {
     setView(next);
+    setRetryJob(null);
     setError(null);
     setNotice("");
     setIntakeTab("paste");
@@ -55,22 +60,31 @@ export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample 
   }
 
   async function load(id: string, sample = false) {
+    setRetryJob({ id, sample });
     await run("load", async () => {
       const response = await fetch(`/api/${sample ? "job-catalog" : "jobs"}/${id}`, { cache: "no-store" });
-      if (!await checked(response)) return;
+      if (response.status === 401) { expireSession(); return; }
+      if (response.status === 404) {
+        setRetryJob(null);
+        setError({ message: "This saved job is no longer available." });
+        return;
+      }
+      if (!response.ok) { setError({ message: "The saved job could not be opened." }); return; }
+      setRetryJob(null);
       const job: Job = await response.json();
       setView({ type: sample ? "sample" : "edit", job });
     });
   }
 
   function saved(job: Job, message: string) {
-    setJobs((current) => [job, ...current.filter(({ id }) => id !== job.id)]);
+    setJobs((current) => [job, ...(current ?? jobs).filter(({ id }) => id !== job.id)]);
     setView({ type: "edit", job });
     setNotice(message);
     toast.success(message);
   }
 
   async function save(fields: JobFields) {
+    setRetryJob(null);
     const id = view?.type === "edit" ? view.job.id : null;
     await run("save", async () => {
       const response = await fetch(id ? `/api/jobs/${id}` : "/api/jobs", {
@@ -101,7 +115,7 @@ export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample 
           toast.error((await readError(response)).message);
           return;
         }
-        setJobs((current) => current.filter((job) => job.id !== id));
+        setJobs((current) => (current ?? jobs).filter((job) => job.id !== id));
         if (view?.type === "edit" && view.job.id === id) setView(null);
         toast.success("Job description deleted.");
       } catch {
@@ -125,7 +139,11 @@ export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample 
 
       {notice && <p role="status" className="mt-4 text-sm font-medium text-link">{notice}</p>}
       {pending === "load" && <p role="status" className="mt-4 text-sm">Loading job description…</p>}
-      {error && !editing && <p role="alert" className="mt-4 text-sm font-medium text-danger">{error.message}</p>}
+      {error && (!editing || retryJob) && <div className="mt-4">
+        <p role="alert" className="text-sm font-medium text-danger">{error.message}</p>
+        {retryJob && <button type="button" className={`${linkClass} min-h-11`} disabled={busy}
+          onClick={() => void load(retryJob.id, retryJob.sample)}>Retry opening job</button>}
+      </div>}
       {view?.type === "edit" && <>
         <WorkspaceLink prefetch className={linkClass} sharedKey={`job:private:${view.job.id}`} href={`/compare?jobId=${encodeURIComponent(view.job.id)}&jobSource=private`}>Compare this job</WorkspaceLink>
         <WorkspaceLink className={`${linkClass} ml-3`} href={`/interview-practice?jobId=${encodeURIComponent(view.job.id)}&jobSource=private`}>Generate interview practice</WorkspaceLink>
@@ -136,7 +154,7 @@ export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample 
       {editing && (view.type === "new" && !view.draft ? (
         <Tabs label="Add a job" selectedValue={intakeTab} onSelect={setIntakeTab} items={[
           { value: "paste", label: "Paste description", content: <JobForm
-            saving={busy} error={error} onSave={save} onClose={() => show(null)} /> },
+            saving={busy} error={retryJob ? null : error} onSave={save} onClose={() => show(null)} /> },
           { value: "link", label: "From a link", content: <JobUrlImport
             onReview={(draft) => show({ type: "new", draft })}
             onPaste={() => setIntakeTab("paste")} /> },
@@ -146,7 +164,7 @@ export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample 
           {view.type === "new" && <p role="status" className="mt-3">Review the imported details before saving privately.</p>}
           <JobForm key={view.type === "edit" ? `${view.job.id}:${view.job.updatedAt}` : "import-review"}
             job={view.type === "edit" ? view.job : undefined} draftFields={view.type === "new" ? view.draft : undefined}
-            saving={busy} error={error} onSave={save} onClose={() => show(null)} />
+            saving={busy} error={retryJob ? null : error} onSave={save} onClose={() => show(null)} />
         </div>
       ))}
 
@@ -190,12 +208,12 @@ export function JobsWorkspace({ initialJobs, samples, initialJob, initialSample 
 
       <section aria-labelledby="saved-title" className="mt-8 border-t border-border pt-5">
         <h2 id="saved-title" className="text-xl font-semibold">Saved job descriptions</h2>
-        {shownJobs.length === 0 && <EmptyState message="You have no saved job descriptions." action={{ label: "Paste a description", onClick: () => show({ type: "new" }) }} />}
+        {initialJobs === null ? <RetryPanel message="Private saved jobs could not be loaded." /> : !shownJobs.length && <EmptyState message="You have no saved job descriptions." action={{ label: "Paste a description", onClick: () => show({ type: "new" }) }} />}
         <ul className="mt-3 divide-y divide-border">
           {shownJobs.map((job) => (
             <li key={job.id} data-list-card="" className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0">
-                <button data-shared-source={`job:private:${job.id}`} type="button" disabled={busy} className={`${linkClass} text-left wrap-anywhere`}
+                <button data-shared-source={`job:private:${job.id}`} type="button" disabled={busy} className={`${linkClass} min-h-11 text-left wrap-anywhere`}
                   onClick={() => void load(job.id)}>{job.title}</button>
                 <p className="text-sm text-ink-muted">{[job.practice ? "Private practice copy" : "Added by you", job.company, experienceLabel(job.minimumExperienceYears)].filter(Boolean).join(" · ")}</p>
               </div>

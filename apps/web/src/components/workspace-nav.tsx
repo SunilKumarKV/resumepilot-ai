@@ -83,7 +83,7 @@ export function WorkspaceNav() {
       </div>
     </aside>
     <nav aria-label="Workspace" className="mobile-workspace-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 gap-0.5 border-t border-border bg-surface px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-lg md:hidden">
-      {mainDestinations.map((item) => <DestinationLink key={item.href} item={item} current={active === item.href} mobile />)}
+      {mainDestinations.map((item) => <DestinationLink key={item.href} item={item} current={active === item.href || (item.href === "/jobs" && pathname.startsWith("/recommendations"))} mobile />)}
       <button type="button" aria-haspopup="dialog" aria-expanded={more} onClick={() => setMorePath(pathname)}
         className={cn("flex min-h-11 flex-col items-center justify-center gap-1 rounded-lg py-1 text-[0.6875rem] font-semibold",
           moreDestinations.some(({ href }) => href === active) ? "bg-tint text-ink-strong" : "text-ink-muted hover:bg-surface-hover")}>

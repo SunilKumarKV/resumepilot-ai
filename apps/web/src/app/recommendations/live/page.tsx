@@ -1,5 +1,6 @@
 import { showSampleContent } from "../../../../site-config";
 import { EmptyState } from "../../../components/ui/empty-state";
+import { jobActionClass, JobsNavigation } from "../../jobs/jobs-navigation";
 import { TrackApplication } from "../../../components/track-application";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -36,6 +37,7 @@ export default async function LiveRecommendationsPage({ searchParams }: {
     placementRequest("/live-recommendations/options"), placementRequest("/live-jobs/status"),
   ]);
   if (!options?.ok) return <AccountLayout title="Live recommendations">
+    <JobsNavigation />
     <RetryPanel message="Recommendation options could not be loaded." />
   </AccountLayout>;
 
@@ -52,19 +54,25 @@ export default async function LiveRecommendationsPage({ searchParams }: {
   const page = typeof query.page === "string" ? query.page : "1";
   const sort = query.sort === "newest" ? "newest" : "match";
   const params = { ...filters, resumeId, sort };
-  const result = resumeId ? await placementRequest(`/live-recommendations?${new URLSearchParams({ ...params, page })}`) : undefined;
+  const searchParamsString = new URLSearchParams({ ...params, page }).toString();
+  const clearHref = `/recommendations/live?${new URLSearchParams({ resumeId, sort, roles: "", location: "", workMode: "", employmentType: "" })}`;
+  const jobsHref = `/jobs?${new URLSearchParams({ ...filters, ...(resumeId && { resumeId }) })}#live-jobs`;
+  const selectedResume = resumes.some(({ id }) => id === resumeId);
+  const result = selectedResume ? await placementRequest(`/live-recommendations?${searchParamsString}`) : undefined;
   const data: Results | undefined = result?.ok ? await result.json() : undefined;
 
   return (
     <AccountLayout title="Live recommendations" wide>
+      <JobsNavigation liveJobs={jobsHref} recommendations={`/recommendations/live?${searchParamsString}`} />
       <LiveJobsFreshness sync={sync} />
       <p className="text-sm text-ink-muted">Your saved preferences fill the initial search. Changes here apply only to this search.</p>
       {showSampleContent() && showPracticeJobs && <Link href="/recommendations?practice=true" className={linkClass}>Practice recommendations</Link>}
       {!resumes.length && <EmptyState message="No reviewed resume is available." action={{ label: "Review a resume", href: "/resumes" }} />}
-      {resumes.length > 0 && <form action="/recommendations/live" className="mt-4">
+      {resumes.length > 0 && <form key={searchParamsString} action="/recommendations/live" className="mt-4">
         <label className="font-medium">Reviewed resume
           <select name="resumeId" required className={inputClass} defaultValue={resumeId}>
             <option value="">Choose a resume</option>
+            {resumeId && !selectedResume && <option value={resumeId} disabled>Selected resume unavailable</option>}
             {resumes.map(({ id, fileName }) => <option key={id} value={id}>{fileName}</option>)}
           </select>
         </label>
@@ -75,12 +83,17 @@ export default async function LiveRecommendationsPage({ searchParams }: {
         </label>
         <LiveFilters filters={filters} roles />
       </form>}
-      {resumeId && !data && (result && result.status < 500 ?
-        <p role="alert" className="mt-4">Choose an available reviewed resume and check your filters.</p> :
-        <RetryPanel message="Live recommendations could not be loaded." />)}
+      {resumes.length > 0 && (!resumeId || !selectedResume || result?.status === 404 || result?.status === 422) && <p role="status" className="mt-4">
+        {resumeId ? "Choose another reviewed resume or review this resume again." : "Choose a reviewed resume to find matches."}
+        {resumeId && <Link className={`${jobActionClass} ml-2`} href="/resumes">Review a resume</Link>}
+      </p>}
+      {selectedResume && !data && (result?.status === 400 ? <div className="mt-4">
+        <p role="alert">Some recommendation filters could not be used. Check the values and search again.</p>
+        <Link className={jobActionClass} href={clearHref}>Clear filters</Link>
+      </div> : result?.status !== 404 && result?.status !== 422 && <RetryPanel message="Live recommendations could not be loaded." />)}
       {data && <section className="mt-5" aria-label="Ranked live jobs">
-        {!data.eligibleCount ? <LiveJobsEmpty filtered={sync?.hasEligibleListings !== false && Object.values(filters).some(Boolean)} /> :
-          !data.scorableCount ? <EmptyState message="Eligible listings do not provide enough requirements to calculate a match." action={{ label: "Browse Live Jobs", href: "/placement#live-jobs" }} /> :
+        {!data.eligibleCount ? <LiveJobsEmpty clearHref={clearHref} filtered={sync?.hasEligibleListings !== false && Object.values(filters).some(Boolean)} /> :
+          !data.scorableCount ? <EmptyState message="Eligible listings do not provide enough requirements to calculate a match." action={{ label: "Browse Live Jobs", href: jobsHref }} /> :
             <p>{data.scorableCount} scorable of {data.eligibleCount} eligible listings</p>}
         {data.matches.length > 0 && <ul className="space-y-3">
           {data.matches.map((job) => <li key={job.id} className="mt-3 rounded-xl border border-border p-4">
@@ -97,8 +110,8 @@ export default async function LiveRecommendationsPage({ searchParams }: {
             <p>Matched requirements: {job.strongestMatches.join(", ") || "None evidenced"}</p>
             {job.priorityGap && <p>Top gap: {job.priorityGap.requirement} · {job.priorityGap.reason} {job.priorityGap.nextStep}</p>}
             <p>Matching saved preferences: {job.matchingPreferences.join(", ") || "None"}</p>
-            <WorkspaceLink className={linkClass} sharedKey={`job:campus:${job.id}`} href={`/compare?${new URLSearchParams({ jobId: job.id, jobSource: "campus", resumeId })}`}>Compare {job.title}</WorkspaceLink>
-            <Link className={`${linkClass} ml-3`} href={`/compare/workspace?${new URLSearchParams({ jobId: job.id, resumeId })}`}>Compare alongside other jobs</Link>
+            <WorkspaceLink className={jobActionClass} sharedKey={`job:campus:${job.id}`} href={`/compare?${new URLSearchParams({ jobId: job.id, jobSource: "campus", resumeId })}`}>Compare {job.title}</WorkspaceLink>
+            <Link className={`${jobActionClass} ml-3`} href={`/compare/workspace?${new URLSearchParams({ jobId: job.id, resumeId })}`}>Compare alongside other jobs</Link>
             <JobPostingLinks {...job} cell={job.sourceKind === "campus"} />
             <TrackApplication jobId={job.id} jobSource="campus" />
           </li>)}

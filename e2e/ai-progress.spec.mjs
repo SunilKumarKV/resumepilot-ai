@@ -89,3 +89,23 @@ test("preparation reveals a completed draft and still requires approval to apply
   expect(applied).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
+
+test("failed resume analysis shows safe status and can retry the existing workflow", async ({ page, baseURL }) => {
+  const name = "Review and retry.pdf";
+  const { id } = await uploadAdvisoryResume(page, baseURL, ["Skills", "JavaScript"], name);
+  const path = `**/api/v1/resumes/${id}/analysis/jobs`;
+  let retried = false;
+  const state = () => ({ id, state: retried ? "queued" : "failed", failure: "provider_timeout", message: "Synthetic internal diagnostic" });
+  await page.route(`${path}/latest`, (route) => route.fulfill({ json: { job: state() } }));
+  await page.route(`**/api/v1/analysis-jobs/${id}`, (route) => route.fulfill({ json: state() }));
+  await page.route(path, (route) => {
+    retried = true;
+    return route.fulfill({ status: 202, json: state() });
+  });
+  await page.goto("/resumes");
+  await page.getByRole("button", { name: `Preview ${name}` }).click();
+  await expect(page.getByText(/The analysis took too long/)).toBeVisible();
+  await expect(page.getByText("Synthetic internal diagnostic")).toHaveCount(0);
+  await page.getByRole("button", { name: "Retry analysis", exact: true }).click();
+  await expect(page.getByText("Analysis queued.", { exact: true })).toBeVisible();
+});

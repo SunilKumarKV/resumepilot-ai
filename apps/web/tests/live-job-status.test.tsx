@@ -28,3 +28,11 @@ test("each enabled source reports its own health and timestamps", () => {
   expect(screen.getByText(/Incomplete/)).toBeTruthy();
   expect(screen.getByText(/within 48 hours/)).toBeTruthy();
 });
+
+test("a filtered empty result offers to clear filters without losing the resume", () => {
+  const clearHref = "/recommendations/live?resumeId=selected&sort=match&location=";
+  render(<LiveJobsEmpty filtered clearHref={clearHref} />);
+  expect(screen.getByText(/No live jobs match these filters/)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Clear filters" }).getAttribute("href")).toBe(clearHref);
+  expect(screen.getByRole("link", { name: "Save a job link" }).getAttribute("href")).toBe("/jobs#save-job-link");
+});
