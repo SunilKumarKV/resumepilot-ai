@@ -7,6 +7,12 @@ The local candidate is based on main at
 with this PR's small search-copy and regression-test changes applied. Record
 the exact merge SHA and deployed artifact in this report when hosted checks run.
 
+PR 45 reconfirmed **Hold** for merged candidate
+`77ad46962128392a690785e099b14f4ae0a5695a`. See the
+[isolated staging rehearsal checklist and evidence](pr-45-isolated-staging-rehearsal.md)
+for current gate status and authorization dependencies. The results below
+remain the PR 44 baseline.
+
 ## Proposed scope
 
 - One campus with an approved coordinator. A candidate can sign up, verify
