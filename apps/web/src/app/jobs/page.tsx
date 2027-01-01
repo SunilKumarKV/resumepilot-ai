@@ -101,7 +101,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
           {discovery?.nextPage && <Link className={jobActionClass} href={`/jobs?${new URLSearchParams({ ...params, page: String(discovery.nextPage) })}#live-jobs`}>Next page</Link>}
         </nav>
         <div className="flex flex-wrap gap-x-5">
-          <Link href="/placement#live-jobs" className={jobActionClass}>Saved searches and semantic search</Link>
+          <Link href="/placement#live-jobs" className={jobActionClass}>Manage saved searches</Link>
           <Link href="/compare" className={jobActionClass}>Compare a resume and job</Link>
         </div>
       </section>
