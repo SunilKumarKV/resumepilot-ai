@@ -7,7 +7,7 @@ import { expireSession } from "../../lib/session-feedback";
 
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { useAnalysisJob } from "./analysis-job";
+import { analysisFailureMessage, useAnalysisJob } from "./analysis-job";
 import { buttonClass, inputClass, linkClass, readError } from "../../components/form-feedback";
 
 import { ResumeQualityPanel, type EditorialSuggestion, type Quality } from "./resume-quality-panel";
@@ -201,7 +201,7 @@ export function AnalysisPanel({ resumeId, extractedText }: { resumeId: string; e
             Allow one retry with another Google Gemini model if the first model is temporarily unavailable.
             It receives the same filtered resume text.
           </label>}
-          <button type="button" aria-describedby="analysis-transfer" className={`${buttonClass} mt-3`}
+          <button type="button" aria-describedby={`analysis-transfer${queue.job?.state === "failed" ? " analysis-job-status" : ""}`} className={`${buttonClass} mt-3`}
             disabled={!queue.known || queue.active || queue.submitting || pending !== null || Boolean(editor) || Boolean(coach)}
             onClick={() => {
               if (analysis.provider !== "disabled") void queue.enqueue(analysis.provider, Boolean(analysis.fallbackAvailable && allowFallback));
@@ -210,11 +210,11 @@ export function AnalysisPanel({ resumeId, extractedText }: { resumeId: string; e
           </button>
         </>
       )}
-      <div role="status" className="mt-3 text-sm font-medium" aria-live="polite">
+      <div id="analysis-job-status" role="status" className="mt-3 text-sm font-medium" aria-live="polite">
         {queue.job?.state === "queued" && "Analysis queued."}
         {queue.job?.state === "running" && "Analysis running."}
         {queue.job?.state === "succeeded" && analysis.extractedAt && "Analysis ready for review."}
-        {queue.job?.state === "failed" && `Analysis failed. ${queue.job.message ?? "Try again."}`}
+        {queue.job?.state === "failed" && analysisFailureMessage(queue.job.failure, !analysis.readOnly && analysis.provider !== "disabled")}
       </div>
       {queue.job && <ProgressStages label="Resume analysis progress" steps={[
         { label: "Queue", state: queue.job.state === "queued" ? "queued" : "completed" },

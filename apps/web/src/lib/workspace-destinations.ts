@@ -25,6 +25,7 @@ export const moreDestinations: Destination[] = [
 export const destinations = [...mainDestinations, ...moreDestinations];
 
 export function currentDestination(path: string) {
+  if (path.startsWith("/placement/live/")) return "/jobs";
   return destinations.filter(({ href }) => path === href || path.startsWith(`${href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 }

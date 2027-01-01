@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { WorkspaceLink } from "../../components/workspace-link";
-import { linkClass } from "../../components/form-feedback";
+import { jobActionClass } from "../jobs/jobs-navigation";
 import { TrackApplication } from "../../components/track-application";
 import { AdzunaAttribution, JobPostingLinks, ListingCheck, providerLabel } from "./live-job-source";
 import type { CampusJob } from "./placement-api";
@@ -12,7 +12,7 @@ export function LiveJobCard({ job }: { job: CampusJob }) {
   return <>
     <p className="break-words text-sm text-ink-muted">{source} · {company || "Company unspecified"}</p>
     <AdzunaAttribution provider={provider} />
-    <h3 data-shared-source={`job:campus:${id}`} className="wrap-anywhere text-lg font-semibold"><Link className={linkClass} href={`/placement/live/${id}`}>{title}</Link></h3>
+    <h3 data-shared-source={`job:campus:${id}`} className="wrap-anywhere text-lg font-semibold"><Link className={jobActionClass} href={`/placement/live/${id}`}>{title}</Link></h3>
     <p className="text-sm">{[location, workMode, employmentType].filter(Boolean).join(" · ") || "Location and work details unspecified"}</p>
     <p className="text-sm">{postingDate && `Posted ${postingDate.slice(0, 10)}`}{postingDate && closingDate && " · "}
       {closingDate && `Closes ${closingDate.slice(0, 10)} UTC`}</p>
@@ -28,8 +28,8 @@ export function LiveJobCard({ job }: { job: CampusJob }) {
       <p>Minimum experience: {minimumExperienceYears === null ? "Unspecified" : `${minimumExperienceYears} years`}</p>
     </details>
     <div className="flex flex-wrap gap-x-4 gap-y-2">
-      <WorkspaceLink className={linkClass} sharedKey={`job:campus:${id}`} href={`/compare?jobSource=campus&jobId=${id}`}>Compare with {title}</WorkspaceLink>
-      <Link className={linkClass} href={`/compare/workspace?jobId=${id}`}>Compare alongside other jobs</Link>
+      <WorkspaceLink className={jobActionClass} sharedKey={`job:campus:${id}`} href={`/compare?jobSource=campus&jobId=${id}`}>Compare with {title}</WorkspaceLink>
+      <Link className={jobActionClass} href={`/compare/workspace?jobId=${id}`}>Compare alongside other jobs</Link>
     </div>
     <JobPostingLinks {...job} applicationUrl={applicationUrl} />
     <TrackApplication jobId={id} jobSource="campus" />
