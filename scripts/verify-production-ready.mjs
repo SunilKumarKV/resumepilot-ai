@@ -16,7 +16,7 @@ const valid = {
   DATABASE_URL: "postgresql://fixture@127.0.0.1:1/unused",
   WEB_ORIGIN: "https://app.example.test",
   PUBLIC_SITE_URL: "https://app.example.test",
-  SESSION_SECRET: "synthetic-verification-session-0000000",
+  INTERNAL_PROXY_SECRET: "synthetic-verification-proxy-key-0000000",
   AI_PROVIDER: "gemini",
   GEMINI_API_KEY: "synthetic-unused-key",
   JOB_EMBEDDINGS: "gemini",
@@ -29,7 +29,8 @@ const bad = [
   [{ DATABASE_URL: undefined }, "DATABASE_URL"],
   [{ WEB_ORIGIN: undefined }, "WEB_ORIGIN"],
   [{ PUBLIC_SITE_URL: undefined }, "PUBLIC_SITE_URL"],
-  [{ SESSION_SECRET: "too-short" }, "SESSION_SECRET"],
+  [{ INTERNAL_PROXY_SECRET: "too-short" }, "INTERNAL_PROXY_SECRET"],
+  [{ INTERNAL_PROXY_SECRET: undefined }, "INTERNAL_PROXY_SECRET"],
   [{ AI_PROVIDER: undefined }, "AI_PROVIDER"],
   [{ JOB_EMBEDDINGS: undefined }, "JOB_EMBEDDINGS"],
   [{ AI_PROVIDER: "fake" }, "AI_PROVIDER"],
@@ -241,7 +242,7 @@ try {
     const result = checkConfig(overrides);
     assert.equal(result.status, 1, `Expected startup to reject ${variable}`);
     assert.ok(result.stderr.includes(variable), `Expected an error naming ${variable}`);
-    assert.ok(!result.stderr.includes(valid.GEMINI_API_KEY) && !result.stderr.includes(valid.SESSION_SECRET));
+    assert.ok(!result.stderr.includes(valid.GEMINI_API_KEY) && !result.stderr.includes(valid.INTERNAL_PROXY_SECRET));
   }
 
   const rejectedWeb = spawnSync("pnpm", ["--filter", "@resumepilot/web", "exec", "next", "start", "--hostname", "127.0.0.1", "--port", "0"], {

@@ -283,20 +283,16 @@ The proposed stack uses a Vercel Next.js project, a Render Docker web service, a
 
 1. Create the Vercel project from this repository with **Root Directory** set to `apps/web`, **Include source files outside of the Root Directory** enabled, framework **Next.js**, and **Node.js Version** set to `24.x`. Enable Corepack with `ENABLE_EXPERIMENTAL_COREPACK=1` and expose Vercel system environment variables. The project uses the root workspace lockfile and the pinned pnpm version.
 2. Reserve a stable HTTPS hostname for the staging web project. In an authorized Render workspace, apply `render.yaml` from the intended staging revision and enter that hostname as the exact `WEB_ORIGIN`, without a trailing slash. The database connection is injected through Render's internal database reference. Leave Render's `PORT` available and leave `API_PORT` unset for the platform to choose the port.
-3. Set Vercel's server-side `API_INTERNAL_ORIGIN` to the Render service's HTTPS origin in the selected staging environment, then deploy the same revision to the stable web hostname. Set it for build and runtime. The Next.js external rewrites forward requests directly to Render, including cookies, Origin, and multipart requests. Keep the upload path an external rewrite so it does not go through a Vercel Function request-body limit.
+3. Set Vercel's server-side `API_INTERNAL_ORIGIN` to the Render service's HTTPS origin in the selected staging environment, then deploy the same revision to the stable web hostname. Set it for build and runtime. The Next.js external rewrites forward requests directly to Render, including cookies, Origin, and multipart requests. Keep uploads on the external rewrite. The signed-IP proxy only matches bounded requests below 4 MB and leaves larger uploads on the original path.
 
 | Service | Variables |
 | --- | --- |
-| Render API | `DATABASE_URL` via the staging DB reference, `WEB_ORIGIN` set to the stable HTTPS web origin, `AI_PROVIDER=fake`, and the platform's `PORT`. The Docker image sets `NODE_ENV=production`. |
-| Vercel web | `API_INTERNAL_ORIGIN` set to the HTTPS API origin, `ENABLE_EXPERIMENTAL_COREPACK=1` for the pinned package manager, and `WEB_INDEXABLE=false` for staging. |
+| Render API | `DATABASE_URL` via the staging DB reference, stable HTTPS `WEB_ORIGIN` and `PUBLIC_SITE_URL`, server-only `INTERNAL_PROXY_SECRET`, approved `AI_PROVIDER=gemini` and `GEMINI_API_KEY`, and the platform's `PORT`. See the [release runbook](docs/release-operations.md#production-configuration-checks) for the remaining startup settings. |
+| Vercel web | `API_INTERNAL_ORIGIN` set to the HTTPS API origin, matching server-only `INTERNAL_PROXY_SECRET`, `ENABLE_EXPERIMENTAL_COREPACK=1` for the pinned package manager, and `WEB_INDEXABLE=false` for staging. |
 | Smoke runner | `E2E_BASE_URL` set to the staging web origin. Optional `E2E_API_BASE_URL` checks the API directly as well as through the web proxy. |
 
-Keep credentials in the hosting providers' secret settings. The staging web app needs no database credentials or Gemini key. The Render pre-deploy command applies migrations from the image. Run the seed manually against the dedicated staging database when the practice catalog is needed.
-
-```sh
-pnpm --filter @resumepilot/api db:deploy
-pnpm --filter @resumepilot/api db:seed
-```
+Keep credentials in the hosting providers' secret settings. The staging web app needs no database credentials or Gemini key. The Render pre-deploy command applies migrations from the image. Practice
+fixtures belong in disposable local and CI databases.
 
 After deploying, verify both the direct API and web proxy. Use the actual origins in place of the placeholders.
 
@@ -306,7 +302,11 @@ curl --fail --silent --show-error "https://YOUR-API-ORIGIN/ready"
 E2E_BASE_URL=https://YOUR-WEB-ORIGIN E2E_API_BASE_URL=https://YOUR-API-ORIGIN pnpm test:e2e
 ```
 
-The smoke test verifies the deterministic fake provider, resume parsing, editing, scoring, recommendations, history, cookies, Origin validation, a 5 MiB multipart upload, and account isolation. It creates unique synthetic accounts on each run. Run it against a staging or test database. Live Gemini is a separate verification item, to be recorded only if authorized and performed.
+The disposable local and CI smoke tests cover the deterministic fake
+provider, resume parsing, editing, scoring, recommendations, history,
+cookies, Origin validation, a 5 MiB multipart upload and account isolation.
+For hosted provider verification, use approved synthetic accounts and
+follow the [isolated staging checklist](docs/pr-44-invited-beta-release.md#hosted-launch-gates).
 
 ### MCA demo
 
@@ -538,7 +538,13 @@ of three generation requests per candidate and 30 shared requests per minute.
 Expired counters are pruned by the worker. Local and test use in-process
 counters unless `RATE_LIMIT_BACKEND=postgres`. When the shared limiter cannot
 be reached, rate-limited writes fail closed with 503 and can be retried. A
-spent budget returns 429 with `Retry-After`. Set `TRUSTED_PROXY_HOPS` only
+spent budget returns 429 with `Retry-After`. Vercel signs the client IP on
+eligible API requests using `INTERNAL_PROXY_SECRET`. Set the same random,
+server-only value of at least 32 characters on the Vercel web and Render API
+for each environment. Production-mode workers also require the setting.
+`SESSION_SECRET` is accepted for one release and warns when used. Requests
+without a valid signature fall back to the existing ingress rules. Set
+`TRUSTED_PROXY_HOPS` only
 when the trusted ingress chain appends verified addresses and use
 `TRUSTED_PROXY_CIDRS` to identify its direct peers. Restrict direct ingress
 and verify the hop count in each hosting environment before enabling

@@ -9,6 +9,7 @@ import { API_ENVIRONMENT, type Environment } from "../config/environment.js";
 import { DatabaseService } from "../database/database.module.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import type { SessionRequest } from "./session.service.js";
+import { signedClientIp } from "./signed-client-ip.js";
 
 const policies = {
   login: [30, 5, 60],
@@ -54,6 +55,8 @@ export class AttemptLimit {
   }
 
   ip(request: SessionRequest) {
+    const attested = signedClientIp(request.headers["x-client-ip-signed"], this.env.INTERNAL_PROXY_SECRET);
+    if (attested) return attested;
     const peer = request.socket.remoteAddress ?? "unknown";
     const normalized = peer.replace(/^::ffff:/i, "");
     const family = isIP(normalized);

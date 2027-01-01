@@ -5,7 +5,8 @@
 ## Configure the hosts
 
 - Deployment identity and access. Set `DATABASE_URL`, `WEB_ORIGIN`,
-  `PUBLIC_SITE_URL`, and `SESSION_SECRET`. Confirm API, worker and database
+  `PUBLIC_SITE_URL`, and `INTERNAL_PROXY_SECRET`. Set the same server-only
+  signing secret on Vercel and Render for each environment. Confirm API, worker and database
   isolation between staging and production.
 - Public identity. Set `PUBLIC_OPERATOR_NAME` and `PUBLIC_CONTACT_EMAIL`
   on the web host. `PUBLIC_OPERATOR_ADDRESS` is optional. Confirm
@@ -78,6 +79,7 @@
 
 ## Security verification
 
+- On authorized staging, run the [signed IP and upload checks](release-operations.md#client-ip-rate-limits-behind-vercel-and-render).
 - Verify HSTS on HTTPS responses from the published web and API origins. Keep its
   six-month duration and review any hosting-layer header overrides.
 - Review the blocking production dependency audit in CI and run

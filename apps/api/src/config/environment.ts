@@ -24,6 +24,7 @@ const environmentSchema = z
         "Expected an HTTP origin",
       )
       .default("http://localhost:3000"),
+    INTERNAL_PROXY_SECRET: z.string().min(32).optional(),
     RATE_LIMIT_BACKEND: z.enum(["memory", "postgres"]).optional(),
     TRUSTED_PROXY_CIDRS: z.string().default("").transform((value) => value.split(",").map((entry) => entry.trim()).filter(Boolean))
       .refine((entries) => entries.every((entry) => {
@@ -111,8 +112,11 @@ export const API_ENVIRONMENT = Symbol("API_ENVIRONMENT");
 export type Environment = z.infer<typeof environmentSchema>;
 
 export function loadEnvironment(): Environment {
+  const configuredSecret = process.env.INTERNAL_PROXY_SECRET?.trim();
+  const legacySecret = process.env.SESSION_SECRET?.trim();
   const result = environmentSchema.safeParse({
     ...process.env,
+    INTERNAL_PROXY_SECRET: configuredSecret || legacySecret || undefined,
     API_PORT: process.env.API_PORT ?? process.env.PORT ?? 4000,
   });
   if (!result.success) {
@@ -127,7 +131,7 @@ export function loadEnvironment(): Environment {
     if (!process.env.WEB_ORIGIN) missing.push("WEB_ORIGIN");
     const publicUrl = URL.canParse(process.env.PUBLIC_SITE_URL ?? "") ? new URL(process.env.PUBLIC_SITE_URL!) : null;
     if (!publicUrl || publicUrl.protocol !== "https:" || publicUrl.href !== `${publicUrl.origin}/`) missing.push("PUBLIC_SITE_URL");
-    if ((process.env.SESSION_SECRET?.trim().length ?? 0) < 32) missing.push("SESSION_SECRET");
+    if (!env.INTERNAL_PROXY_SECRET) missing.push("INTERNAL_PROXY_SECRET");
     if (!process.env.AI_PROVIDER) missing.push("AI_PROVIDER");
     if (!process.env.JOB_EMBEDDINGS) missing.push("JOB_EMBEDDINGS");
     if ((env.AI_PROVIDER === "gemini" || env.JOB_EMBEDDINGS === "gemini") && !env.GEMINI_API_KEY) missing.push("GEMINI_API_KEY");
@@ -143,6 +147,9 @@ export function loadEnvironment(): Environment {
     if (missing.length) throw new Error(`Invalid API environment: ${missing.join(", ")}`);
     const logger = new Logger("Environment");
     if (env.MAIL_DRIVER === "off") logger.warn("Email delivery is explicitly disabled in production.");
+  }
+  if (!configuredSecret && legacySecret) {
+    new Logger("Environment").warn("SESSION_SECRET is deprecated. Set INTERNAL_PROXY_SECRET before the next release.");
   }
   return result.data;
 }
