@@ -4,15 +4,15 @@ AI resume analysis and explainable job matching for students and freshers. Resum
 
 ## Repository layout
 
-| Path | Responsibility |
-| --- | --- |
-| `apps/web` | Next.js App Router frontend with React, strict TypeScript, and Tailwind CSS |
-| `apps/api` | NestJS REST API with strict TypeScript, organized into application modules |
-| `apps/api/prisma` | PostgreSQL schema and versioned Prisma migrations |
-| `compose.yaml` | Local PostgreSQL service and persistent development volume |
-| `.github/workflows/ci.yml` | Pull request and main-branch verification, including Playwright |
-| `render.yaml`, `apps/api/Dockerfile`, `apps/web/vercel.json` | Proposed staging service configuration |
-| `pnpm-workspace.yaml`, `pnpm-lock.yaml` | Workspace configuration and the root dependency lockfile |
+| Path                                                         | Responsibility                                                              |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| `apps/web`                                                   | Next.js App Router frontend with React, strict TypeScript, and Tailwind CSS |
+| `apps/api`                                                   | NestJS REST API with strict TypeScript, organized into application modules  |
+| `apps/api/prisma`                                            | PostgreSQL schema and versioned Prisma migrations                           |
+| `compose.yaml`                                               | Local PostgreSQL service and persistent development volume                  |
+| `.github/workflows/ci.yml`                                   | Pull request and main-branch verification, including Playwright             |
+| `render.yaml`, `apps/api/Dockerfile`, `apps/web/vercel.json` | Proposed staging service configuration                                      |
+| `pnpm-workspace.yaml`, `pnpm-lock.yaml`                      | Workspace configuration and the root dependency lockfile                    |
 
 ## Prerequisites
 
@@ -41,12 +41,12 @@ Use `docker compose stop` to stop PostgreSQL while keeping local data. To use a 
 
 ### Environment files
 
-| Consumer | Source |
-| --- | --- |
-| Docker Compose | Root `.env` supplies `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, and optional `POSTGRES_PORT` (default 5432). |
-| API runtime and smoke tests | Root `.env` or exported variables. The runtime validates `DATABASE_URL`, `API_PORT` (default 4000), and `WEB_ORIGIN` (default `http://localhost:3000`) at startup. |
-| Prisma CLI | Root `.env` or exported `DATABASE_URL` through the API's Prisma config. |
-| Web | Set optional server-only `API_INTERNAL_ORIGIN` in `apps/web/.env.local` or the web process environment. It defaults to `http://127.0.0.1:4000`. Set it before building and running Next.js when using a different API origin. |
+| Consumer                    | Source                                                                                                                                                                                                                        |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Docker Compose              | Root `.env` supplies `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, and optional `POSTGRES_PORT` (default 5432).                                                                                                        |
+| API runtime and smoke tests | Root `.env` or exported variables. The runtime validates `DATABASE_URL`, `API_PORT` (default 4000), and `WEB_ORIGIN` (default `http://localhost:3000`) at startup.                                                            |
+| Prisma CLI                  | Root `.env` or exported `DATABASE_URL` through the API's Prisma config.                                                                                                                                                       |
+| Web                         | Set optional server-only `API_INTERNAL_ORIGIN` in `apps/web/.env.local` or the web process environment. It defaults to `http://127.0.0.1:4000`. Set it before building and running Next.js when using a different API origin. |
 
 Exported environment variables take precedence over dotenv defaults. The database URL and credentials belong in the API and Compose configuration.
 
@@ -113,12 +113,12 @@ Open a saved resume preview and select **Analyze Resume**. Review the source exc
 
 Configure these API-only values in the root `.env` or in the API process environment.
 
-| Variable | Value |
-| --- | --- |
-| `AI_PROVIDER` | `disabled` by default. Use `fake` for demos and CI or `gemini` for Google Gemini. The fake provider reads labeled lines such as `Skills: TypeScript, SQL` and `Project: Campus timetable app`. |
-| `GEMINI_API_KEY` | Server-only Gemini API key. Leave it blank for fake or disabled mode. Gemini without a key leaves generation unavailable. |
-| `GEMINI_MODEL` | Gemini model ID. Defaults to `gemini-3.5-flash-lite`. |
-| `AI_TIMEOUT_MS` | Per-request provider deadline in milliseconds. Defaults to `90000` and accepts `50`–`120000`. The Next.js rewrite allows 120 seconds. The default leaves time for the API to save and return the result. |
+| Variable         | Value                                                                                                                                                                                                    |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AI_PROVIDER`    | `disabled` by default. Use `fake` for demos and CI or `gemini` for Google Gemini. The fake provider reads labeled lines such as `Skills: TypeScript, SQL` and `Project: Campus timetable app`.           |
+| `GEMINI_API_KEY` | Server-only Gemini API key. Leave it blank for fake or disabled mode. Gemini without a key leaves generation unavailable.                                                                                |
+| `GEMINI_MODEL`   | Gemini model ID. Defaults to `gemini-3.5-flash-lite`.                                                                                                                                                    |
+| `AI_TIMEOUT_MS`  | Per-request provider deadline in milliseconds. Defaults to `90000` and accepts `50`–`120000`. The Next.js rewrite allows 120 seconds. The default leaves time for the API to save and return the result. |
 
 Only the explicit analysis action sends text to the selected provider. Gemini receives up to 20,000 characters of extracted text after common contact fields, email addresses, phone numbers, links, and obvious instruction lines are filtered. Other personal details may remain. The fake provider runs locally. Provider diagnostics report status and field names. The key, resume text, and raw provider responses stay out of application logs. Transient upstream server errors get one retry within the same deadline.
 
@@ -145,11 +145,11 @@ Open [Compare](http://localhost:3000/compare), select a resume with a reviewed p
 
 **Scoring policy 1.0.0**
 
-| Component | Base points |
-| --- | --- |
-| Required skills | 70 × matched required / total required |
-| Preferred skills | 20 × matched preferred / total preferred |
-| Experience | 10 × min((documented relevant months / 12) / minimum years, 1) |
+| Component        | Base points                                                    |
+| ---------------- | -------------------------------------------------------------- |
+| Required skills  | 70 × matched required / total required                         |
+| Preferred skills | 20 × matched preferred / total preferred                       |
+| Experience       | 10 × min((documented relevant months / 12) / minimum years, 1) |
 
 Normalize skill names by collapsing whitespace, trimming, and lowercasing. The v1 aliases are `JS → JavaScript`, `TS → TypeScript`, `NodeJS` or `Node JS → Node.js`, and `Postgres → PostgreSQL`. Compare normalized names directly. Java remains distinct from JavaScript. Each skill counts once, and required skills take precedence over preferred duplicates.
 
@@ -270,10 +270,10 @@ The Dashboard counts the signed-in user's uploaded resumes, saved comparisons, l
 
 ### Health checks
 
-| Local endpoint | Expected response |
-| --- | --- |
-| [GET /health](http://localhost:4000/health) | HTTP 200 with `{"status":"ok"}` while the API is running |
-| [GET /ready](http://localhost:4000/ready) | HTTP 200 with `{"status":"ready"}` when the migrated database responds. HTTP 503 with `{"status":"unavailable"}` if the database check fails. |
+| Local endpoint                              | Expected response                                                                                                                             |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| [GET /health](http://localhost:4000/health) | HTTP 200 with `{"status":"ok"}` while the API is running                                                                                      |
+| [GET /ready](http://localhost:4000/ready)   | HTTP 200 with `{"status":"ready"}` when the migrated database responds. HTTP 503 with `{"status":"unavailable"}` if the database check fails. |
 
 To verify the failure path with the API still running, stop PostgreSQL with `docker compose stop postgres` and run `curl -i http://localhost:4000/ready`. Restart PostgreSQL with `docker compose up -d --wait` and repeat the request to verify recovery.
 
@@ -285,11 +285,11 @@ The proposed stack uses a Vercel Next.js project, a Render Docker web service, a
 2. Reserve a stable HTTPS hostname for the staging web project. In an authorized Render workspace, apply `render.yaml` from the intended staging revision and enter that hostname as the exact `WEB_ORIGIN`, without a trailing slash. The database connection is injected through Render's internal database reference. Leave Render's `PORT` available and leave `API_PORT` unset for the platform to choose the port.
 3. Set Vercel's server-side `API_INTERNAL_ORIGIN` to the Render service's HTTPS origin in the selected staging environment, then deploy the same revision to the stable web hostname. Set it for build and runtime. The Next.js external rewrites forward requests directly to Render, including cookies, Origin, and multipart requests. Keep uploads on the external rewrite. The signed-IP proxy only matches bounded requests below 4 MB and leaves larger uploads on the original path.
 
-| Service | Variables |
-| --- | --- |
-| Render API | `DATABASE_URL` via the staging DB reference, stable HTTPS `WEB_ORIGIN` and `PUBLIC_SITE_URL`, server-only `INTERNAL_PROXY_SECRET`, approved `AI_PROVIDER=gemini` and `GEMINI_API_KEY`, and the platform's `PORT`. See the [release runbook](docs/release-operations.md#production-configuration-checks) for the remaining startup settings. |
-| Vercel web | `API_INTERNAL_ORIGIN` set to the HTTPS API origin, matching server-only `INTERNAL_PROXY_SECRET`, `ENABLE_EXPERIMENTAL_COREPACK=1` for the pinned package manager, and `WEB_INDEXABLE=false` for staging. |
-| Smoke runner | `E2E_BASE_URL` set to the staging web origin. Optional `E2E_API_BASE_URL` checks the API directly as well as through the web proxy. |
+| Service      | Variables                                                                                                                                                                                                                                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Render API   | `DATABASE_URL` via the staging DB reference, stable HTTPS `WEB_ORIGIN` and `PUBLIC_SITE_URL`, server-only `INTERNAL_PROXY_SECRET`, approved `AI_PROVIDER=gemini` and `GEMINI_API_KEY`, and the platform's `PORT`. See the [release runbook](docs/release-operations.md#production-configuration-checks) for the remaining startup settings. |
+| Vercel web   | `API_INTERNAL_ORIGIN` set to the HTTPS API origin, matching server-only `INTERNAL_PROXY_SECRET`, `ENABLE_EXPERIMENTAL_COREPACK=1` for the pinned package manager, and `WEB_INDEXABLE=false` for staging.                                                                                                                                    |
+| Smoke runner | `E2E_BASE_URL` set to the staging web origin. Optional `E2E_API_BASE_URL` checks the API directly as well as through the web proxy.                                                                                                                                                                                                         |
 
 Keep credentials in the hosting providers' secret settings. The staging web app needs no database credentials or Gemini key. The Render pre-deploy command applies migrations from the image. Practice
 fixtures belong in disposable local and CI databases.
@@ -361,25 +361,25 @@ The API tests cover liveness, readiness, account creation and authentication, se
 
 PR 01 provides the monorepo foundation. PR 02 implements candidate accounts and career profiles. PR 03 implements private PDF ingestion and text preview. PR 04 implements structured extraction and candidate review. PR 05 adds job descriptions and the sample catalog. PR 06 adds explainable matching. PR 07 adds recommendations and skill-gap analysis. PR 08 adds the dashboard and comparison history. PR 09 adds staging configuration and browser verification. PR 10 adds the Fresher Project Coach. PR 11 adds before-and-after comparison. PR 12 adds parser-based resume readability checks. PR 13 adds personalized interview practice. PR 14 adds private application tracking and PDF export. PR 15 adds the placement-cell pilot with campus jobs and student-controlled sharing.
 
-| Feature | Status |
-| --- | --- |
-| 01. Student registration and sign-in | Implemented in PR 02 |
-| 02. Student profiles and target roles | Implemented in PR 02 |
-| 03. PDF resume upload and private library | Implemented in PR 03 |
-| 04. Resume text extraction | Implemented in PR 03 |
-| 05. Structured resume analysis | Implemented in PR 04 |
-| 06. Job description entry and sample catalog | Implemented in PR 05 |
-| 07. Job requirement extraction | Planned |
-| 08. Resume and job skill normalization | Planned |
-| 09. Resume-to-job match scoring | Implemented in PR 06 |
-| 10. Match score explanations | Implemented in PR 06 |
-| 11. Missing skill and keyword analysis | Implemented in PR 07 |
-| 12. AI-assisted resume improvement recommendations | Planned |
-| 13. Bullet point rewrite suggestions | Planned |
+| Feature                                                  | Status                          |
+| -------------------------------------------------------- | ------------------------------- |
+| 01. Student registration and sign-in                     | Implemented in PR 02            |
+| 02. Student profiles and target roles                    | Implemented in PR 02            |
+| 03. PDF resume upload and private library                | Implemented in PR 03            |
+| 04. Resume text extraction                               | Implemented in PR 03            |
+| 05. Structured resume analysis                           | Implemented in PR 04            |
+| 06. Job description entry and sample catalog             | Implemented in PR 05            |
+| 07. Job requirement extraction                           | Planned                         |
+| 08. Resume and job skill normalization                   | Planned                         |
+| 09. Resume-to-job match scoring                          | Implemented in PR 06            |
+| 10. Match score explanations                             | Implemented in PR 06            |
+| 11. Missing skill and keyword analysis                   | Implemented in PR 07            |
+| 12. AI-assisted resume improvement recommendations       | Planned                         |
+| 13. Bullet point rewrite suggestions                     | Planned                         |
 | 14. Saved analysis history and resume version comparison | Implemented in PR 08 and PR 11. |
-| 15. Placement opportunity tracking | Implemented in PR 15 |
-| 16. Application status tracking | Implemented in PR 14 |
-| 17. Placement progress dashboard | Planned |
+| 15. Placement opportunity tracking                       | Implemented in PR 15            |
+| 16. Application status tracking                          | Implemented in PR 14            |
+| 17. Placement progress dashboard                         | Planned                         |
 
 ### Compare live jobs and tailor a resume
 
@@ -468,14 +468,14 @@ listing identifier to link back to the catalog.
 
 Forgot-password, verification, and account settings use the existing session and Origin protections. New candidates can use the core product immediately. Existing candidates can verify from their profile or Account settings. Job alerts currently deliver in-app only. Any future account alert email sender must check `emailVerifiedAt` before delivery.
 
-| API variable | Purpose |
-| --- | --- |
-| `MAIL_DRIVER` | `console` for development, `disabled` when no sender is configured, or `smtp` for actual delivery. Defaults to console in development and disabled otherwise. Console is prohibited in production. |
-| `MAIL_OUTBOX_DIR` | Optional private local directory for development messages. The console identifies the message file without printing the recipient or link. Without this setting a private temporary directory is created. |
-| `SMTP_HOST`, `SMTP_PORT` | SMTP server. Port 587 uses mandatory STARTTLS. Port 465 uses implicit TLS. |
-| `SMTP_FROM` | Sender email approved by the SMTP provider. |
-| `SMTP_USER`, `SMTP_PASSWORD` | Optional paired SMTP credentials. Supply these through deployment secrets when required. |
-| `TRUSTED_PROXY_HOPS` | Forwarding hops to trust from the right of `X-Forwarded-For`. Default 0 uses the socket IP. Set a nonzero value only behind an ingress that appends the actual client IP and prevents direct requests to the API. |
+| API variable                 | Purpose                                                                                                                                                                                                           |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MAIL_DRIVER`                | `console` for development, `disabled` when no sender is configured, or `smtp` for actual delivery. Defaults to console in development and disabled otherwise. Console is prohibited in production.                |
+| `MAIL_OUTBOX_DIR`            | Optional private local directory for development messages. The console identifies the message file without printing the recipient or link. Without this setting a private temporary directory is created.         |
+| `SMTP_HOST`, `SMTP_PORT`     | SMTP server. Port 587 uses mandatory STARTTLS. Port 465 uses implicit TLS.                                                                                                                                        |
+| `SMTP_FROM`                  | Sender email approved by the SMTP provider.                                                                                                                                                                       |
+| `SMTP_USER`, `SMTP_PASSWORD` | Optional paired SMTP credentials. Supply these through deployment secrets when required.                                                                                                                          |
+| `TRUSTED_PROXY_HOPS`         | Forwarding hops to trust from the right of `X-Forwarded-For`. Default 0 uses the socket IP. Set a nonzero value only behind an ingress that appends the actual client IP and prevents direct requests to the API. |
 
 For local delivery, leave `MAIL_DRIVER` unset in development or set it to `console`. Register or request a password reset from the sign-in page. Open the message in the file printed by the API and follow its link. The files are private delivery artifacts containing working links. Delete them after use and keep the directory out of source control. Reset links expire after 30 minutes and verification links after 24 hours. Issuing a new link replaces the previous link of the same kind. The database stores only token digests.
 
@@ -739,16 +739,16 @@ version bump. Model overrides still use the existing environment configuration.
 
 ### Operations metrics
 
-| Measure | Definition |
-| --- | --- |
-| Analysis volume | Retained logical jobs created in the inclusive UTC date range, grouped by current outcome. Reused results are counted separately from provider attempts. |
-| Queue depth | Jobs currently queued or running, regardless of the selected dates. |
-| Failed jobs | Up to 20 most recent failures finished in the date range, showing job ID, safe category, task and attempt count. |
-| API volume and errors | Completed HTTP responses grouped into UTC hours, including health and admin traffic. The 5xx rate divides 5xx responses by all recorded responses. 4xx responses are shown separately. |
-| AI telemetry | Resume-analysis provider attempts created in the window, including retries and fallback. Mean latency uses measured attempts only. Tokens and estimated USD show known subtotals and missing-attempt counts. |
-| Activity | Retained accounts, resumes, saved reports, and tracked applications created in the window. |
-| Service health | The responding API and its current database readiness. Queue state describes work in progress. Independent worker and external provider uptime are unavailable here. |
-| Model evaluations | Up to 20 recorded synthetic evaluations in the window, with model, prompt version, fixture coverage, and result. |
+| Measure               | Definition                                                                                                                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Analysis volume       | Retained logical jobs created in the inclusive UTC date range, grouped by current outcome. Reused results are counted separately from provider attempts.                                                     |
+| Queue depth           | Jobs currently queued or running, regardless of the selected dates.                                                                                                                                          |
+| Failed jobs           | Up to 20 most recent failures finished in the date range, showing job ID, safe category, task and attempt count.                                                                                             |
+| API volume and errors | Completed HTTP responses grouped into UTC hours, including health and admin traffic. The 5xx rate divides 5xx responses by all recorded responses. 4xx responses are shown separately.                       |
+| AI telemetry          | Resume-analysis provider attempts created in the window, including retries and fallback. Mean latency uses measured attempts only. Tokens and estimated USD show known subtotals and missing-attempt counts. |
+| Activity              | Retained accounts, resumes, saved reports, and tracked applications created in the window.                                                                                                                   |
+| Service health        | The responding API and its current database readiness. Queue state describes work in progress. Independent worker and external provider uptime are unavailable here.                                         |
+| Model evaluations     | Up to 20 recorded synthetic evaluations in the window, with model, prompt version, fixture coverage, and result.                                                                                             |
 
 The default range is seven UTC calendar days ending today, with a 90-day query
 limit. The resume-analysis filter keeps queue and AI views and omits global API
@@ -816,8 +816,18 @@ Example shape with placeholder provider IDs:
     "year": { "id": "price_replace_year", "amount": 9000, "currency": "USD" }
   },
   "razorpay": {
-    "month": { "id": "plan_replace_month", "amount": 49900, "currency": "INR", "totalCount": 12 },
-    "year": { "id": "plan_replace_year", "amount": 499000, "currency": "INR", "totalCount": 3 }
+    "month": {
+      "id": "plan_replace_month",
+      "amount": 49900,
+      "currency": "INR",
+      "totalCount": 12
+    },
+    "year": {
+      "id": "plan_replace_year",
+      "amount": 499000,
+      "currency": "INR",
+      "totalCount": 3
+    }
   }
 }
 ```
@@ -907,7 +917,6 @@ API_INTERNAL_ORIGIN=http://127.0.0.1:44009 pnpm build
 pnpm --filter @resumepilot/api ai:evaluate:workflow
 pnpm test:e2e e2e/preparation.spec.mjs
 ```
-
 
 For the demo, choose a resume with reviewed skills and a project, open the
 plan against a job, inspect the match evidence, approve Tailoring, accept
